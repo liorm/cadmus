@@ -2268,16 +2268,13 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 						"invalid_request",
 					);
 				}
-				const updated = await this.adminStore.updateUserProfile(
-					caller.userId,
-					{
-						...(name !== undefined ? { name: name.trim() } : {}),
-						...(givenName !== undefined ? { givenName } : {}),
-						...(familyName !== undefined ? { familyName } : {}),
-						...(avatarUrl !== undefined ? { avatarUrl } : {}),
-						...(locale !== undefined ? { locale } : {}),
-					},
-				);
+				const updated = await this.adminStore.updateUserProfile(caller.userId, {
+					...(name !== undefined ? { name: name.trim() } : {}),
+					...(givenName !== undefined ? { givenName } : {}),
+					...(familyName !== undefined ? { familyName } : {}),
+					...(avatarUrl !== undefined ? { avatarUrl } : {}),
+					...(locale !== undefined ? { locale } : {}),
+				});
 				if (!updated) {
 					throw new ProtocolValidationError(
 						"User profile not found.",
