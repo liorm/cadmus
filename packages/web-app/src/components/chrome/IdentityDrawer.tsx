@@ -184,6 +184,10 @@ export function IdentityDrawer({
 	const [error, setError] = useState<string | null>(null);
 	const [editingProfileName, setEditingProfileName] = useState(false);
 	const [profileNameDraft, setProfileNameDraft] = useState("");
+	const [profileGivenNameDraft, setProfileGivenNameDraft] = useState("");
+	const [profileFamilyNameDraft, setProfileFamilyNameDraft] = useState("");
+	const [profileLocaleDraft, setProfileLocaleDraft] = useState("");
+	const [profileAvatarUrlDraft, setProfileAvatarUrlDraft] = useState("");
 	const [profileSaving, setProfileSaving] = useState(false);
 	const [copiedUserId, setCopiedUserId] = useState(false);
 
@@ -509,8 +513,17 @@ export function IdentityDrawer({
 					<section className="rounded-xl border border-border bg-bg/60 p-3.5">
 						<div className="flex items-start justify-between gap-3">
 							<div className="flex min-w-0 items-start gap-3">
-								<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent/30 bg-accent/15 text-xs font-semibold text-accent">
-									{getInitials(displayName)}
+								<div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-accent/30 bg-accent/15 text-xs font-semibold text-accent">
+									{principal?.avatarUrl ? (
+										<img
+											src={principal.avatarUrl}
+											alt={displayName}
+											referrerPolicy="no-referrer"
+											className="h-full w-full object-cover"
+										/>
+									) : (
+										getInitials(displayName)
+									)}
 								</div>
 								<div className="min-w-0 flex-1">
 									{editingProfileName ? (
@@ -522,50 +535,113 @@ export function IdentityDrawer({
 												setProfileSaving(true);
 												setError(null);
 												void client
-													.callRpc<{ userId: string; name: string }>(
-														"user.update",
-														{ name: nextName },
-													)
+													.callRpc<{
+														userId: string;
+														name: string;
+														givenName?: string;
+														familyName?: string;
+														avatarUrl?: string;
+														locale?: string;
+													}>("user.update", {
+														name: nextName,
+														givenName: profileGivenNameDraft.trim(),
+														familyName: profileFamilyNameDraft.trim(),
+														locale: profileLocaleDraft.trim(),
+														avatarUrl: profileAvatarUrlDraft.trim(),
+													})
 													.then((res) => {
 														if (!res.ok) {
 															setError(
 																res.error?.message ??
-																	"Could not update display name.",
+																	"Could not update profile.",
 															);
 															return;
 														}
-														session.updatePrincipalName?.(
-															res.result?.name ?? nextName,
-														);
+														session.updatePrincipalProfile?.({
+															name: res.result?.name ?? nextName,
+															givenName: res.result?.givenName,
+															familyName: res.result?.familyName,
+															avatarUrl: res.result?.avatarUrl,
+															locale: res.result?.locale,
+														});
 														setEditingProfileName(false);
 													})
 													.finally(() => setProfileSaving(false));
 											}}
-											className="flex flex-wrap items-center gap-2"
+											className="space-y-2"
 										>
-											<input
-												aria-label="Display name"
-												value={profileNameDraft}
-												onChange={(e) => setProfileNameDraft(e.target.value)}
-												maxLength={120}
-												disabled={profileSaving}
-												className="h-8 min-w-[180px] flex-1 rounded-lg border border-border bg-surface px-2.5 text-xs text-text outline-none focus:border-accent"
-											/>
-											<button
-												type="submit"
-												disabled={profileSaving || !profileNameDraft.trim()}
-												className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-xs font-semibold text-on-accent disabled:opacity-50"
-											>
-												{profileSaving ? "Saving…" : "Save"}
-											</button>
-											<button
-												type="button"
-												disabled={profileSaving}
-												onClick={() => setEditingProfileName(false)}
-												className="inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-xs text-text-muted hover:text-text"
-											>
-												Cancel
-											</button>
+											<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+												<input
+													aria-label="Display name"
+													placeholder="Display name"
+													value={profileNameDraft}
+													onChange={(e) => setProfileNameDraft(e.target.value)}
+													maxLength={120}
+													disabled={profileSaving}
+													className="h-8 rounded-lg border border-border bg-surface px-2.5 text-xs text-text outline-none focus:border-accent sm:col-span-2"
+												/>
+												<input
+													aria-label="Given name"
+													placeholder="Given name"
+													value={profileGivenNameDraft}
+													onChange={(e) =>
+														setProfileGivenNameDraft(e.target.value)
+													}
+													maxLength={120}
+													disabled={profileSaving}
+													className="h-8 rounded-lg border border-border bg-surface px-2.5 text-xs text-text outline-none focus:border-accent"
+												/>
+												<input
+													aria-label="Family name"
+													placeholder="Family name"
+													value={profileFamilyNameDraft}
+													onChange={(e) =>
+														setProfileFamilyNameDraft(e.target.value)
+													}
+													maxLength={120}
+													disabled={profileSaving}
+													className="h-8 rounded-lg border border-border bg-surface px-2.5 text-xs text-text outline-none focus:border-accent"
+												/>
+												<input
+													aria-label="Locale"
+													placeholder="Locale (e.g. en)"
+													value={profileLocaleDraft}
+													onChange={(e) =>
+														setProfileLocaleDraft(e.target.value)
+													}
+													maxLength={32}
+													disabled={profileSaving}
+													className="h-8 rounded-lg border border-border bg-surface px-2.5 text-xs text-text outline-none focus:border-accent"
+												/>
+												<input
+													aria-label="Avatar URL"
+													placeholder="Avatar URL"
+													value={profileAvatarUrlDraft}
+													onChange={(e) =>
+														setProfileAvatarUrlDraft(e.target.value)
+													}
+													maxLength={2048}
+													disabled={profileSaving}
+													className="h-8 rounded-lg border border-border bg-surface px-2.5 text-xs text-text outline-none focus:border-accent"
+												/>
+											</div>
+											<div className="flex flex-wrap items-center gap-2">
+												<button
+													type="submit"
+													disabled={profileSaving || !profileNameDraft.trim()}
+													className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-xs font-semibold text-on-accent disabled:opacity-50"
+												>
+													{profileSaving ? "Saving…" : "Save"}
+												</button>
+												<button
+													type="button"
+													disabled={profileSaving}
+													onClick={() => setEditingProfileName(false)}
+													className="inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-xs text-text-muted hover:text-text"
+												>
+													Cancel
+												</button>
+											</div>
 										</form>
 									) : (
 										<div className="flex items-center gap-2">
@@ -578,6 +654,18 @@ export function IdentityDrawer({
 													setProfileNameDraft(
 														principal?.name?.trim() || displayName,
 													);
+													setProfileGivenNameDraft(
+														principal?.givenName?.trim() || "",
+													);
+													setProfileFamilyNameDraft(
+														principal?.familyName?.trim() || "",
+													);
+													setProfileLocaleDraft(
+														principal?.locale?.trim() || "",
+													);
+													setProfileAvatarUrlDraft(
+														principal?.avatarUrl?.trim() || "",
+													);
 													setEditingProfileName(true);
 												}}
 												className="rounded px-1.5 py-0.5 text-[11px] font-medium text-accent hover:bg-accent/10"
@@ -589,6 +677,22 @@ export function IdentityDrawer({
 									{showEmail ? (
 										<div className="truncate text-xs text-text-muted">
 											{principal?.email}
+										</div>
+									) : null}
+									{principal?.givenName ||
+									principal?.familyName ||
+									principal?.locale ? (
+										<div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-text-muted">
+											{principal.givenName || principal.familyName ? (
+												<span>
+													{[principal.givenName, principal.familyName]
+														.filter(Boolean)
+														.join(" ")}
+												</span>
+											) : null}
+											{principal.locale ? (
+												<span>Locale: {principal.locale}</span>
+											) : null}
 										</div>
 									) : null}
 									<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-muted">

@@ -16,9 +16,9 @@ const TABS: Array<{
 
 /**
  * Dual-surface User shell:
- * - Desktop (`md:`): single collapsible left sidepanel (`w-80` / `w-14`) with
- *   top `IdentityChip`, optional middle drawer content (`BotsSidebarPanel` on
- *   bot routes), and bottom 4 section tabs + Search. No duplicate top-right pill.
+ * - Desktop (`md:`): single collapsible left sidepanel (`w-[272px]` / `w-14`) with
+ *   top header (brand + Search + collapse), optional middle drawer content
+ *   (`BotsSidebarPanel` on bot routes), and bottom `IdentityChip`.
  * - Mobile (`< md`): compact top header + 4-tab bottom bar (hidden when inside
  *   an active `/bot/$botId` conversation stream).
  */
@@ -47,35 +47,40 @@ export function UserShell({
 					collapsed ? "w-14" : "w-[272px]",
 				)}
 			>
-				<div className="flex items-center justify-between gap-2 border-b border-border px-2.5 py-2.5">
-					{!collapsed ? (
-						<div className="min-w-0 flex-1">
-							<IdentityChip />
-						</div>
-					) : (
-						<IdentityChip compact />
+				<div
+					className={cn(
+						"flex items-center gap-2 border-b border-border px-2.5 py-2.5",
+						collapsed ? "justify-center" : "justify-between",
 					)}
+				>
 					{!collapsed ? (
-						<Link
-							to="/search"
-							aria-label="Search workspace"
-							className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border text-text-muted hover:bg-surface-raised hover:text-text"
-						>
-							<Search className="h-3.5 w-3.5" />
-						</Link>
+						<span className="truncate px-1 text-sm font-bold tracking-tight text-text">
+							Cadmus
+						</span>
 					) : null}
-					<button
-						type="button"
-						onClick={() => setCollapsed((prev) => !prev)}
-						aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-						className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-surface-raised hover:text-text"
-					>
-						{collapsed ? (
-							<PanelLeftOpen className="h-4 w-4" />
-						) : (
-							<PanelLeftClose className="h-4 w-4" />
-						)}
-					</button>
+					<div className="flex items-center gap-1">
+						{!collapsed ? (
+							<Link
+								to="/search"
+								aria-label="Search workspace"
+								className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border text-text-muted hover:bg-surface-raised hover:text-text"
+							>
+								<Search className="h-3.5 w-3.5" />
+							</Link>
+						) : null}
+						<button
+							type="button"
+							onClick={() => setCollapsed((prev) => !prev)}
+							aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+							className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-surface-raised hover:text-text"
+						>
+							{collapsed ? (
+								<PanelLeftOpen className="h-4 w-4" />
+							) : (
+								<PanelLeftClose className="h-4 w-4" />
+							)}
+						</button>
+					</div>
 				</div>
 
 				{!collapsed ? (
@@ -103,6 +108,16 @@ export function UserShell({
 						</Link>
 					</div>
 				)}
+
+				<div className="shrink-0 border-t border-border px-2.5 py-2.5">
+					{!collapsed ? (
+						<IdentityChip className="w-full" />
+					) : (
+						<div className="flex justify-center">
+							<IdentityChip compact />
+						</div>
+					)}
+				</div>
 			</aside>
 
 			{/* Mobile Top Header */}
