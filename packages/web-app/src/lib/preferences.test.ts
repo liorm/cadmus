@@ -23,31 +23,38 @@ function createMemoryStorage() {
 }
 
 describe("workspace preferences", () => {
-	const originalLocalStorage = globalThis.localStorage;
-	const originalWindow = globalThis.window;
+	const originalLocalStorage = Object.getOwnPropertyDescriptor(
+		globalThis,
+		"localStorage",
+	);
+	const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 
 	beforeEach(() => {
 		const storage = createMemoryStorage();
 		const target = new EventTarget();
 		Object.defineProperty(globalThis, "localStorage", {
 			value: storage,
+			writable: true,
 			configurable: true,
 		});
 		Object.defineProperty(globalThis, "window", {
 			value: target,
+			writable: true,
 			configurable: true,
 		});
 	});
 
 	afterEach(() => {
-		Object.defineProperty(globalThis, "localStorage", {
-			value: originalLocalStorage,
-			configurable: true,
-		});
-		Object.defineProperty(globalThis, "window", {
-			value: originalWindow,
-			configurable: true,
-		});
+		if (originalLocalStorage) {
+			Object.defineProperty(globalThis, "localStorage", originalLocalStorage);
+		} else {
+			Reflect.deleteProperty(globalThis, "localStorage");
+		}
+		if (originalWindow) {
+			Object.defineProperty(globalThis, "window", originalWindow);
+		} else {
+			Reflect.deleteProperty(globalThis, "window");
+		}
 	});
 
 	it("persists timestamp preference and dispatches cadmus:pref", () => {
