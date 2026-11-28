@@ -201,3 +201,10 @@ Issue labels on GitHub control whether an agent may work on an issue and what it
 - **`in-progress`**: add it when work on the issue starts, and remove it when the work ends (the PR is merged or the work stops).
 
 When an issue's plan or design changes, update the issue description itself rather than adding a comment, so the description always holds the current plan.
+
+---
+
+## 7. Local Dev Server & Tailscale Access
+
+- **Auto-bootstrapped `.dev.vars` & assets**: `bun run dev` (`scripts/dev.ts`) automatically provisions `.dev.vars` with default dev-password login (`boss@example.com` / `12345678`, `CADMUS_DEV_PASSWORD_LOGIN=1`, `CADMUS_DEPLOY_ENV=development`) if missing, builds `dist/web` if absent, and adds any active Tailscale `.ts.net` hostname to `CADMUS_DEV_ALLOWED_HOSTS`.
+- **Host allowlist for dev login**: `devPasswordState()` in `packages/worker/src/auth/dev-password.ts` refuses non-loopback hostnames (`host_not_local`) unless they are listed in `CADMUS_DEV_ALLOWED_HOSTS`. Always verify `/api/auth/login/providers` with the Tailscale `Host` header returns `{"providers":[{"id":"dev-password"}]}` before sharing a Tailscale URL.
