@@ -108,6 +108,7 @@ const MUTATING = [
 	"turn.interrupt",
 	"turn.steer",
 	"turn.submit",
+	"user.update",
 ] as const satisfies readonly CommandType[];
 
 describe("REST /api command translation unit helpers", () => {
