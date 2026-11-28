@@ -182,7 +182,12 @@ import {
 import { ToolsEnvController } from "./tools-env/session.js";
 import { completionOutcome } from "./turn-completion.js";
 import type { Env } from "./types.js";
-import { computeBotUsage, computeChatUsage } from "./usage.js";
+import {
+	buildFamilyUsageReport,
+	computeBotUsage,
+	computeChatUsage,
+	syncFamilyUsageEvents,
+} from "./usage.js";
 
 export interface FamilyMeta {
 	accountId: string;
@@ -2294,6 +2299,21 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					command.payload.familyId,
 				);
 				return { deleted: command.payload.familyId };
+			},
+			"family.usage": async (command) => {
+				const { harness, context } = await this.ensureHarness();
+				await syncFamilyUsageEvents(this.familyStore, harness, context);
+				const payload = command.payload ?? {};
+				const timezone = payload.timezone ?? meta.timezone ?? "UTC";
+				return buildFamilyUsageReport({
+					store: this.familyStore,
+					range: payload.range ?? "30d",
+					botId: payload.botId,
+					model: payload.model,
+					timezone,
+					resolveDisplayName: (provider, modelId) =>
+						this.modelsInstance?.getModel(provider, modelId)?.name ?? modelId,
+				});
 			},
 			"family.get": async () => {
 				const record = await this.adminStore.getFamily(

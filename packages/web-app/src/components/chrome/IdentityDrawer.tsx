@@ -5,6 +5,7 @@ import type {
 	ToolsEnvRecord,
 } from "@cadmus/contract/types";
 import {
+	BarChart3,
 	Building2,
 	Check,
 	Copy,
@@ -26,6 +27,7 @@ import {
 	SettingsDialog,
 	type SettingsDialogTab,
 } from "@/components/chrome/SettingsDialog";
+import { UsagePanel } from "@/components/chrome/UsagePanel";
 import { TimezoneCombobox } from "@/components/TimezoneCombobox";
 import { useCadmus } from "@/context/CadmusContext";
 import { formatRemaining, useElevation } from "@/context/ElevationContext";
@@ -44,6 +46,7 @@ type SettingsTabId =
 	| "profile"
 	| "workspace"
 	| "envs"
+	| "usage"
 	| "appearance"
 	| "security";
 
@@ -190,6 +193,7 @@ export function IdentityDrawer({
 			list.push(
 				{ id: "workspace", label: "Workspace", icon: Building2 },
 				{ id: "envs", label: "Envs", icon: Terminal },
+				{ id: "usage", label: "Usage", icon: BarChart3 },
 			);
 		}
 		list.push(
@@ -890,6 +894,8 @@ export function IdentityDrawer({
 			) : null}
 
 			{activeTab === "envs" && !isSuperAdmin ? <EnvsPanel embedded /> : null}
+
+			{activeTab === "usage" && !isSuperAdmin ? <UsagePanel /> : null}
 
 			{activeTab === "appearance" ? (
 				<div className="space-y-5">

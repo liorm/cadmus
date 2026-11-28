@@ -22,7 +22,12 @@ import {
 	ThinkingLevelSchema,
 	TranscriptMessageViewSchema,
 	TurnBlockSchema,
+	UsageAvailableModelSchema,
+	UsageDateRangeSchema,
+	UsageModelBreakdownSchema,
+	UsageReportTotalsSchema,
 	UsageSummarySchema,
+	UsageTimeSeriesPointSchema,
 } from "./records.js";
 
 // ─── RPC Results & Definitions ───────────────────────────────────────────────
@@ -1565,3 +1570,21 @@ export const AccountToolsEnvsDeleteResultSchema = Type.Object({
 export type AccountToolsEnvsDeleteResult = Static<
 	typeof AccountToolsEnvsDeleteResultSchema
 >;
+
+export const FamilyUsageResultSchema = Type.Object(
+	{
+		range: UsageDateRangeSchema,
+		startDate: Type.String(),
+		endDate: Type.String(),
+		timezone: Type.String(),
+		totals: UsageReportTotalsSchema,
+		series: Type.Array(UsageTimeSeriesPointSchema),
+		models: Type.Array(UsageModelBreakdownSchema),
+		availableModels: Type.Array(UsageAvailableModelSchema),
+	},
+	{
+		additionalProperties: false,
+		description: "Aggregated usage report for a bot family.",
+	},
+);
+export type FamilyUsageResult = Static<typeof FamilyUsageResultSchema>;
