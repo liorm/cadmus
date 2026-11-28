@@ -34,6 +34,14 @@ import { useMemberships } from "@/hooks/useMemberships";
 import { formatRelative } from "@/lib/format-time";
 import { formatUserAgent } from "@/lib/format-ua";
 import { normalizePersonaRole, type PersonaRole } from "@/lib/persona-routing";
+import {
+	getSubmitKeyPreference,
+	getTimestampsPreference,
+	type SubmitKeyPreference,
+	setSubmitKeyPreference,
+	setTimestampsPreference,
+	type TimestampPreference,
+} from "@/lib/preferences";
 import { selectAccount, signOut } from "@/lib/session";
 import { orderSessions } from "@/lib/session-order";
 import { cn } from "@/lib/utils";
@@ -65,38 +73,6 @@ interface MethodRow {
 	display?: string;
 	createdAt: number;
 	lastUsedAt?: number;
-}
-
-type TimestampPref = "relative" | "clock";
-type SubmitKeyPref = "enter" | "mod-enter";
-
-const PREF_TIMESTAMPS_KEY = "cadmus.pref.timestamps";
-const PREF_SUBMIT_KEY = "cadmus.pref.submitKey";
-
-function readStoragePref<T extends string>(
-	key: string,
-	allowed: readonly T[],
-	fallback: T,
-): T {
-	if (typeof localStorage === "undefined") return fallback;
-	try {
-		const raw = localStorage.getItem(key);
-		if (raw && (allowed as readonly string[]).includes(raw)) {
-			return raw as T;
-		}
-	} catch {
-		/* private mode */
-	}
-	return fallback;
-}
-
-function writeStoragePref(key: string, value: string): void {
-	if (typeof localStorage === "undefined") return;
-	try {
-		localStorage.setItem(key, value);
-	} catch {
-		/* private mode */
-	}
 }
 
 function getInitials(name: string): string {
@@ -227,11 +203,11 @@ export function IdentityDrawer({
 
 	// Appearance state
 	const [theme, setThemeState] = useState<ThemeName>(() => getTheme());
-	const [timestampPref, setTimestampPref] = useState<TimestampPref>(() =>
-		readStoragePref(PREF_TIMESTAMPS_KEY, ["relative", "clock"], "relative"),
+	const [timestampPref, setTimestampPref] = useState<TimestampPreference>(() =>
+		getTimestampsPreference(),
 	);
-	const [submitKeyPref, setSubmitKeyPref] = useState<SubmitKeyPref>(() =>
-		readStoragePref(PREF_SUBMIT_KEY, ["enter", "mod-enter"], "enter"),
+	const [submitKeyPref, setSubmitKeyPref] = useState<SubmitKeyPreference>(() =>
+		getSubmitKeyPreference(),
 	);
 
 	// Security state (lazy-loaded when security tab is active)
@@ -990,7 +966,7 @@ export function IdentityDrawer({
 										type="button"
 										onClick={() => {
 											setTimestampPref(opt.id);
-											writeStoragePref(PREF_TIMESTAMPS_KEY, opt.id);
+											setTimestampsPreference(opt.id);
 										}}
 										className={cn(
 											"rounded-md px-2.5 py-1 text-[11px] font-medium transition",
@@ -1026,7 +1002,7 @@ export function IdentityDrawer({
 										type="button"
 										onClick={() => {
 											setSubmitKeyPref(opt.id);
-											writeStoragePref(PREF_SUBMIT_KEY, opt.id);
+											setSubmitKeyPreference(opt.id);
 										}}
 										className={cn(
 											"rounded-md px-2.5 py-1 text-[11px] font-medium transition",
