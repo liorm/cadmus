@@ -2245,6 +2245,10 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 						...(caller.userId ? { userId: caller.userId } : {}),
 						...(profile?.name ? { name: profile.name } : {}),
 						...(profile?.email ? { email: profile.email } : {}),
+						...(profile?.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
+						...(profile?.givenName ? { givenName: profile.givenName } : {}),
+						...(profile?.familyName ? { familyName: profile.familyName } : {}),
+						...(profile?.locale ? { locale: profile.locale } : {}),
 						accountId: caller.accountId ?? meta.accountId,
 						role: caller.role ?? "user",
 						...(caller.provisional ? { provisional: true } : {}),
@@ -2261,17 +2265,21 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 						"forbidden",
 					);
 				}
-				const trimmed = command.payload.name.trim();
-				if (!trimmed) {
+				const { name, givenName, familyName, avatarUrl, locale } =
+					command.payload;
+				if (name !== undefined && !name.trim()) {
 					throw new ProtocolValidationError(
 						"Name cannot be empty.",
 						"invalid_request",
 					);
 				}
-				const updated = await this.adminStore.updateUserName(
-					caller.userId,
-					trimmed,
-				);
+				const updated = await this.adminStore.updateUserProfile(caller.userId, {
+					...(name !== undefined ? { name: name.trim() } : {}),
+					...(givenName !== undefined ? { givenName } : {}),
+					...(familyName !== undefined ? { familyName } : {}),
+					...(avatarUrl !== undefined ? { avatarUrl } : {}),
+					...(locale !== undefined ? { locale } : {}),
+				});
 				if (!updated) {
 					throw new ProtocolValidationError(
 						"User profile not found.",

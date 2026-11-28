@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronsUpDown } from "lucide-react";
 import { useState } from "react";
 import { IdentityDrawer } from "@/components/chrome/IdentityDrawer";
 import { useSession } from "@/context/SessionContext";
@@ -48,12 +48,12 @@ export function IdentityChip({
 				onClick={() => setOpen(true)}
 				aria-label="Open identity and account drawer"
 				className={cn(
-					"flex min-h-tap min-w-0 items-center gap-2 rounded-lg border border-border bg-surface px-2 py-1 text-left transition hover:bg-surface-raised",
-					compact ? "justify-center px-1.5" : "w-full md:w-auto",
+					"flex min-h-tap min-w-0 items-center gap-2.5 rounded-lg text-left transition-colors hover:bg-surface-raised",
+					compact ? "h-9 w-9 justify-center" : "w-full px-2 py-1.5",
 					className,
 				)}
 			>
-				<span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/20 text-xs font-semibold text-accent">
+				<span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/15 text-xs font-semibold text-accent">
 					{initials}
 				</span>
 				{!compact ? (
@@ -66,7 +66,7 @@ export function IdentityChip({
 								{role} · {accountName}
 							</span>
 						</span>
-						<ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+						<ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
 					</>
 				) : null}
 			</button>

@@ -554,11 +554,37 @@ export const UserUpdateCommandSchema = Type.Object(
 		}),
 		payload: Type.Object(
 			{
-				name: Type.String({
-					minLength: 1,
-					maxLength: 120,
-					description: "Updated display name for the signed-in user.",
-				}),
+				name: Type.Optional(
+					Type.String({
+						minLength: 1,
+						maxLength: 120,
+						description: "Updated display name for the signed-in user.",
+					}),
+				),
+				givenName: Type.Optional(
+					Type.String({
+						maxLength: 120,
+						description: "Updated given (first) name for the signed-in user.",
+					}),
+				),
+				familyName: Type.Optional(
+					Type.String({
+						maxLength: 120,
+						description: "Updated family (last) name for the signed-in user.",
+					}),
+				),
+				avatarUrl: Type.Optional(
+					Type.String({
+						maxLength: 2048,
+						description: "Updated profile avatar URL for the signed-in user.",
+					}),
+				),
+				locale: Type.Optional(
+					Type.String({
+						maxLength: 32,
+						description: "Updated preferred locale for the signed-in user.",
+					}),
+				),
 			},
 			{ description: "Fields to update on the signed-in user's profile." },
 		),
