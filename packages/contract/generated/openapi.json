@@ -921,13 +921,32 @@
 						"application/json": {
 							"schema": {
 								"type": "object",
-								"required": ["name"],
 								"properties": {
 									"name": {
 										"type": "string",
 										"minLength": 1,
 										"maxLength": 120,
 										"description": "Updated display name for the signed-in user."
+									},
+									"givenName": {
+										"type": "string",
+										"maxLength": 120,
+										"description": "Updated given (first) name for the signed-in user."
+									},
+									"familyName": {
+										"type": "string",
+										"maxLength": 120,
+										"description": "Updated family (last) name for the signed-in user."
+									},
+									"avatarUrl": {
+										"type": "string",
+										"maxLength": 2048,
+										"description": "Updated profile avatar URL for the signed-in user."
+									},
+									"locale": {
+										"type": "string",
+										"maxLength": 32,
+										"description": "Updated preferred locale for the signed-in user."
 									}
 								},
 								"description": "Fields to update on the signed-in user's profile."
@@ -5715,6 +5734,22 @@
 								"type": "string",
 								"description": "Primary email from the user record. Absent when the user has none."
 							},
+							"avatarUrl": {
+								"type": "string",
+								"description": "Profile avatar URL from the OAuth provider, when available."
+							},
+							"givenName": {
+								"type": "string",
+								"description": "Given (first) name from the OAuth provider, when available."
+							},
+							"familyName": {
+								"type": "string",
+								"description": "Family (last) name from the OAuth provider, when available."
+							},
+							"locale": {
+								"type": "string",
+								"description": "Preferred locale from the OAuth provider, when available."
+							},
 							"accountId": {
 								"type": "string",
 								"description": "Account the request acts in."
@@ -8380,7 +8415,23 @@
 						"type": "string",
 						"description": "Updated user identifier."
 					},
-					"name": { "type": "string", "description": "Updated display name." }
+					"name": { "type": "string", "description": "Updated display name." },
+					"givenName": {
+						"type": "string",
+						"description": "Updated given (first) name."
+					},
+					"familyName": {
+						"type": "string",
+						"description": "Updated family (last) name."
+					},
+					"avatarUrl": {
+						"type": "string",
+						"description": "Updated profile avatar URL."
+					},
+					"locale": {
+						"type": "string",
+						"description": "Updated preferred locale."
+					}
 				},
 				"description": "Result payload returned by user.update."
 			}
