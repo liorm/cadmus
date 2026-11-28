@@ -319,6 +319,15 @@ export const AuthWhoamiResultSchema = Type.Object(
 );
 export type AuthWhoamiResult = Static<typeof AuthWhoamiResultSchema>;
 
+export const UserUpdateResultSchema = Type.Object(
+	{
+		userId: Type.String({ description: "Updated user identifier." }),
+		name: Type.String({ description: "Updated display name." }),
+	},
+	{ description: "Result payload returned by user.update." },
+);
+export type UserUpdateResult = Static<typeof UserUpdateResultSchema>;
+
 export const AuthTicketResultSchema = Type.Object(
 	{
 		ticket: Type.String({

@@ -89,6 +89,7 @@ import { parseStoredRoles } from "./roles.js";
 import {
 	insertPrimaryUserStatements,
 	normalizeLoginEmail,
+	updateUserName,
 	userProfile,
 } from "./user-emails.js";
 
@@ -1319,6 +1320,11 @@ export class D1AdminStore implements AdminStore {
 	async userProfile(userId: string) {
 		await this.initialize();
 		return userProfile(this.#db, userId);
+	}
+
+	async updateUserName(userId: string, name: string) {
+		await this.initialize();
+		return updateUserName(this.#db, userId, name);
 	}
 
 	async revokeLoginMethod(userId: string, methodId: string) {

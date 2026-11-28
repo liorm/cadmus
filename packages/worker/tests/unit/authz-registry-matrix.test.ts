@@ -255,6 +255,7 @@ const GOLDEN_COMMAND_GRANTS: Record<string, string> = {
 	"auth.sessions.revokeOthers": "tokens.self",
 	"auth.ticket": "chat.use",
 	"auth.whoami": "tokens.self",
+	"user.update": "tokens.self",
 	"bot.create": "bot.write",
 	"bot.delete": "bot.delete",
 	"bot.get": "bot.read",

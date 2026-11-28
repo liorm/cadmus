@@ -124,6 +124,12 @@ export const API_ROUTES = {
 		allow: "GET, HEAD",
 		readOnly: true,
 	},
+	"user.update": {
+		method: "POST",
+		path: "/api/user/update",
+		allow: "POST",
+		readOnly: false,
+	},
 	"auth.ticket": {
 		method: "POST",
 		path: "/api/auth/ticket",

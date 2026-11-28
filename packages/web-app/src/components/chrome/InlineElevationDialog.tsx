@@ -25,7 +25,7 @@ export function InlineElevationDialog({
 }) {
 	if (!pending) return null;
 	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
+		<div className="pointer-events-auto fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
 			<div
 				role="dialog"
 				aria-modal="true"

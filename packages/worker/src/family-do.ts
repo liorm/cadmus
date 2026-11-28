@@ -2249,6 +2249,32 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					},
 				};
 			},
+			"user.update": async (command) => {
+				if (!caller.userId) {
+					throw new ProtocolValidationError(
+						"No user profile for this token.",
+						"forbidden",
+					);
+				}
+				const trimmed = command.payload.name.trim();
+				if (!trimmed) {
+					throw new ProtocolValidationError(
+						"Name cannot be empty.",
+						"invalid_request",
+					);
+				}
+				const updated = await this.adminStore.updateUserName(
+					caller.userId,
+					trimmed,
+				);
+				if (!updated) {
+					throw new ProtocolValidationError(
+						"User profile not found.",
+						"not_found",
+					);
+				}
+				return updated;
+			},
 			"family.list": async (_command) => {
 				const families = await this.adminStore.listFamilies(meta.accountId);
 				return { families };

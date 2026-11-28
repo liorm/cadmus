@@ -54,6 +54,28 @@ describe("Principal plumbing (issue #3 phase 1)", () => {
 		});
 	});
 
+	it("user.update updates the signed-in user's display name", async () => {
+		const member = await provisionInvitedMember({ role: "user" });
+		const updated = await callApi<{ userId: string; name: string }>(
+			"user.update",
+			{ name: "Ada Lovelace" },
+			{ token: member.accessToken },
+		);
+		expect(updated.ok).toBe(true);
+		expect(updated.result).toEqual({
+			userId: member.userId,
+			name: "Ada Lovelace",
+		});
+
+		const who = await callApi<{ principal: { name?: string } }>(
+			"auth.whoami",
+			{},
+			{ token: member.accessToken },
+		);
+		expect(who.ok).toBe(true);
+		expect(who.result?.principal.name).toBe("Ada Lovelace");
+	});
+
 	it("spoofed identity headers over /rpc never change the acting principal", async () => {
 		const member = await provisionInvitedMember({ role: "account-admin" });
 		const res = await workerFetch(`${WORKER_BASE_URL}/rpc`, {

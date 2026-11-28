@@ -5,8 +5,9 @@ import {
 	ArrowLeft,
 	ChevronDown,
 	ChevronRight,
-	FolderOpen,
 	History,
+	PanelRight,
+	PanelRightClose,
 	RotateCcw,
 	Sparkles,
 	Square,
@@ -36,6 +37,7 @@ import {
 	type ToolRunMessage,
 	type TranscriptItem,
 } from "@/lib/group-tool-runs";
+import { useWorkspacePreferences } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import { CadmusVfsDrawer } from "@/surfaces/user/CadmusVfsDrawer";
 
@@ -121,6 +123,7 @@ export function BotStreamPage({ botId }: { botId: string }) {
 	const chatKey = bot?.primaryChatKey ?? `bot:${botId}`;
 
 	const [vfsOpen, setVfsOpen] = useState(false);
+	const { timestamps: timestampPref } = useWorkspacePreferences();
 	const [resetOpen, setResetOpen] = useState(false);
 	const [resetHandoff, setResetHandoff] = useState(true);
 	const [resetBusy, setResetBusy] = useState(false);
@@ -413,16 +416,20 @@ export function BotStreamPage({ botId }: { botId: string }) {
 						<button
 							type="button"
 							onClick={() => setVfsOpen((v) => !v)}
-							aria-label="Toggle /.cadmus/ drawer"
+							aria-label="Toggle bot side panel"
+							title="Bot status, schedules & /.cadmus/"
 							className={cn(
-								"inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 font-mono text-xs font-medium transition",
+								"inline-flex h-8 w-8 items-center justify-center rounded-lg transition",
 								vfsOpen
 									? "border border-accent/40 bg-accent/15 text-accent"
 									: "text-text-muted hover:bg-surface-raised hover:text-text",
 							)}
 						>
-							<FolderOpen className="h-3.5 w-3.5" />
-							<span>/.cadmus/</span>
+							{vfsOpen ? (
+								<PanelRightClose className="h-4 w-4" />
+							) : (
+								<PanelRight className="h-4 w-4" />
+							)}
 						</button>
 					</div>
 				</header>
@@ -601,7 +608,9 @@ export function BotStreamPage({ botId }: { botId: string }) {
 											<div className="my-3 flex items-center gap-3 text-[11px] text-text-muted/80">
 												<div className="h-px flex-1 bg-border/40" />
 												<span className="rounded-full border border-border/50 bg-surface/60 px-2.5 py-0.5 font-medium tabular-nums">
-													{formatShortTimestamp(item.message.timestamp)}
+													{timestampPref === "clock"
+														? formatShortTimestamp(item.message.timestamp)
+														: formatRelative(item.message.timestamp)}
 												</span>
 												<div className="h-px flex-1 bg-border/40" />
 											</div>

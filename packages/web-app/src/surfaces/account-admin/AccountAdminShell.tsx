@@ -72,7 +72,7 @@ export function AccountAdminShell({
 			});
 			if (res.ok) {
 				selectAccount(null);
-				window.location.assign("/app");
+				window.location.assign("/app/");
 			}
 		} finally {
 			setSwitchingHat(false);
