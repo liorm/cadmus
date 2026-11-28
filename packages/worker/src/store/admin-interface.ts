@@ -133,14 +133,42 @@ export interface AdminStore {
 		currentSessionId: string,
 	): Promise<number>;
 	listLoginMethods(userId: string): Promise<LoginMethodSummary[]>;
-	/** Name and primary email, when this id is a real user row. */
-	userProfile(
-		userId: string,
-	): Promise<{ name?: string; email?: string } | undefined>;
+	/** Profile fields, when this id is a real user row. */
+	userProfile(userId: string): Promise<
+		| {
+				name?: string;
+				email?: string;
+				avatarUrl?: string;
+				givenName?: string;
+				familyName?: string;
+				locale?: string;
+		  }
+		| undefined
+	>;
 	updateUserName(
 		userId: string,
 		name: string,
 	): Promise<{ userId: string; name: string } | undefined>;
+	updateUserProfile(
+		userId: string,
+		updates: {
+			name?: string;
+			givenName?: string;
+			familyName?: string;
+			avatarUrl?: string;
+			locale?: string;
+		},
+	): Promise<
+		| {
+				userId: string;
+				name: string;
+				givenName?: string;
+				familyName?: string;
+				avatarUrl?: string;
+				locale?: string;
+		  }
+		| undefined
+	>;
 	listMemberships(userId: string): Promise<MembershipSummary[]>;
 	revokeLoginMethod(
 		userId: string,
