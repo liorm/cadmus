@@ -75,6 +75,7 @@ import {
 	TurnInterruptCommandSchema,
 	TurnSteerCommandSchema,
 	TurnSubmitCommandSchema,
+	UserUpdateCommandSchema,
 } from "./commands.js";
 import {
 	AuthAssumeRoleCommandSchema,
@@ -180,6 +181,7 @@ import {
 	TurnInterruptResultSchema,
 	TurnSteerResultSchema,
 	TurnSubmitResultSchema,
+	UserUpdateResultSchema,
 } from "./results.js";
 
 /**
@@ -262,6 +264,10 @@ export const commandCatalog = {
 	"auth.whoami": {
 		command: AuthWhoamiCommandSchema,
 		result: AuthWhoamiResultSchema,
+	},
+	"user.update": {
+		command: UserUpdateCommandSchema,
+		result: UserUpdateResultSchema,
 	},
 	"auth.ticket": {
 		command: AuthTicketCommandSchema,

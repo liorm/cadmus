@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useWorkspacePreferences } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 
 export function Composer({
@@ -37,6 +38,7 @@ export function Composer({
 	const [innerSteer, setInnerSteer] = useState(false);
 	const inputId = useId();
 	const areaRef = useRef<HTMLTextAreaElement>(null);
+	const { submitKey } = useWorkspacePreferences();
 	const steer = steerOn ?? innerSteer;
 
 	function setSteer(next: boolean) {
@@ -122,7 +124,11 @@ export function Composer({
 					rows={1}
 					onChange={(event) => setValue(event.target.value)}
 					onKeyDown={(event) => {
-						if (event.key === "Enter" && !event.shiftKey) {
+						const shouldSubmit =
+							submitKey === "mod-enter"
+								? event.key === "Enter" && (event.metaKey || event.ctrlKey)
+								: event.key === "Enter" && !event.shiftKey;
+						if (shouldSubmit) {
 							event.preventDefault();
 							if (
 								event.nativeEvent.isComposing ||

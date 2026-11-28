@@ -64,6 +64,22 @@ export async function userProfile(
 	return { ...(name ? { name } : {}), ...(email ? { email } : {}) };
 }
 
+/** Update the display name on a real user row. */
+export async function updateUserName(
+	db: D1Database,
+	userId: string,
+	name: string,
+): Promise<{ userId: string; name: string } | undefined> {
+	const trimmed = name.trim();
+	if (!trimmed) return undefined;
+	const res = await db
+		.prepare(`UPDATE cadmus_users SET name = ?1 WHERE id = ?2`)
+		.bind(trimmed, userId)
+		.run();
+	if ((res.meta?.changes ?? 0) === 0) return undefined;
+	return { userId, name: trimmed };
+}
+
 export async function userIdForEmail(
 	db: D1Database,
 	email: string,

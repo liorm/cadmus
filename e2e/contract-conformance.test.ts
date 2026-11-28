@@ -246,6 +246,7 @@ describe("contract conformance", () => {
 		// Session-bound commands: the master secret has no session, so these
 		// answer forbidden. Session-backed behavior is covered in
 		// packages/worker/tests/sessions.test.ts.
+		await call("user.update", { name: "Conformance User" });
 		await call("auth.ticket", { target: "ws" });
 		await call("auth.sessions.list");
 		await call("auth.sessions.revoke", { sessionId: "ses_missing" });

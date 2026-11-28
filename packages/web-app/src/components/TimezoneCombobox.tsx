@@ -154,7 +154,7 @@ export function TimezoneCombobox({
 						<div
 							id={listId}
 							role="listbox"
-							className="fixed z-50 max-h-60 overflow-y-auto rounded-md border border-border bg-surface py-1 shadow-md"
+							className="pointer-events-auto fixed z-[60] max-h-60 overflow-y-auto rounded-md border border-border bg-surface py-1 shadow-md"
 							style={{ top: box.top, left: box.left, width: box.width }}
 							onPointerDown={(event) => event.preventDefault()}
 						>

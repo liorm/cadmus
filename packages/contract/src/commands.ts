@@ -542,6 +542,34 @@ export const AuthWhoamiCommandSchema = Type.Object(
 );
 export type AuthWhoamiCommand = Static<typeof AuthWhoamiCommandSchema>;
 
+export const UserUpdateCommandSchema = Type.Object(
+	{
+		id: Type.String({
+			minLength: 1,
+			description:
+				"Non-empty unique correlation identifier for this command request.",
+		}),
+		type: Type.Literal("user.update", {
+			description: "Command type identifier.",
+		}),
+		payload: Type.Object(
+			{
+				name: Type.String({
+					minLength: 1,
+					maxLength: 120,
+					description: "Updated display name for the signed-in user.",
+				}),
+			},
+			{ description: "Fields to update on the signed-in user's profile." },
+		),
+	},
+	{
+		grant: "tokens.self",
+		description: "Update the signed-in user's profile (display name).",
+	},
+);
+export type UserUpdateCommand = Static<typeof UserUpdateCommandSchema>;
+
 export const AuthTicketCommandSchema = Type.Object(
 	{
 		id: Type.String({
@@ -2772,6 +2800,7 @@ export const ClientCommandSchema = Type.Union(
 		AccountOAuthSubmitCommandSchema,
 		AccountOAuthCancelCommandSchema,
 		AuthWhoamiCommandSchema,
+		UserUpdateCommandSchema,
 		AuthTicketCommandSchema,
 		AuthSessionsListCommandSchema,
 		AuthSessionsRevokeCommandSchema,

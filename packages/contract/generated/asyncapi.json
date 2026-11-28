@@ -2529,6 +2529,9 @@
 						"$ref": "#/components/schemas/AuthWhoamiCommand"
 					},
 					{
+						"$ref": "#/components/schemas/UserUpdateCommand"
+					},
+					{
 						"$ref": "#/components/schemas/AuthTicketCommand"
 					},
 					{
@@ -4939,6 +4942,37 @@
 					}
 				},
 				"description": "Event notification providing the result or error produced by an agent tool."
+			},
+			"UserUpdateCommand": {
+				"type": "object",
+				"required": ["id", "type", "payload"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"minLength": 1,
+						"description": "Non-empty unique correlation identifier for this command request."
+					},
+					"type": {
+						"type": "string",
+						"const": "user.update",
+						"description": "Command type identifier."
+					},
+					"payload": {
+						"type": "object",
+						"required": ["name"],
+						"properties": {
+							"name": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 120,
+								"description": "Updated display name for the signed-in user."
+							}
+						},
+						"description": "Fields to update on the signed-in user's profile."
+					}
+				},
+				"grant": "tokens.self",
+				"description": "Update the signed-in user's profile (display name)."
 			}
 		}
 	}

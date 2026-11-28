@@ -28,6 +28,7 @@ export interface SessionState {
 	memberships: SessionMembership[];
 	/** One line shown once when the app had to leave a remembered account. */
 	notice?: string | null;
+	updatePrincipalName?: (name: string) => void;
 }
 
 const SessionContext = createContext<SessionState>({
@@ -242,9 +243,19 @@ export function SessionBoot({
 		);
 	}
 	if (!state) return null;
+	const value: SessionState = {
+		...state,
+		updatePrincipalName: (name: string) => {
+			setState((prev) =>
+				prev?.principal
+					? { ...prev, principal: { ...prev.principal, name } }
+					: prev,
+			);
+		},
+	};
 	return (
-		<SessionContext.Provider value={state}>
-			{children(state)}
+		<SessionContext.Provider value={value}>
+			{children(value)}
 		</SessionContext.Provider>
 	);
 }

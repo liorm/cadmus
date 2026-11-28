@@ -137,6 +137,10 @@ export interface AdminStore {
 	userProfile(
 		userId: string,
 	): Promise<{ name?: string; email?: string } | undefined>;
+	updateUserName(
+		userId: string,
+		name: string,
+	): Promise<{ userId: string; name: string } | undefined>;
 	listMemberships(userId: string): Promise<MembershipSummary[]>;
 	revokeLoginMethod(
 		userId: string,

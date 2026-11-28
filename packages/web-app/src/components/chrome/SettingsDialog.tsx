@@ -24,6 +24,7 @@ export function SettingsDialog<T extends string>({
 	onTabChange,
 	closeLabel = "Close settings dialog",
 	tabsLabel = "Settings sections",
+	railFooter,
 	footer,
 	children,
 }: {
@@ -36,6 +37,7 @@ export function SettingsDialog<T extends string>({
 	onTabChange: (tab: T) => void;
 	closeLabel?: string;
 	tabsLabel?: string;
+	railFooter?: ReactNode;
 	footer?: ReactNode;
 	children: ReactNode;
 }) {
@@ -72,33 +74,40 @@ export function SettingsDialog<T extends string>({
 					</div>
 
 					<div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-						<div
-							role="tablist"
-							aria-label={tabsLabel}
-							className="flex shrink-0 gap-1 overflow-x-auto border-b border-border p-2 sm:w-44 sm:flex-col sm:border-b-0 sm:border-r sm:p-2.5"
-						>
-							{tabs.map((item) => {
-								const Icon = item.icon;
-								const active = activeTab === item.id;
-								return (
-									<button
-										key={item.id}
-										type="button"
-										role="tab"
-										aria-selected={active}
-										onClick={() => onTabChange(item.id)}
-										className={cn(
-											"inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition sm:w-full",
-											active
-												? "bg-accent/15 text-accent"
-												: "text-text-muted hover:bg-surface-raised hover:text-text",
-										)}
-									>
-										{Icon ? <Icon className="h-3.5 w-3.5 shrink-0" /> : null}
-										<span>{item.label}</span>
-									</button>
-								);
-							})}
+						<div className="flex shrink-0 flex-col border-b border-border sm:w-44 sm:justify-between sm:border-b-0 sm:border-r">
+							<div
+								role="tablist"
+								aria-label={tabsLabel}
+								className="flex gap-1 overflow-x-auto p-2 sm:flex-col sm:p-2.5"
+							>
+								{tabs.map((item) => {
+									const Icon = item.icon;
+									const active = activeTab === item.id;
+									return (
+										<button
+											key={item.id}
+											type="button"
+											role="tab"
+											aria-selected={active}
+											onClick={() => onTabChange(item.id)}
+											className={cn(
+												"inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition sm:w-full",
+												active
+													? "bg-accent/15 text-accent"
+													: "text-text-muted hover:bg-surface-raised hover:text-text",
+											)}
+										>
+											{Icon ? <Icon className="h-3.5 w-3.5 shrink-0" /> : null}
+											<span>{item.label}</span>
+										</button>
+									);
+								})}
+							</div>
+							{railFooter ? (
+								<div className="hidden border-t border-border p-2.5 sm:block">
+									{railFooter}
+								</div>
+							) : null}
 						</div>
 
 						<div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">

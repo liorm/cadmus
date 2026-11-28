@@ -75,6 +75,7 @@ import type {
 	TurnInterruptCommand,
 	TurnSteerCommand,
 	TurnSubmitCommand,
+	UserUpdateCommand,
 } from "./commands.js";
 import type { CommandResultFrame } from "./frames.js";
 import type {
@@ -182,6 +183,7 @@ import type {
 	TurnInterruptResult,
 	TurnSteerResult,
 	TurnSubmitResult,
+	UserUpdateResult,
 } from "./results.js";
 
 // ─── RPC Contracts & Central Registry ────────────────────────────────────────
@@ -303,6 +305,7 @@ export type AccountOAuthCancelRpc = Rpc<
 
 /** RPC contract for `family.list`: lists all bot families belonging to the account. */
 export type AuthWhoamiRpc = Rpc<AuthWhoamiCommand, AuthWhoamiResult>;
+export type UserUpdateRpc = Rpc<UserUpdateCommand, UserUpdateResult>;
 export type AuthTicketRpc = Rpc<AuthTicketCommand, AuthTicketResult>;
 export type AuthSessionsListRpc = Rpc<
 	AuthSessionsListCommand,
@@ -572,6 +575,7 @@ export interface RpcMap {
 	"account.credentials.oauth.submit": AccountOAuthSubmitRpc;
 	"account.credentials.oauth.cancel": AccountOAuthCancelRpc;
 	"auth.whoami": AuthWhoamiRpc;
+	"user.update": UserUpdateRpc;
 	"auth.ticket": AuthTicketRpc;
 	"auth.sessions.list": AuthSessionsListRpc;
 	"auth.sessions.revoke": AuthSessionsRevokeRpc;

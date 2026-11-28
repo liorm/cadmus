@@ -910,6 +910,49 @@
 				}
 			}
 		},
+		"/api/user/update": {
+			"post": {
+				"operationId": "user.update",
+				"x-cadmus-grant": "tokens.self",
+				"summary": "Update the signed-in user's profile (display name).",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": ["name"],
+								"properties": {
+									"name": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 120,
+										"description": "Updated display name for the signed-in user."
+									}
+								},
+								"description": "Fields to update on the signed-in user's profile."
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Command result",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/UserUpdateResult" }
+							}
+						}
+					},
+					"400": { "$ref": "#/components/responses/ApiError" },
+					"401": { "$ref": "#/components/responses/ApiError" },
+					"404": { "$ref": "#/components/responses/ApiError" },
+					"405": { "$ref": "#/components/responses/ApiError" },
+					"409": { "$ref": "#/components/responses/ApiError" },
+					"500": { "$ref": "#/components/responses/ApiError" }
+				}
+			}
+		},
 		"/api/auth/ticket": {
 			"post": {
 				"operationId": "auth.ticket",
@@ -8328,6 +8371,18 @@
 				},
 				"additionalProperties": false,
 				"description": "Aggregated usage metrics with multi-dimensional breakdowns."
+			},
+			"UserUpdateResult": {
+				"type": "object",
+				"required": ["userId", "name"],
+				"properties": {
+					"userId": {
+						"type": "string",
+						"description": "Updated user identifier."
+					},
+					"name": { "type": "string", "description": "Updated display name." }
+				},
+				"description": "Result payload returned by user.update."
 			}
 		}
 	},
