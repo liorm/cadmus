@@ -38,6 +38,7 @@ const READONLY = [
 	"chat.tasks.list",
 	"family.get",
 	"family.list",
+	"family.usage",
 	"file.list",
 	"file.read",
 	"schedule.list",
