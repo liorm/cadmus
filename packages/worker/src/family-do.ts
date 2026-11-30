@@ -87,7 +87,14 @@ import {
 	estimateViewContextTokens,
 	stripCompactionSummaryWrapper,
 } from "./extensions/compaction.js";
-import { DEFAULT_SOUL } from "./extensions/identity.js";
+import {
+	attachUserTime,
+	DEFAULT_SOUL,
+	identityNow,
+	resolveTurnTimezone,
+	stripUserTime,
+	timeLine,
+} from "./extensions/identity.js";
 import {
 	MEMORY_VFS_PATH,
 	parseVirtualPath,
@@ -4694,10 +4701,17 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 
 		await this.prepareConversationTools(chat.conversationId);
 
+		const bot = this.familyStore.bots.getBot(chat.botId);
 		const submission = await conv.submit(
 			{
 				type: "input",
-				content: input.text,
+				content: attachUserTime(
+					input.text,
+					timeLine(
+						resolveTurnTimezone(bot?.timezone, this.getFamilyMeta().timezone),
+						identityNow(),
+					),
+				),
 				requestId,
 				whenBusy: whenBusyMode,
 			},
@@ -5351,14 +5365,14 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 				const msg = entry.model?.[0];
 				if (!msg) continue;
 				lastUserEntryId = id;
-				const blocks = extractUserBlocks(msg.content);
+				const blocks = presentUserBlocks(msg.content);
 				messages.push({
 					id,
 					role: "user",
 					entryKind: entry.kind,
 					visibleToUser: true,
 					visibleToModel,
-					text: messageContentToText(msg.content),
+					text: stripUserTime(messageContentToText(msg.content)),
 					...(blocks.length > 0 ? { blocks } : {}),
 					...(typeof msg.timestamp === "number"
 						? { timestamp: msg.timestamp }
@@ -5638,6 +5652,16 @@ function buildCompactionSnapshot(
 		...(headEntryId !== undefined ? { headEntryId } : {}),
 		...(firstKeptEntryId !== undefined ? { firstKeptEntryId } : {}),
 	};
+}
+
+function presentUserBlocks(content: unknown): TranscriptContentBlock[] {
+	const blocks = extractUserBlocks(content);
+	const first = blocks[0];
+	if (first?.type !== "text") return blocks;
+	const text = stripUserTime(first.text);
+	if (text === first.text) return blocks;
+	if (text.length === 0) return blocks.slice(1);
+	return [{ type: "text", text }, ...blocks.slice(1)];
 }
 
 function extractUserBlocks(content: unknown): TranscriptContentBlock[] {
