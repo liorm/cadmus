@@ -15,4 +15,19 @@ describe("modelListRef", () => {
 			}),
 		).toBe("anthropic/claude-3-7-sonnet");
 	});
+
+	it("prefixes openrouter model ids that contain a slash", () => {
+		expect(
+			modelListRef({
+				id: "anthropic/claude-opus-4.5",
+				provider: "openrouter",
+			}),
+		).toBe("openrouter/anthropic/claude-opus-4.5");
+		expect(
+			modelListRef({
+				id: "openrouter/auto",
+				provider: "openrouter",
+			}),
+		).toBe("openrouter/openrouter/auto");
+	});
 });
