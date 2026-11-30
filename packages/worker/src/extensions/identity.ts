@@ -60,15 +60,51 @@ export function dayLine(timeZone: string, now = new Date()): string {
 	return `Today is ${date} (${weekday}), time zone ${timeZone}.`;
 }
 
+const IDENTITY_CLOCK = Symbol.for("cadmus.identityClock");
+
+/**
+ * Test seam. Production leaves the clock unset and uses `new Date()`.
+ * Tests install a clock to freeze or advance the calendar day.
+ */
+export function installIdentityClock(now: () => Date): void {
+	(globalThis as Record<symbol, () => Date>)[IDENTITY_CLOCK] = now;
+}
+
+export function clearIdentityClock(): void {
+	delete (globalThis as Record<symbol, (() => Date) | undefined>)[
+		IDENTITY_CLOCK
+	];
+}
+
+export function identityNow(): Date {
+	const clock = (globalThis as Record<symbol, (() => Date) | undefined>)[
+		IDENTITY_CLOCK
+	];
+	return clock ? clock() : new Date();
+}
+
+/** Leading day line frozen onto a user message the model sees. */
+export function attachUserDate(text: string, line: string): string {
+	return `<date>\n${line}\n</date>\n${text}`;
+}
+
+const USER_DATE_PREFIX =
+	/^<date>\nToday is \d{4}-\d{2}-\d{2} \([^)\n]+\), time zone [^.\n]+\.\n<\/date>\n/;
+
+/** Drop a leading day-line tag. Any other text, including a lookalike, stays. */
+export function stripUserDate(text: string): string {
+	const match = USER_DATE_PREFIX.exec(text);
+	if (!match) return text;
+	return text.slice(match[0].length);
+}
+
 export function soulWithName(soul: string, name?: string): string {
 	const label = name?.trim();
 	if (!label) return soul;
 	return `Your name is ${label}.\n\n${soul}`;
 }
 
-export function identityExtension(options?: { now?: () => Date }) {
-	const nowFn = options?.now ?? (() => new Date());
-
+export function identityExtension() {
 	return defineExtension({
 		name: "cadmus.identity",
 		sections: [
@@ -130,38 +166,14 @@ export function identityExtension(options?: { now?: () => Date }) {
 				return `${MEMORY_VFS_PATH}:\n${body}`;
 			}),
 			section("tools-env", async (input, context) => {
-				const botId = input.agent.cwd;
-				if (!botId) return undefined;
-				const services = requireCadmusServices(context);
-				const described = await services.describeToolsEnv({
-					conversationId: input.conversationId as unknown as number,
-					botId,
-					toolNames: input.agent.tools
-						.map((tool) => tool.name)
-						.filter(isWorkspaceTool),
-					provider: input.agent.model?.provider,
-				});
+				const described = await describedToolsEnv(input, context);
 				return described?.name === "tools-env" ? described.text : undefined;
 			}),
 			section("tools-env-unavailable", async (input, context) => {
-				const botId = input.agent.cwd;
-				if (!botId) return undefined;
-				const services = requireCadmusServices(context);
-				const described = await services.describeToolsEnv({
-					conversationId: input.conversationId as unknown as number,
-					botId,
-					toolNames: input.agent.tools
-						.map((tool) => tool.name)
-						.filter(isWorkspaceTool),
-					provider: input.agent.model?.provider,
-				});
+				const described = await describedToolsEnv(input, context);
 				return described?.name === "tools-env-unavailable"
 					? described.text
 					: undefined;
-			}),
-			section("date", (_input, context) => {
-				const services = requireCadmusServices(context);
-				return dayLine(services.getTimezone(), nowFn());
 			}),
 			section("group-chat", (input, context) => {
 				const services = requireCadmusServices(context);
@@ -180,11 +192,54 @@ export function identityExtension(options?: { now?: () => Date }) {
 	});
 }
 
-export function identityExtensionDescriptor(options?: {
-	now?: () => Date;
-}): CadmusExtensionDescriptor {
+type ToolsEnvInput = {
+	conversationId: unknown;
+	agent: {
+		cwd?: string;
+		model?: { provider?: string };
+		tools: readonly { name: string }[];
+	};
+};
+
+const toolsEnvByRender = new WeakMap<
+	object,
+	Promise<
+		{ name: "tools-env" | "tools-env-unavailable"; text: string } | undefined
+	>
+>();
+
+/** One describe call per prompt render; both sections read the same result. */
+function describedToolsEnv(
+	input: ToolsEnvInput,
+	context: Parameters<typeof requireCadmusServices>[0],
+) {
+	const cached = toolsEnvByRender.get(input);
+	if (cached) return cached;
+	const pending = loadToolsEnv(input, context);
+	toolsEnvByRender.set(input, pending);
+	return pending;
+}
+
+async function loadToolsEnv(
+	input: ToolsEnvInput,
+	context: Parameters<typeof requireCadmusServices>[0],
+) {
+	const botId = input.agent.cwd;
+	if (!botId) return undefined;
+	const services = requireCadmusServices(context);
+	return services.describeToolsEnv({
+		conversationId: input.conversationId as unknown as number,
+		botId,
+		toolNames: input.agent.tools
+			.map((tool) => tool.name)
+			.filter(isWorkspaceTool),
+		provider: input.agent.model?.provider,
+	});
+}
+
+export function identityExtensionDescriptor(): CadmusExtensionDescriptor {
 	return {
-		extension: identityExtension(options),
+		extension: identityExtension(),
 		defaultEnabled: true,
 		allowlistPolicy: { mode: "always" },
 		isActive: () => true,

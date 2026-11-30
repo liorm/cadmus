@@ -21,6 +21,7 @@ import {
 	resolveConversationExtensionsAndTools,
 } from "./cadmus-tools.js";
 import {
+	noteProviderRequest,
 	noteProviderTools,
 	omitProviderTools,
 	providerToolNames,
@@ -134,6 +135,7 @@ export function toolGateExtension() {
 						}
 					}
 					noteProviderTools(botId, providerToolNames(messages));
+					noteProviderRequest(botId, messages);
 					if (messages === request.messages) return undefined;
 					return { messages };
 				},
