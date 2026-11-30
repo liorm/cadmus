@@ -33,7 +33,7 @@ import { googleProvider } from "@earendil-works/pi-ai/providers/google";
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
 import type { ModelRef } from "@earendil-works/pi-durable";
-import { stripUserDate } from "./extensions/identity.js";
+import { stripUserTime } from "./extensions/identity.js";
 import { extractGroupReply } from "./group-chat/limits.js";
 import type { CredentialInput, ModelTier, ThinkingLevel } from "./protocol.js";
 import type { AdminStore } from "./store/admin-interface.js";
@@ -710,7 +710,7 @@ function extractMessageText(content: unknown): string {
 export function lastUserText(context: TranscriptContext): string {
 	const user = context.messages.findLast((message) => message.role === "user");
 	if (user?.role !== "user") return "";
-	return stripUserDate(extractMessageText(user.content));
+	return stripUserTime(extractMessageText(user.content));
 }
 
 const COMPACTION_SUMMARY_MESSAGE_PREFIX =
@@ -1049,7 +1049,7 @@ function handleHarvestPrompt(context: TranscriptContext): AssistantMessage {
 	const priorUsers = context.messages
 		.slice(0, -1)
 		.filter((m) => m.role === "user")
-		.map((m) => stripUserDate(extractMessageText(m.content)));
+		.map((m) => stripUserTime(extractMessageText(m.content)));
 
 	const combined = priorUsers.join("\n");
 	if (combined.includes("[no-harvest]")) {

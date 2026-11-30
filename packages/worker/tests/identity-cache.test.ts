@@ -3,7 +3,6 @@ import { getCurrentSystemPrompt } from "@earendil-works/pi-ai/utils/transcript";
 import { describe, expect, it } from "vitest";
 import {
 	clearIdentityClock,
-	dayLine,
 	installIdentityClock,
 } from "../src/extensions/identity.js";
 import {
@@ -36,15 +35,22 @@ function userTexts(messages: readonly Message[]): string[] {
 }
 
 function tagged(line: string, body: string): string {
-	return `<date>\n${line}\n</date>\n${body}`;
+	return `<time>\n${line}\n</time>\n${body}`;
 }
 
+const JERUSALEM_MORNING =
+	"2026-11-30T07:43:12+02:00 (Monday), time zone Asia/Jerusalem";
+const JERUSALEM_AFTERNOON =
+	"2026-11-30T14:00:00+02:00 (Monday), time zone Asia/Jerusalem";
+const JERUSALEM_NEXT_DAY =
+	"2026-12-01T00:30:00+02:00 (Tuesday), time zone Asia/Jerusalem";
+
 describe("identity prompt cache", () => {
-	it("freezes the day line on each user turn and keeps the system prefix stable", async () => {
+	it("freezes each turn's local time and keeps the system prefix stable", async () => {
 		const accountId = uniqueAccountId("identity-cache");
 		const scope = { accountId, familyId: "default" };
 		const chatKey = "bot:cache-bot";
-		let now = new Date("2026-11-30T12:00:00.000Z");
+		let now = new Date("2026-11-30T05:43:12.000Z");
 		installIdentityClock(() => now);
 		const sink = installProviderRequestCapture();
 		try {
@@ -61,19 +67,16 @@ describe("identity prompt cache", () => {
 					name: "Cache Bot",
 					model: "faux/echo",
 					tools: ["read"],
+					timezone: "Asia/Jerusalem",
 				},
 				scope,
 			);
 			expect(created.frame.ok).toBe(true);
 
-			const sameDay = dayLine("UTC", now);
 			await submit(scope, chatKey, "alpha");
-			now = new Date("2026-11-30T22:00:00.000Z");
-			expect(dayLine("UTC", now)).toBe(sameDay);
+			now = new Date("2026-11-30T12:00:00.000Z");
 			await submit(scope, chatKey, "beta");
-			now = new Date("2026-12-01T01:00:00.000Z");
-			const nextDay = dayLine("UTC", now);
-			expect(nextDay).not.toBe(sameDay);
+			now = new Date("2026-11-30T22:30:00.000Z");
 			await submit(scope, chatKey, "gamma");
 
 			const memory = "User prefers cache-stable espresso.";
@@ -100,27 +103,28 @@ describe("identity prompt cache", () => {
 			expect(prompts[3]).toContain(memory);
 			expect(prompts[2]).not.toContain(memory);
 			for (const prompt of prompts) {
+				expect(prompt).not.toContain("<time>");
 				expect(prompt).not.toContain("<date>");
 				expect(prompt).not.toContain("Today is");
 			}
 
 			expect(userTexts(requests[0]?.messages ?? [])).toEqual([
-				tagged(sameDay, "alpha"),
+				tagged(JERUSALEM_MORNING, "alpha"),
 			]);
 			expect(userTexts(requests[1]?.messages ?? [])).toEqual([
-				tagged(sameDay, "alpha"),
-				tagged(sameDay, "beta"),
+				tagged(JERUSALEM_MORNING, "alpha"),
+				tagged(JERUSALEM_AFTERNOON, "beta"),
 			]);
 			expect(userTexts(requests[2]?.messages ?? [])).toEqual([
-				tagged(sameDay, "alpha"),
-				tagged(sameDay, "beta"),
-				tagged(nextDay, "gamma"),
+				tagged(JERUSALEM_MORNING, "alpha"),
+				tagged(JERUSALEM_AFTERNOON, "beta"),
+				tagged(JERUSALEM_NEXT_DAY, "gamma"),
 			]);
 			expect(userTexts(requests[3]?.messages ?? [])).toEqual([
-				tagged(sameDay, "alpha"),
-				tagged(sameDay, "beta"),
-				tagged(nextDay, "gamma"),
-				tagged(nextDay, "delta"),
+				tagged(JERUSALEM_MORNING, "alpha"),
+				tagged(JERUSALEM_AFTERNOON, "beta"),
+				tagged(JERUSALEM_NEXT_DAY, "gamma"),
+				tagged(JERUSALEM_NEXT_DAY, "delta"),
 			]);
 
 			const transcript = await sendRpc<{
@@ -146,6 +150,7 @@ describe("identity prompt cache", () => {
 					blocks: message.blocks,
 				})),
 			);
+			expect(visible).not.toContain("<time>");
 			expect(visible).not.toContain("<date>");
 			expect(visible).not.toContain("Today is");
 		} finally {

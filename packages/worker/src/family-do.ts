@@ -88,11 +88,12 @@ import {
 	stripCompactionSummaryWrapper,
 } from "./extensions/compaction.js";
 import {
-	attachUserDate,
+	attachUserTime,
 	DEFAULT_SOUL,
-	dayLine,
 	identityNow,
-	stripUserDate,
+	resolveTurnTimezone,
+	stripUserTime,
+	timeLine,
 } from "./extensions/identity.js";
 import {
 	MEMORY_VFS_PATH,
@@ -4700,12 +4701,16 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 
 		await this.prepareConversationTools(chat.conversationId);
 
+		const bot = this.familyStore.bots.getBot(chat.botId);
 		const submission = await conv.submit(
 			{
 				type: "input",
-				content: attachUserDate(
+				content: attachUserTime(
 					input.text,
-					dayLine(this.getFamilyMeta().timezone, identityNow()),
+					timeLine(
+						resolveTurnTimezone(bot?.timezone, this.getFamilyMeta().timezone),
+						identityNow(),
+					),
 				),
 				requestId,
 				whenBusy: whenBusyMode,
@@ -5367,7 +5372,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					entryKind: entry.kind,
 					visibleToUser: true,
 					visibleToModel,
-					text: stripUserDate(messageContentToText(msg.content)),
+					text: stripUserTime(messageContentToText(msg.content)),
 					...(blocks.length > 0 ? { blocks } : {}),
 					...(typeof msg.timestamp === "number"
 						? { timestamp: msg.timestamp }
@@ -5653,7 +5658,7 @@ function presentUserBlocks(content: unknown): TranscriptContentBlock[] {
 	const blocks = extractUserBlocks(content);
 	const first = blocks[0];
 	if (first?.type !== "text") return blocks;
-	const text = stripUserDate(first.text);
+	const text = stripUserTime(first.text);
 	if (text === first.text) return blocks;
 	if (text.length === 0) return blocks.slice(1);
 	return [{ type: "text", text }, ...blocks.slice(1)];

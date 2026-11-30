@@ -20,6 +20,12 @@ import { parseThinkingLevel } from "../models.js";
 import { ThinkingLevelSchema, ToolsEnvSettingSchema } from "../protocol.js";
 import type { CadmusExtensionDescriptor } from "./cadmus-tools.js";
 import { resolveBotScope, toolError, toolText } from "./file-tools.js";
+import {
+	attachUserTime,
+	identityNow,
+	resolveTurnTimezone,
+	timeLine,
+} from "./identity.js";
 
 export type SearchBotInput = {
 	query: string;
@@ -189,10 +195,17 @@ export const SearchBotTask = defineTask<
 					? `[SEARCH_BOT_JUDGE]\nQUERY: ${task.input.query}\n\n${task.input.catalog}`
 					: `[SEARCH_BOT_JUDGE]\nQUERY: ${task.input.query}\nReply ONLY with JSON {"matches": ["<slug>"]} from [${task.input.slugs.join(", ")}] or {"matches": []}.\n\n${task.input.catalog}`;
 
+			const services = requireCadmusServices(context);
 			const submission = await handle.submit(
 				{
 					type: "input",
-					content: prompt,
+					content: attachUserTime(
+						prompt,
+						timeLine(
+							resolveTurnTimezone(undefined, services.getTimezone()),
+							identityNow(),
+						),
+					),
 					requestId: `search:${task.id}:${round}`,
 				},
 				context,
