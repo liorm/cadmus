@@ -289,6 +289,50 @@ describe("Authentication, Accounts, Encrypted BYOK Credentials & Multi-Family Ca
 		expect(
 			googleAuthModels.every((m) => m.authenticated && m.credentialConfigured),
 		).toBe(true);
+
+		// 6. Verify OpenRouter provider, curated tiers, and credential activation
+		const openrouterUnauthRes = await sendRpc<{ models: ModelInfo[] }>(
+			"account.models.list",
+			{ provider: "openrouter" },
+			{ accountId, token },
+		);
+		const openrouterModels = openrouterUnauthRes.frame.result?.models ?? [];
+		expect(openrouterModels.length).toBeGreaterThan(0);
+		expect(openrouterModels.every((m) => m.provider === "openrouter")).toBe(
+			true,
+		);
+		expect(openrouterModels.every((m) => !m.authenticated)).toBe(true);
+
+		const openrouterAuto = openrouterModels.find(
+			(m) => m.id === "openrouter/auto",
+		);
+		expect(openrouterAuto?.tier).toBe("frontier");
+		const openrouterFlash = openrouterModels.find(
+			(m) => m.id === "google/gemini-3.8-flash",
+		);
+		expect(openrouterFlash?.tier).toBe("fast");
+
+		await sendRpc(
+			"account.credentials.set",
+			{
+				providerId: "openrouter",
+				credential: { type: "api_key", apiKey: "or-test-key-12345" },
+			},
+			{ accountId, token },
+		);
+
+		const openrouterAuthRes = await sendRpc<{ models: ModelInfo[] }>(
+			"account.models.list",
+			{ provider: "openrouter", onlyAuthenticated: true },
+			{ accountId, token },
+		);
+		const openrouterAuthModels = openrouterAuthRes.frame.result?.models ?? [];
+		expect(openrouterAuthModels.length).toBe(openrouterModels.length);
+		expect(
+			openrouterAuthModels.every(
+				(m) => m.authenticated && m.credentialConfigured,
+			),
+		).toBe(true);
 	});
 
 	it("isolates Bot Families in separate CadmusBotFamilyDO instances within the same account", async () => {

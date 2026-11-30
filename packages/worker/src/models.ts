@@ -31,6 +31,7 @@ import {
 } from "@earendil-works/pi-ai/providers/faux";
 import { googleProvider } from "@earendil-works/pi-ai/providers/google";
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
+import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
 import type { ModelRef } from "@earendil-works/pi-durable";
 import { stripUserTime } from "./extensions/identity.js";
@@ -123,6 +124,17 @@ const MODEL_TIERS: Readonly<Record<string, ModelTier>> = {
 	// xAI
 	"xai/grok-4.7": "frontier",
 	"xai/grok-4.6": "frontier",
+	// OpenRouter
+	"openrouter/openrouter/auto": "frontier",
+	"openrouter/anthropic/claude-opus-5.5": "frontier",
+	"openrouter/anthropic/claude-sonnet-5.5": "frontier",
+	"openrouter/openai/gpt-6.1-sol": "frontier",
+	"openrouter/google/gemini-4-hydrogen": "frontier",
+	"openrouter/x-ai/grok-4.7": "frontier",
+	"openrouter/anthropic/claude-haiku-5.5": "fast",
+	"openrouter/openai/gpt-6-luna": "fast",
+	"openrouter/google/gemini-3.8-flash": "fast",
+	"openrouter/deepseek/deepseek-v4.1-flash": "fast",
 };
 
 /**
@@ -1353,6 +1365,7 @@ export function createCadmusModels(
 	base.setProvider(xaiProvider());
 	base.setProvider(openaiProvider());
 	base.setProvider(anthropicProvider());
+	base.setProvider(openrouterProvider());
 	base.setProvider(createCadmusGoogleProvider());
 	const faux = addFauxProvider(base, options.fauxResponder ?? echoResponse);
 	return {
@@ -1471,6 +1484,11 @@ const PREFERRED_TEST_MODELS: Record<string, readonly string[]> = {
 		"gemini-flash-latest",
 	],
 	xai: ["grok-3-mini-fast", "grok-3-mini", "grok-2-latest"],
+	openrouter: [
+		"openai/gpt-4o-mini",
+		"deepseek/deepseek-chat",
+		"openrouter/free",
+	],
 	groq: ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"],
 	deepseek: ["deepseek-chat"],
 };

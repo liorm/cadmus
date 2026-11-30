@@ -28,7 +28,7 @@ describe("findModelByRef", () => {
 		expect(findModelByRef(models, "anthropic/claude-sonnet-4")?.id).toBe(
 			"claude-sonnet-4",
 		);
-		expect(findModelByRef(models, "openai/gpt-4o")?.provider).toBe(
+		expect(findModelByRef(models, "openrouter/openai/gpt-4o")?.provider).toBe(
 			"openrouter",
 		);
 		expect(findModelByRef(models, "missing/model")).toBeUndefined();
