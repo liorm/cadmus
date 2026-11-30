@@ -15,6 +15,21 @@ export default defineConfig(({ mode }) => {
 	return {
 		base: "/app/",
 		plugins: [
+			{
+				name: "redirect-root-to-app",
+				configureServer(server) {
+					server.middlewares.use((req, res, next) => {
+						if (req.url === "/" || req.url?.startsWith("/?")) {
+							const query = req.url.slice(1);
+							res.statusCode = 302;
+							res.setHeader("Location", `/app/${query}`);
+							res.end();
+							return;
+						}
+						next();
+					});
+				},
+			},
 			react(),
 			tailwindcss(),
 			...(coverage

@@ -90,6 +90,7 @@ import {
 	insertPrimaryUserStatements,
 	normalizeLoginEmail,
 	updateUserName,
+	updateUserProfile,
 	userProfile,
 } from "./user-emails.js";
 
@@ -314,7 +315,7 @@ function slugifyId(text: string): string {
 	);
 }
 
-export const CADMUS_SCHEMA_VERSION = 17;
+export const CADMUS_SCHEMA_VERSION = 18;
 
 export function isMissingSchemaError(error: unknown): boolean {
 	if (!error) return false;
@@ -653,6 +654,10 @@ async function dropApiTokens(db: D1Database): Promise<void> {
 async function migrateSessionsSchema(db: D1Database): Promise<void> {
 	await addColumnIfNotExists(db, "cadmus_users", "primary_email", "TEXT");
 	await addColumnIfNotExists(db, "cadmus_users", "disabled_at", "INTEGER");
+	await addColumnIfNotExists(db, "cadmus_users", "avatar_url", "TEXT");
+	await addColumnIfNotExists(db, "cadmus_users", "given_name", "TEXT");
+	await addColumnIfNotExists(db, "cadmus_users", "family_name", "TEXT");
+	await addColumnIfNotExists(db, "cadmus_users", "locale", "TEXT");
 	await addColumnIfNotExists(db, "cadmus_auth_tokens", "id", "TEXT");
 	await addColumnIfNotExists(
 		db,
@@ -1325,6 +1330,20 @@ export class D1AdminStore implements AdminStore {
 	async updateUserName(userId: string, name: string) {
 		await this.initialize();
 		return updateUserName(this.#db, userId, name);
+	}
+
+	async updateUserProfile(
+		userId: string,
+		updates: {
+			name?: string;
+			givenName?: string;
+			familyName?: string;
+			avatarUrl?: string;
+			locale?: string;
+		},
+	) {
+		await this.initialize();
+		return updateUserProfile(this.#db, userId, updates);
 	}
 
 	async revokeLoginMethod(userId: string, methodId: string) {

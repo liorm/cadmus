@@ -2652,6 +2652,9 @@
 						"$ref": "#/components/schemas/FamilyDeleteCommand"
 					},
 					{
+						"$ref": "#/components/schemas/FamilyUsageCommand"
+					},
+					{
 						"$ref": "#/components/schemas/BotListCommand"
 					},
 					{
@@ -3065,6 +3068,66 @@
 				},
 				"grant": "family.manage",
 				"description": "Update bot family settings including display name, timezone, idle harvest delay, or Team Leader bot."
+			},
+			"FamilyUsageCommand": {
+				"type": "object",
+				"required": ["id", "type"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"minLength": 1,
+						"description": "Non-empty unique correlation identifier for this command request."
+					},
+					"type": {
+						"type": "string",
+						"const": "family.usage",
+						"description": "Command type identifier."
+					},
+					"payload": {
+						"type": "object",
+						"properties": {
+							"botId": {
+								"type": "string",
+								"minLength": 1,
+								"description": "Optional bot identifier to filter usage by."
+							},
+							"model": {
+								"type": "string",
+								"minLength": 1,
+								"description": "Optional canonical model reference (<provider>/<modelId>) to filter usage by."
+							},
+							"range": {
+								"anyOf": [
+									{
+										"type": "string",
+										"const": "today"
+									},
+									{
+										"type": "string",
+										"const": "7d"
+									},
+									{
+										"type": "string",
+										"const": "30d"
+									},
+									{
+										"type": "string",
+										"const": "all"
+									}
+								]
+							},
+							"timezone": {
+								"type": "string",
+								"minLength": 1,
+								"description": "Optional IANA timezone for date-range boundaries and daily buckets."
+							}
+						},
+						"description": "Optional usage query filters."
+					}
+				},
+				"readOnly": true,
+				"grant": "bot.read",
+				"description": "Query aggregated runs, tokens, cost, daily time series, and per-model breakdown for the bot family."
 			},
 			"FileDeleteCommand": {
 				"type": "object",
@@ -4959,13 +5022,32 @@
 					},
 					"payload": {
 						"type": "object",
-						"required": ["name"],
 						"properties": {
 							"name": {
 								"type": "string",
 								"minLength": 1,
 								"maxLength": 120,
 								"description": "Updated display name for the signed-in user."
+							},
+							"givenName": {
+								"type": "string",
+								"maxLength": 120,
+								"description": "Updated given (first) name for the signed-in user."
+							},
+							"familyName": {
+								"type": "string",
+								"maxLength": 120,
+								"description": "Updated family (last) name for the signed-in user."
+							},
+							"avatarUrl": {
+								"type": "string",
+								"maxLength": 2048,
+								"description": "Updated profile avatar URL for the signed-in user."
+							},
+							"locale": {
+								"type": "string",
+								"maxLength": 32,
+								"description": "Updated preferred locale for the signed-in user."
 							}
 						},
 						"description": "Fields to update on the signed-in user's profile."

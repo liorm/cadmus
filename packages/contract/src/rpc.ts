@@ -47,6 +47,7 @@ import type {
 	FamilyGetCommand,
 	FamilyListCommand,
 	FamilyUpdateCommand,
+	FamilyUsageCommand,
 	FileDeleteCommand,
 	FileListCommand,
 	FileReadCommand,
@@ -158,6 +159,7 @@ import type {
 	FamilyGetResult,
 	FamilyListResult,
 	FamilyUpdateResult,
+	FamilyUsageResult,
 	FileDeleteResult,
 	FileListResult,
 	FileReadResult,
@@ -451,6 +453,9 @@ export type FamilyUpdateRpc = Rpc<FamilyUpdateCommand, FamilyUpdateResult>;
 /** RPC contract for `family.delete`: permanently deletes a bot family. */
 export type FamilyDeleteRpc = Rpc<FamilyDeleteCommand, FamilyDeleteResult>;
 
+/** RPC contract for `family.usage`: queries aggregated usage metrics and time-series data. */
+export type FamilyUsageRpc = Rpc<FamilyUsageCommand, FamilyUsageResult>;
+
 /** RPC contract for `bot.list`: lists all bot personas in the family. */
 export type BotListRpc = Rpc<BotListCommand, BotListResult>;
 
@@ -616,6 +621,7 @@ export interface RpcMap {
 	"family.get": FamilyGetRpc;
 	"family.update": FamilyUpdateRpc;
 	"family.delete": FamilyDeleteRpc;
+	"family.usage": FamilyUsageRpc;
 	"bot.list": BotListRpc;
 	"bot.create": BotCreateRpc;
 	"bot.get": BotGetRpc;

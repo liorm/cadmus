@@ -129,6 +129,7 @@ export interface ChatStore {
 	getConversationRoute(conversationId: number): ConversationRoute | undefined;
 	listConversationRoutes(chatKey: string): ConversationRoute[];
 	listConversationRoutesForBot(botId: string): ConversationRoute[];
+	listAllConversationRoutes(): ConversationRoute[];
 	recordConversationRoute(route: ConversationRoute): void;
 	setConversationToolsEnvEnabled(
 		conversationId: number,
@@ -282,6 +283,38 @@ export interface GroupStore {
 	delete(id: string): void;
 }
 
+export interface UsageEventRecord {
+	conversationId: number;
+	entryId: number;
+	botId: string;
+	chatKey: string;
+	runKey: string;
+	provider: string;
+	modelId: string;
+	modelRef: string;
+	inputTokens: number;
+	outputTokens: number;
+	cacheReadTokens: number;
+	cacheWriteTokens: number;
+	totalTokens: number;
+	costTotal: number;
+	timestampMs: number;
+}
+
+export interface UsageStore {
+	getWatermark(conversationId: number): number;
+	setWatermark(conversationId: number, lastEntryId: number): void;
+	upsertEvents(events: readonly UsageEventRecord[]): void;
+	listEvents(filter: {
+		botId?: string;
+		model?: string;
+		sinceMs?: number;
+	}): UsageEventRecord[];
+	listDistinctModels(filter?: {
+		botId?: string;
+	}): Array<{ modelRef: string; provider: string; modelId: string }>;
+}
+
 /**
  * Per-Family Store interface (backed by DO SQLite in production,
  * or an alternative out-of-band storage adapter in the future).
@@ -296,4 +329,5 @@ export interface FamilyStore {
 	readonly harvest: HarvestStore;
 	readonly groups: GroupStore;
 	readonly tasks: TaskStore;
+	readonly usage: UsageStore;
 }

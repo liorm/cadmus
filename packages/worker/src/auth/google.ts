@@ -36,6 +36,10 @@ export interface LoginIdentity {
 	email: string;
 	emailVerified: boolean;
 	display?: string;
+	givenName?: string;
+	familyName?: string;
+	avatarUrl?: string;
+	locale?: string;
 }
 
 function randomB64url(bytes: number): string {
@@ -294,6 +298,10 @@ export async function verifyGoogleIdToken(
 		email?: string;
 		email_verified?: boolean | string;
 		name?: string;
+		given_name?: string;
+		family_name?: string;
+		picture?: string;
+		locale?: string;
 		auth_time?: unknown;
 	}>(p);
 	if (!header || !claims) return { ok: false, code: "bad_id_token" };
@@ -353,6 +361,11 @@ export async function verifyGoogleIdToken(
 			return { ok: false, code: "auth_time_stale" };
 		}
 	}
+	const trimmedName = claims.name?.trim() || undefined;
+	const givenName = claims.given_name?.trim() || undefined;
+	const familyName = claims.family_name?.trim() || undefined;
+	const avatarUrl = claims.picture?.trim() || undefined;
+	const locale = claims.locale?.trim() || undefined;
 	return {
 		ok: true,
 		...(authTimeMs === undefined ? {} : { authTimeMs }),
@@ -361,7 +374,11 @@ export async function verifyGoogleIdToken(
 			subject: claims.sub,
 			email: claims.email.trim().toLowerCase(),
 			emailVerified: true,
-			display: claims.name ?? claims.email,
+			display: trimmedName ?? claims.email,
+			...(givenName ? { givenName } : {}),
+			...(familyName ? { familyName } : {}),
+			...(avatarUrl ? { avatarUrl } : {}),
+			...(locale ? { locale } : {}),
 		},
 	};
 }

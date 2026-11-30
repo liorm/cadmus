@@ -30,6 +30,8 @@ import {
 	type SkillDoc,
 	type TaskLoopState,
 	type TaskStore,
+	type UsageEventRecord,
+	type UsageStore,
 } from "./family-interface.js";
 
 const CHAT_SELECT = `key, bot_id, conversation_id, title, thinking, closed, tools_env_json, created_at, harvest_enabled, kind, deadlines_json, deleted_at, origin_chat_key`;
@@ -1003,6 +1005,28 @@ class SqliteChatStore implements ChatStore {
 		}));
 	}
 
+	listAllConversationRoutes(): ConversationRoute[] {
+		const rows = this.sql
+			.exec<{
+				conversation_id: number;
+				chat_key: string;
+				bot_id: string;
+				tools_env_enabled: number;
+				route_kind?: string | null;
+			}>(
+				`SELECT conversation_id, chat_key, bot_id, tools_env_enabled, route_kind
+         FROM cadmus_chat_conversations`,
+			)
+			.toArray();
+		return rows.map((row) => ({
+			conversationId: Number(row.conversation_id),
+			chatKey: row.chat_key,
+			botId: row.bot_id,
+			toolsEnvEnabled: row.tools_env_enabled !== 0,
+			kind: (row.route_kind as ConversationRouteKind) || "direct",
+		}));
+	}
+
 	getConversationRoute(conversationId: number): ConversationRoute | undefined {
 		const rows = this.sql
 			.exec<{
@@ -1831,6 +1855,152 @@ type GroupRow = {
 	tools_read_only?: number | null;
 };
 
+class SqliteUsageStore implements UsageStore {
+	constructor(private readonly sql: SqlStorage) {}
+
+	getWatermark(conversationId: number): number {
+		const rows = this.sql
+			.exec<{ last_entry_id: number }>(
+				`SELECT last_entry_id FROM cadmus_usage_watermarks WHERE conversation_id = ?`,
+				conversationId,
+			)
+			.toArray();
+		return rows[0] ? Number(rows[0].last_entry_id) : 0;
+	}
+
+	setWatermark(conversationId: number, lastEntryId: number): void {
+		this.sql.exec(
+			`INSERT INTO cadmus_usage_watermarks (conversation_id, last_entry_id)
+       VALUES (?, ?)
+       ON CONFLICT(conversation_id) DO UPDATE SET last_entry_id = MAX(last_entry_id, excluded.last_entry_id)`,
+			conversationId,
+			lastEntryId,
+		);
+	}
+
+	upsertEvents(events: readonly UsageEventRecord[]): void {
+		for (const event of events) {
+			this.sql.exec(
+				`INSERT INTO cadmus_usage_events (
+           conversation_id, entry_id, bot_id, chat_key, run_key,
+           provider, model_id, model_ref,
+           input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+           total_tokens, cost_total, timestamp_ms
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(conversation_id, entry_id) DO UPDATE SET
+           input_tokens = excluded.input_tokens,
+           output_tokens = excluded.output_tokens,
+           cache_read_tokens = excluded.cache_read_tokens,
+           cache_write_tokens = excluded.cache_write_tokens,
+           total_tokens = excluded.total_tokens,
+           cost_total = excluded.cost_total,
+           timestamp_ms = excluded.timestamp_ms`,
+				event.conversationId,
+				event.entryId,
+				event.botId,
+				event.chatKey,
+				event.runKey,
+				event.provider,
+				event.modelId,
+				event.modelRef,
+				event.inputTokens,
+				event.outputTokens,
+				event.cacheReadTokens,
+				event.cacheWriteTokens,
+				event.totalTokens,
+				event.costTotal,
+				event.timestampMs,
+			);
+		}
+	}
+
+	listEvents(filter: {
+		botId?: string;
+		model?: string;
+		sinceMs?: number;
+	}): UsageEventRecord[] {
+		const clauses: string[] = [];
+		const params: unknown[] = [];
+		if (filter.botId) {
+			clauses.push("bot_id = ?");
+			params.push(filter.botId);
+		}
+		if (filter.model) {
+			clauses.push("model_ref = ?");
+			params.push(filter.model);
+		}
+		if (filter.sinceMs !== undefined) {
+			clauses.push("timestamp_ms >= ?");
+			params.push(filter.sinceMs);
+		}
+		const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+		const rows = this.sql
+			.exec<{
+				conversation_id: number;
+				entry_id: number;
+				bot_id: string;
+				chat_key: string;
+				run_key: string;
+				provider: string;
+				model_id: string;
+				model_ref: string;
+				input_tokens: number;
+				output_tokens: number;
+				cache_read_tokens: number;
+				cache_write_tokens: number;
+				total_tokens: number;
+				cost_total: number;
+				timestamp_ms: number;
+			}>(
+				`SELECT conversation_id, entry_id, bot_id, chat_key, run_key,
+                provider, model_id, model_ref,
+                input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+                total_tokens, cost_total, timestamp_ms
+         FROM cadmus_usage_events ${where}
+         ORDER BY timestamp_ms ASC, entry_id ASC`,
+				...params,
+			)
+			.toArray();
+		return rows.map((row) => ({
+			conversationId: Number(row.conversation_id),
+			entryId: Number(row.entry_id),
+			botId: row.bot_id,
+			chatKey: row.chat_key,
+			runKey: row.run_key,
+			provider: row.provider,
+			modelId: row.model_id,
+			modelRef: row.model_ref,
+			inputTokens: Number(row.input_tokens),
+			outputTokens: Number(row.output_tokens),
+			cacheReadTokens: Number(row.cache_read_tokens),
+			cacheWriteTokens: Number(row.cache_write_tokens),
+			totalTokens: Number(row.total_tokens),
+			costTotal: Number(row.cost_total),
+			timestampMs: Number(row.timestamp_ms),
+		}));
+	}
+
+	listDistinctModels(filter?: {
+		botId?: string;
+	}): Array<{ modelRef: string; provider: string; modelId: string }> {
+		const where = filter?.botId ? "WHERE bot_id = ?" : "";
+		const params = filter?.botId ? [filter.botId] : [];
+		const rows = this.sql
+			.exec<{ model_ref: string; provider: string; model_id: string }>(
+				`SELECT DISTINCT model_ref, provider, model_id
+         FROM cadmus_usage_events ${where}
+         ORDER BY model_ref ASC`,
+				...params,
+			)
+			.toArray();
+		return rows.map((row) => ({
+			modelRef: row.model_ref,
+			provider: row.provider,
+			modelId: row.model_id,
+		}));
+	}
+}
+
 export class SqliteFamilyStore implements FamilyStore {
 	readonly bots: BotStore;
 	readonly files: BotFileStore;
@@ -1839,6 +2009,7 @@ export class SqliteFamilyStore implements FamilyStore {
 	readonly harvest: HarvestStore;
 	readonly groups: GroupStore;
 	readonly tasks: TaskStore;
+	readonly usage: UsageStore;
 	private initialized = false;
 
 	constructor(private readonly sql: SqlStorage) {
@@ -1849,6 +2020,7 @@ export class SqliteFamilyStore implements FamilyStore {
 		this.harvest = new SqliteHarvestStore(sql);
 		this.groups = new SqliteGroupStore(sql);
 		this.tasks = new SqliteTaskStore(sql);
+		this.usage = new SqliteUsageStore(sql);
 	}
 
 	ensureSchema(): void {
@@ -2057,6 +2229,33 @@ export class SqliteFamilyStore implements FamilyStore {
         updated_at INTEGER NOT NULL,
         PRIMARY KEY (chat_key, idx)
       );
+
+      CREATE TABLE IF NOT EXISTS cadmus_usage_watermarks (
+        conversation_id INTEGER PRIMARY KEY,
+        last_entry_id INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS cadmus_usage_events (
+        conversation_id INTEGER NOT NULL,
+        entry_id INTEGER NOT NULL,
+        bot_id TEXT NOT NULL,
+        chat_key TEXT NOT NULL,
+        run_key TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        model_id TEXT NOT NULL,
+        model_ref TEXT NOT NULL,
+        input_tokens INTEGER NOT NULL,
+        output_tokens INTEGER NOT NULL,
+        cache_read_tokens INTEGER NOT NULL,
+        cache_write_tokens INTEGER NOT NULL,
+        total_tokens INTEGER NOT NULL,
+        cost_total REAL NOT NULL,
+        timestamp_ms INTEGER NOT NULL,
+        PRIMARY KEY (conversation_id, entry_id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_cadmus_usage_events_time_bot_model
+        ON cadmus_usage_events(timestamp_ms, bot_id, model_ref);
     `);
 		ensureBotColumn(this.sql, "metadata_json", "TEXT");
 		ensureChatColumn(this.sql, "harvest_enabled", "INTEGER NOT NULL DEFAULT 1");

@@ -140,6 +140,10 @@ export function AccountAdminShell({
 						</button>
 					</div>
 				) : null}
+
+				<div className="shrink-0 border-t border-border px-2.5 py-2.5">
+					<IdentityChip className="w-full" />
+				</div>
 			</aside>
 
 			{/* Main Column */}
@@ -156,7 +160,7 @@ export function AccountAdminShell({
 					<div className="flex flex-wrap items-center gap-2">
 						{actions}
 						<ElevationPill />
-						<IdentityChip className="md:w-auto" />
+						<IdentityChip compact className="md:hidden" />
 					</div>
 				</header>
 

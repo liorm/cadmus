@@ -34,6 +34,45 @@ export function noteProviderTools(
 	sink?.push({ botId, tools: [...tools] });
 }
 
+const PROVIDER_REQUEST_SINK = Symbol.for("cadmus.providerRequestCapture");
+
+export interface ProviderRequestCapture {
+	botId: string;
+	messages: Message[];
+}
+
+/**
+ * Test seam. Production leaves the sink unset, and the request path
+ * records nothing. Tests install it to read the messages sent to the model.
+ */
+export function installProviderRequestCapture(): ProviderRequestCapture[] {
+	const sink: ProviderRequestCapture[] = [];
+	(globalThis as Record<symbol, ProviderRequestCapture[]>)[
+		PROVIDER_REQUEST_SINK
+	] = sink;
+	return sink;
+}
+
+export function clearProviderRequestCapture(): void {
+	delete (globalThis as Record<symbol, ProviderRequestCapture[] | undefined>)[
+		PROVIDER_REQUEST_SINK
+	];
+}
+
+export function noteProviderRequest(
+	botId: string,
+	messages: readonly Message[],
+): void {
+	const sink = (
+		globalThis as Record<symbol, ProviderRequestCapture[] | undefined>
+	)[PROVIDER_REQUEST_SINK];
+	if (!sink) return;
+	sink.push({
+		botId,
+		messages: JSON.parse(JSON.stringify(messages)) as Message[],
+	});
+}
+
 /** Drop named tools from the provider-visible tool list. The registry still has them. */
 export function omitProviderTools(
 	messages: readonly Message[],

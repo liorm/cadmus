@@ -555,7 +555,11 @@ export function BotStreamPage({ botId }: { botId: string }) {
 										<span className="rounded-full border border-border bg-surface px-2.5 py-0.5 font-medium">
 											{msg.text || "Context window reset"}
 											{msg.timestamp
-												? ` · ${formatRelative(msg.timestamp)}`
+												? ` · ${
+														timestampPref === "clock"
+															? formatShortTimestamp(msg.timestamp)
+															: formatRelative(msg.timestamp)
+													}`
 												: ""}
 										</span>
 										<div className="h-px flex-1 bg-border" />

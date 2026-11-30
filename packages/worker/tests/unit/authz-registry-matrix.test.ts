@@ -273,6 +273,7 @@ const GOLDEN_COMMAND_GRANTS: Record<string, string> = {
 	"family.get": "bot.read",
 	"family.list": "bot.read",
 	"family.update": "family.manage",
+	"family.usage": "bot.read",
 	"file.delete": "files.write",
 	"file.list": "bot.read",
 	"file.read": "bot.read",

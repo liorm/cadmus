@@ -10,6 +10,12 @@ import {
 import { type CadmusServices, requireCadmusServices } from "./context.js";
 import { nextCron } from "./cron.js";
 import type { CadmusExtensionDescriptor } from "./extensions/cadmus-tools.js";
+import {
+	attachUserTime,
+	identityNow,
+	resolveTurnTimezone,
+	timeLine,
+} from "./extensions/identity.js";
 import { getLogger } from "./log.js";
 import { parseThinkingLevel } from "./models.js";
 import type { HarvestNote, ScheduleRecord } from "./protocol.js";
@@ -286,6 +292,22 @@ async function executeScheduleTarget(
 	}
 }
 
+/** Forked schedule and harvest turns never pass through submitChatTurnInternal. */
+function stampForkTurn(
+	services: CadmusServices,
+	botId: string,
+	text: string,
+): string {
+	const bot = services.familyStore.bots.getBot(botId);
+	return attachUserTime(
+		text,
+		timeLine(
+			resolveTurnTimezone(bot?.timezone, services.getTimezone()),
+			identityNow(),
+		),
+	);
+}
+
 async function executeStandardFork(
 	services: CadmusServices,
 	schedule: ScheduleRecord,
@@ -336,7 +358,7 @@ async function executeStandardFork(
 	const submission = await child.submit(
 		{
 			type: "input",
-			content: schedule.text,
+			content: stampForkTurn(services, schedule.botId, schedule.text),
 			requestId,
 			whenBusy: "steer",
 		},
@@ -443,7 +465,11 @@ async function executeHarvestFork(
 		const submission = await child.submit(
 			{
 				type: "input",
-				content: schedule.text || DEFAULT_HARVEST_PROMPT,
+				content: stampForkTurn(
+					services,
+					schedule.botId,
+					schedule.text || DEFAULT_HARVEST_PROMPT,
+				),
 				requestId: `harvest:${chatKey}:${at}:${fireTime}`,
 				whenBusy: "steer",
 			},

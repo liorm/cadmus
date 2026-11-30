@@ -77,9 +77,14 @@ export function devLoginHelp(): string {
 /** Replace the dev-login keys and keep every other line. */
 export function upsertDevLogin(
 	existing: string,
-	values: Record<(typeof REQUIRED)[number], string>,
+	values: Record<(typeof REQUIRED)[number], string> & {
+		CADMUS_DEV_ALLOWED_HOSTS?: string;
+	},
 ): string {
-	const keys = new Set<string>(REQUIRED);
+	const extraKeys = values.CADMUS_DEV_ALLOWED_HOSTS
+		? ["CADMUS_DEV_ALLOWED_HOSTS"]
+		: [];
+	const keys = new Set<string>([...REQUIRED, ...extraKeys]);
 	const kept = existing
 		.split("\n")
 		.filter((line) => {
@@ -91,6 +96,44 @@ export function upsertDevLogin(
 		})
 		.join("\n")
 		.replace(/\n+$/, "");
-	const block = REQUIRED.map((key) => `${key}=${values[key]}`).join("\n");
+	const entries = [
+		...REQUIRED.map((key) => `${key}=${values[key]}`),
+		...(values.CADMUS_DEV_ALLOWED_HOSTS
+			? [`CADMUS_DEV_ALLOWED_HOSTS=${values.CADMUS_DEV_ALLOWED_HOSTS}`]
+			: []),
+	];
+	const block = entries.join("\n");
 	return `${kept}${kept ? "\n" : ""}${block}\n`;
+}
+
+export function mergeAllowedHosts(
+	existing: string | undefined,
+	host: string,
+): string {
+	const trimmed = host.trim();
+	const list = (existing ?? "")
+		.split(",")
+		.map((h) => h.trim())
+		.filter(Boolean);
+	if (trimmed && !list.includes(trimmed)) {
+		list.push(trimmed);
+	}
+	return list.join(",");
+}
+
+export function detectTailscaleDevHost(): string | undefined {
+	try {
+		const proc = Bun.spawnSync(["tailscale", "status", "--json"], {
+			stdout: "pipe",
+			stderr: "ignore",
+		});
+		if (proc.exitCode !== 0) return undefined;
+		const parsed = JSON.parse(new TextDecoder().decode(proc.stdout)) as {
+			Self?: { DNSName?: string };
+		};
+		const dnsName = parsed.Self?.DNSName?.trim().replace(/\.$/, "");
+		return dnsName || undefined;
+	} catch {
+		return undefined;
+	}
 }
