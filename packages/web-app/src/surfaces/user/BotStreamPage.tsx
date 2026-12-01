@@ -1,4 +1,3 @@
-import type { TranscriptMessageView } from "@cadmus/contract/types";
 import { Link } from "@tanstack/react-router";
 import {
 	ArrowDown,
@@ -32,55 +31,13 @@ import {
 	formatShortTimestamp,
 } from "@/lib/format-time";
 import type { GroupChatMessage } from "@/lib/group-chat-data";
-import {
-	groupToolRuns,
-	type ToolRunMessage,
-	type TranscriptItem,
-} from "@/lib/group-tool-runs";
 import { useWorkspacePreferences } from "@/lib/preferences";
+import {
+	buildRenderedSegments,
+	buildStreamSegments,
+} from "@/lib/stream-segments";
 import { cn } from "@/lib/utils";
 import { CadmusVfsDrawer } from "@/surfaces/user/CadmusVfsDrawer";
-
-type StreamSegment =
-	| { kind: "boundary"; message: TranscriptMessageView; index: number }
-	| {
-			kind: "item";
-			item: TranscriptItem;
-			visibleToModel: boolean;
-	  };
-
-function buildStreamSegments(
-	messages: readonly TranscriptMessageView[],
-): StreamSegment[] {
-	const segments: StreamSegment[] = [];
-	const visibilityById = new Map<number, boolean>();
-	let buffer: ToolRunMessage[] = [];
-
-	const flushBuffer = () => {
-		if (buffer.length === 0) return;
-		const grouped = groupToolRuns(buffer);
-		for (const item of grouped) {
-			const id = item.type === "tools" ? item.startId : item.message.id;
-			const visibleToModel = visibilityById.get(id) ?? true;
-			segments.push({ kind: "item", item, visibleToModel });
-		}
-		buffer = [];
-	};
-
-	for (let i = 0; i < messages.length; i++) {
-		const msg = messages[i];
-		if (!msg) continue;
-		if (msg.role === "compaction" || msg.role === "reset") {
-			flushBuffer();
-			segments.push({ kind: "boundary", message: msg, index: i });
-		} else {
-			visibilityById.set(msg.id, msg.visibleToModel !== false);
-			buffer.push(msg as ToolRunMessage);
-		}
-	}
-	flushBuffer();
-	return segments;
-}
 
 function formatTurnError(raw?: string): string {
 	if (!raw) return "Turn failed.";
@@ -201,112 +158,10 @@ export function BotStreamPage({ botId }: { botId: string }) {
 
 	const segments = useMemo(() => buildStreamSegments(messages), [messages]);
 
-	const { renderedSegments, trailingLiveTools } = useMemo(() => {
-		const timestampById = new Map<number, number>();
-		for (const m of messages) {
-			if (m.timestamp !== undefined) timestampById.set(m.id, m.timestamp);
-		}
-		const out: Array<
-			| { kind: "boundary"; message: TranscriptMessageView; index: number }
-			| {
-					kind: "item";
-					item: TranscriptItem;
-					visibleToModel: boolean;
-					showTimestamp?: boolean;
-					generationDurationMs?: number;
-					attachedTools?: ToolRunMessage["toolCalls"] extends never
-						? never
-						: Array<
-								Extract<TranscriptItem, { type: "tools" }>["calls"][number]
-							>;
-			  }
-		> = [];
-		let pendingTools: Array<
-			Extract<TranscriptItem, { type: "tools" }>["calls"][number]
-		> = [];
-		let pendingToolsStartTs: number | undefined;
-		let lastMessageTs: number | undefined;
-
-		for (const seg of segments) {
-			if (seg.kind === "boundary") {
-				pendingTools = [];
-				pendingToolsStartTs = undefined;
-				out.push(seg);
-				continue;
-			}
-			if (seg.item.type === "system") {
-				continue;
-			}
-			if (seg.item.type === "tools") {
-				if (pendingToolsStartTs === undefined) {
-					pendingToolsStartTs = timestampById.get(seg.item.startId);
-				}
-				pendingTools.push(...seg.item.calls);
-				continue;
-			}
-			if (seg.item.type === "assistant") {
-				const endTs = seg.item.message.timestamp;
-				const generationDurationMs =
-					pendingToolsStartTs !== undefined &&
-					endTs !== undefined &&
-					endTs > pendingToolsStartTs
-						? endTs - pendingToolsStartTs
-						: seg.item.message.durationMs;
-				out.push({
-					kind: "item",
-					item: seg.item,
-					visibleToModel: seg.visibleToModel,
-					...(generationDurationMs !== undefined
-						? { generationDurationMs }
-						: {}),
-					...(pendingTools.length > 0 ? { attachedTools: pendingTools } : {}),
-				});
-				if (endTs !== undefined) {
-					lastMessageTs = endTs;
-				}
-				pendingTools = [];
-				pendingToolsStartTs = undefined;
-				continue;
-			}
-			pendingTools = [];
-			pendingToolsStartTs = undefined;
-			const userTs = seg.item.message.timestamp;
-			const showTimestamp =
-				userTs !== undefined &&
-				(lastMessageTs === undefined || userTs - lastMessageTs > 5 * 60_000);
-			if (userTs !== undefined) {
-				lastMessageTs = userTs;
-			}
-			out.push({
-				kind: "item",
-				item: seg.item,
-				visibleToModel: seg.visibleToModel,
-				...(showTimestamp ? { showTimestamp: true } : {}),
-			});
-		}
-		if (pendingTools.length > 0 && !live?.busy) {
-			out.push({
-				kind: "item",
-				item: {
-					type: "tools",
-					names: [...new Set(pendingTools.map((c) => c.name))],
-					count: pendingTools.length,
-					calls: pendingTools,
-					startId: 0,
-					endId: 0,
-				},
-				visibleToModel: true,
-			});
-		}
-		return {
-			renderedSegments: out,
-			trailingLiveTools: live?.busy
-				? live.liveTools?.length
-					? live.liveTools
-					: pendingTools
-				: [],
-		};
-	}, [live?.busy, live?.liveTools, messages, segments]);
+	const { renderedSegments, trailingLiveTools } = useMemo(
+		() => buildRenderedSegments(messages, segments, live),
+		[live, messages, segments],
+	);
 
 	function toggleBoundary(key: string) {
 		setExpandedBoundaries((prev) => ({ ...prev, [key]: !prev[key] }));
