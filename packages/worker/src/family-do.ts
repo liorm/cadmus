@@ -87,7 +87,14 @@ import {
 	estimateViewContextTokens,
 	stripCompactionSummaryWrapper,
 } from "./extensions/compaction.js";
-import { DEFAULT_SOUL } from "./extensions/identity.js";
+import {
+	attachUserTime,
+	DEFAULT_SOUL,
+	identityNow,
+	resolveTurnTimezone,
+	stripUserTime,
+	timeLine,
+} from "./extensions/identity.js";
 import {
 	MEMORY_VFS_PATH,
 	parseVirtualPath,
@@ -182,7 +189,12 @@ import {
 import { ToolsEnvController } from "./tools-env/session.js";
 import { completionOutcome } from "./turn-completion.js";
 import type { Env } from "./types.js";
-import { computeBotUsage, computeChatUsage } from "./usage.js";
+import {
+	buildFamilyUsageReport,
+	computeBotUsage,
+	computeChatUsage,
+	syncFamilyUsageEvents,
+} from "./usage.js";
 
 export interface FamilyMeta {
 	accountId: string;
@@ -2240,6 +2252,10 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 						...(caller.userId ? { userId: caller.userId } : {}),
 						...(profile?.name ? { name: profile.name } : {}),
 						...(profile?.email ? { email: profile.email } : {}),
+						...(profile?.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
+						...(profile?.givenName ? { givenName: profile.givenName } : {}),
+						...(profile?.familyName ? { familyName: profile.familyName } : {}),
+						...(profile?.locale ? { locale: profile.locale } : {}),
 						accountId: caller.accountId ?? meta.accountId,
 						role: caller.role ?? "user",
 						...(caller.provisional ? { provisional: true } : {}),
@@ -2256,17 +2272,21 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 						"forbidden",
 					);
 				}
-				const trimmed = command.payload.name.trim();
-				if (!trimmed) {
+				const { name, givenName, familyName, avatarUrl, locale } =
+					command.payload;
+				if (name !== undefined && !name.trim()) {
 					throw new ProtocolValidationError(
 						"Name cannot be empty.",
 						"invalid_request",
 					);
 				}
-				const updated = await this.adminStore.updateUserName(
-					caller.userId,
-					trimmed,
-				);
+				const updated = await this.adminStore.updateUserProfile(caller.userId, {
+					...(name !== undefined ? { name: name.trim() } : {}),
+					...(givenName !== undefined ? { givenName } : {}),
+					...(familyName !== undefined ? { familyName } : {}),
+					...(avatarUrl !== undefined ? { avatarUrl } : {}),
+					...(locale !== undefined ? { locale } : {}),
+				});
 				if (!updated) {
 					throw new ProtocolValidationError(
 						"User profile not found.",
@@ -2294,6 +2314,21 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					command.payload.familyId,
 				);
 				return { deleted: command.payload.familyId };
+			},
+			"family.usage": async (command) => {
+				const { harness, context } = await this.ensureHarness();
+				await syncFamilyUsageEvents(this.familyStore, harness, context);
+				const payload = command.payload ?? {};
+				const timezone = payload.timezone ?? meta.timezone ?? "UTC";
+				return buildFamilyUsageReport({
+					store: this.familyStore,
+					range: payload.range ?? "30d",
+					botId: payload.botId,
+					model: payload.model,
+					timezone,
+					resolveDisplayName: (provider, modelId) =>
+						this.modelsInstance?.getModel(provider, modelId)?.name ?? modelId,
+				});
 			},
 			"family.get": async () => {
 				const record = await this.adminStore.getFamily(
@@ -4666,10 +4701,17 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 
 		await this.prepareConversationTools(chat.conversationId);
 
+		const bot = this.familyStore.bots.getBot(chat.botId);
 		const submission = await conv.submit(
 			{
 				type: "input",
-				content: input.text,
+				content: attachUserTime(
+					input.text,
+					timeLine(
+						resolveTurnTimezone(bot?.timezone, this.getFamilyMeta().timezone),
+						identityNow(),
+					),
+				),
 				requestId,
 				whenBusy: whenBusyMode,
 			},
@@ -5323,14 +5365,14 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 				const msg = entry.model?.[0];
 				if (!msg) continue;
 				lastUserEntryId = id;
-				const blocks = extractUserBlocks(msg.content);
+				const blocks = presentUserBlocks(msg.content);
 				messages.push({
 					id,
 					role: "user",
 					entryKind: entry.kind,
 					visibleToUser: true,
 					visibleToModel,
-					text: messageContentToText(msg.content),
+					text: stripUserTime(messageContentToText(msg.content)),
 					...(blocks.length > 0 ? { blocks } : {}),
 					...(typeof msg.timestamp === "number"
 						? { timestamp: msg.timestamp }
@@ -5357,6 +5399,8 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 							id?: string;
 							name?: string;
 							arguments?: unknown;
+							status?: string;
+							result?: unknown;
 							mimeType?: string;
 							data?: string;
 						};
@@ -5382,6 +5426,34 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 								name: p.name,
 								arguments: p.arguments ?? {},
 								...(boundResult ? { result: boundResult } : {}),
+							});
+						} else if (p.type === "serverTool" && p.id && p.name) {
+							const status: "done" | "error" =
+								p.status === "error" ? "error" : "done";
+							const resultText =
+								typeof p.result === "string"
+									? p.result
+									: p.result !== undefined
+										? JSON.stringify(p.result)
+										: undefined;
+							const callView: TranscriptToolCallView = {
+								id: p.id,
+								name: p.name,
+								arguments: p.arguments ?? {},
+								server: true,
+								result: {
+									content: resultText ?? "",
+									isError: status === "error",
+								},
+							};
+							toolCalls.push(callView);
+							blocks.push({
+								type: "serverTool",
+								id: p.id,
+								name: p.name,
+								arguments: p.arguments ?? {},
+								status,
+								...(resultText !== undefined ? { result: resultText } : {}),
 							});
 						} else if (p.type === "text" && typeof p.text === "string") {
 							blocks.push({
@@ -5612,6 +5684,16 @@ function buildCompactionSnapshot(
 	};
 }
 
+function presentUserBlocks(content: unknown): TranscriptContentBlock[] {
+	const blocks = extractUserBlocks(content);
+	const first = blocks[0];
+	if (first?.type !== "text") return blocks;
+	const text = stripUserTime(first.text);
+	if (text === first.text) return blocks;
+	if (text.length === 0) return blocks.slice(1);
+	return [{ type: "text", text }, ...blocks.slice(1)];
+}
+
 function extractUserBlocks(content: unknown): TranscriptContentBlock[] {
 	if (typeof content === "string") {
 		return [{ type: "text", text: content }];
@@ -5667,7 +5749,10 @@ function extractTurnBlocks(messages: readonly Message[]): TurnBlock[] {
 			const p = part as { type: string; name?: string; text?: string };
 			if (p.type === "thinking") {
 				blocks.push({ type: "thinking" });
-			} else if (p.type === "toolCall" && typeof p.name === "string") {
+			} else if (
+				(p.type === "toolCall" || p.type === "serverTool") &&
+				typeof p.name === "string"
+			) {
 				blocks.push({ type: "tool_call", toolName: p.name });
 			} else if (p.type === "text" && typeof p.text === "string") {
 				blocks.push({ type: "text", text: p.text });

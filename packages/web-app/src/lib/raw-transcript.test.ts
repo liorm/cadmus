@@ -72,4 +72,34 @@ describe("rawTranscriptLines", () => {
 		expect(lines[4]?.body).toBe("Summary text");
 		expect(lines[5]?.body).toBe("New session");
 	});
+
+	it("includes serverTool blocks in raw transcript lines", () => {
+		const entries: RawTranscriptEntry[] = [
+			{
+				id: 10,
+				conversationId: 1,
+				kind: "pi.assistant",
+				model: [
+					{
+						role: "assistant",
+						content: [
+							{
+								type: "serverTool",
+								id: "google:web.search",
+								name: "web.search",
+								arguments: { queries: ["top news"] },
+								status: "done",
+								result: "[]",
+							},
+							{ type: "text", text: "Headlines" },
+						],
+					},
+				],
+			},
+		];
+		const lines = rawTranscriptLines(entries);
+		expect(lines.map((line) => line.role)).toEqual(["assistant", "tool_call"]);
+		expect(lines[1]?.name).toBe("web.search");
+		expect(lines[1]?.body).toContain('"top news"');
+	});
 });

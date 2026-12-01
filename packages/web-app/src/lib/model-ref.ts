@@ -4,6 +4,11 @@ import type { ModelInfo } from "@cadmus/contract/types";
 export function modelListRef(
 	model: Pick<ModelInfo, "id" | "provider">,
 ): string {
-	if (model.id.includes("/")) return model.id;
+	if (
+		model.provider !== "openrouter" &&
+		model.id.startsWith(`${model.provider}/`)
+	) {
+		return model.id;
+	}
 	return `${model.provider}/${model.id}`;
 }

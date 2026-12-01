@@ -1,29 +1,73 @@
 /**
  * Starts the local worker only when `.dev.vars` enables dev-password login.
  */
-import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEV_VARS_FILE, devLoginHelp, devLoginProblems } from "./dev-login.ts";
+import {
+	DEV_VARS_FILE,
+	detectTailscaleDevHost,
+	devLoginProblems,
+	mergeAllowedHosts,
+	parseDevVars,
+} from "./dev-login.ts";
+
+const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+const bunBin = process.execPath;
 
 function readVars(): string | null {
 	try {
-		return readFileSync(DEV_VARS_FILE, "utf8");
+		return readFileSync(join(rootDir, DEV_VARS_FILE), "utf8");
 	} catch {
 		return null;
 	}
 }
 
-const problems = devLoginProblems(readVars());
-if (problems.length > 0) {
-	process.stderr.write(`${devLoginHelp()}\n\n${problems.join("\n")}\n`);
-	process.exit(1);
+// Auto-bootstrap default local dev credentials if `.dev.vars` is missing or incomplete.
+if (devLoginProblems(readVars()).length > 0) {
+	const setup = spawnSync(bunBin, ["scripts/setup-dev.ts", "--default"], {
+		cwd: rootDir,
+		stdio: "inherit",
+	});
+	if (setup.status !== 0) {
+		process.exit(setup.status ?? 1);
+	}
 }
 
-const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+// Ensure any active Tailscale hostname is allowlisted in CADMUS_DEV_ALLOWED_HOSTS
+// so dev-password login works over Tailscale HTTPS (`*.ts.net`).
+const tsHost = detectTailscaleDevHost();
+const currentVarsText = readVars();
+if (tsHost && currentVarsText !== null) {
+	const parsed = parseDevVars(currentVarsText);
+	const currentAllowed = parsed.get("CADMUS_DEV_ALLOWED_HOSTS");
+	const merged = mergeAllowedHosts(currentAllowed, tsHost);
+	if (merged !== (currentAllowed ?? "")) {
+		const lines = currentVarsText
+			.split("\n")
+			.filter((line) => !line.trim().startsWith("CADMUS_DEV_ALLOWED_HOSTS="))
+			.join("\n")
+			.replace(/\n+$/, "");
+		writeFileSync(
+			join(rootDir, DEV_VARS_FILE),
+			`${lines}${lines ? "\n" : ""}CADMUS_DEV_ALLOWED_HOSTS=${merged}\n`,
+		);
+	}
+}
+
+// Ensure `dist/web` exists for `wrangler dev` assets binding.
+if (!existsSync(join(rootDir, "dist", "web", "index.html"))) {
+	const build = spawnSync(bunBin, ["run", "web:build"], {
+		cwd: rootDir,
+		stdio: "inherit",
+	});
+	if (build.status !== 0) {
+		process.exit(build.status ?? 1);
+	}
+}
+
 const wrangler = join(rootDir, "node_modules", ".bin", "wrangler");
-const bunBin = process.execPath;
 
 const children = [
 	spawn(wrangler, ["dev", "--var", "CADMUS_DEPLOY_ENV:development"], {

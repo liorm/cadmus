@@ -47,6 +47,7 @@ import {
 	FamilyGetCommandSchema,
 	FamilyListCommandSchema,
 	FamilyUpdateCommandSchema,
+	FamilyUsageCommandSchema,
 	FileDeleteCommandSchema,
 	FileListCommandSchema,
 	FileReadCommandSchema,
@@ -157,6 +158,7 @@ import {
 	FamilyGetResultSchema,
 	FamilyListResultSchema,
 	FamilyUpdateResultSchema,
+	FamilyUsageResultSchema,
 	FileDeleteResultSchema,
 	FileListResultSchema,
 	FileReadResultSchema,
@@ -432,6 +434,10 @@ export const commandCatalog = {
 	"family.delete": {
 		command: FamilyDeleteCommandSchema,
 		result: FamilyDeleteResultSchema,
+	},
+	"family.usage": {
+		command: FamilyUsageCommandSchema,
+		result: FamilyUsageResultSchema,
 	},
 	"bot.list": {
 		command: BotListCommandSchema,

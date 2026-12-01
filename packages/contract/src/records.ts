@@ -857,6 +857,90 @@ export const UsageSummarySchema = Type.Object(
 export type UsageSummary = Static<typeof UsageSummarySchema>;
 
 /**
+ * Date range presets supported by `family.usage`.
+ */
+export const UsageDateRangeSchema = Type.Union(
+	[
+		Type.Literal("today"),
+		Type.Literal("7d"),
+		Type.Literal("30d"),
+		Type.Literal("all"),
+	],
+	{ description: "Date range preset for usage reporting." },
+);
+export type UsageDateRange = Static<typeof UsageDateRangeSchema>;
+
+/**
+ * Daily usage bucket in `family.usage` time series.
+ */
+export const UsageTimeSeriesPointSchema = Type.Object(
+	{
+		date: Type.String({
+			description: "Calendar date in YYYY-MM-DD (in the report timezone).",
+		}),
+		runs: Type.Integer({ minimum: 0 }),
+		calls: Type.Integer({ minimum: 0 }),
+		tokens: Type.Integer({ minimum: 0 }),
+		cost: Type.Number({ minimum: 0 }),
+	},
+	{ additionalProperties: false },
+);
+export type UsageTimeSeriesPoint = Static<typeof UsageTimeSeriesPointSchema>;
+
+/**
+ * Per-model usage breakdown row in `family.usage`.
+ */
+export const UsageModelBreakdownSchema = Type.Object(
+	{
+		model: Type.String({
+			description: "Canonical model reference (<provider>/<modelId>).",
+		}),
+		provider: Type.String(),
+		modelId: Type.String(),
+		displayName: Type.String(),
+		calls: Type.Integer({ minimum: 0 }),
+		input: Type.Integer({ minimum: 0 }),
+		cached: Type.Integer({ minimum: 0 }),
+		output: Type.Integer({ minimum: 0 }),
+		tokens: Type.Integer({ minimum: 0 }),
+		cost: Type.Number({ minimum: 0 }),
+	},
+	{ additionalProperties: false },
+);
+export type UsageModelBreakdown = Static<typeof UsageModelBreakdownSchema>;
+
+/**
+ * Aggregate totals in `family.usage`.
+ */
+export const UsageReportTotalsSchema = Type.Object(
+	{
+		runs: Type.Integer({ minimum: 0 }),
+		calls: Type.Integer({ minimum: 0 }),
+		tokens: Type.Integer({ minimum: 0 }),
+		input: Type.Integer({ minimum: 0 }),
+		cached: Type.Integer({ minimum: 0 }),
+		output: Type.Integer({ minimum: 0 }),
+		cost: Type.Number({ minimum: 0 }),
+	},
+	{ additionalProperties: false },
+);
+export type UsageReportTotals = Static<typeof UsageReportTotalsSchema>;
+
+/**
+ * Model option returned for the usage filter dropdown.
+ */
+export const UsageAvailableModelSchema = Type.Object(
+	{
+		model: Type.String(),
+		provider: Type.String(),
+		modelId: Type.String(),
+		displayName: Type.String(),
+	},
+	{ additionalProperties: false },
+);
+export type UsageAvailableModel = Static<typeof UsageAvailableModelSchema>;
+
+/**
  * Target destination and execution mode for a scheduled task when triggered.
  */
 export const ScheduleTargetSchema = Type.Union(
@@ -1208,6 +1292,12 @@ export const TranscriptToolCallViewSchema = Type.Object({
 	arguments: Type.Unknown({
 		description: "Arguments object passed to the tool.",
 	}),
+	server: Type.Optional(
+		Type.Boolean({
+			description:
+				"True when the tool was executed server-side by the model provider.",
+		}),
+	),
 	result: Type.Optional(ToolCallResultSummarySchema),
 });
 export type TranscriptToolCallView = Static<
@@ -1254,6 +1344,28 @@ export const TranscriptContentBlockSchema = Type.Union(
 			{
 				description:
 					"Tool invocation block with optional server-bound result summary.",
+			},
+		),
+		Type.Object(
+			{
+				type: Type.Literal("serverTool"),
+				id: Type.String({ description: "Unique server tool call identifier." }),
+				name: Type.String({ description: "Name of the server-side tool." }),
+				arguments: Type.Unknown({
+					description: "Arguments object passed to the server tool.",
+				}),
+				status: Type.Union([Type.Literal("done"), Type.Literal("error")], {
+					description: "Execution status of the server tool.",
+				}),
+				result: Type.Optional(
+					Type.String({
+						description: "Serialized result or sources from the server tool.",
+					}),
+				),
+			},
+			{
+				description:
+					"Provider-executed server-side tool invocation block (e.g. web.search, code.execute).",
 			},
 		),
 		Type.Object(

@@ -52,11 +52,10 @@ export interface CadmusExtensionDescriptor {
 }
 
 export function cadmusExtensionDescriptors(options?: {
-	now?: () => Date;
 	readToolOptions?: ReadToolOptions;
 }): readonly CadmusExtensionDescriptor[] {
 	return [
-		identityExtensionDescriptor(options),
+		identityExtensionDescriptor(),
 		filesExtensionDescriptor(options?.readToolOptions),
 		schedulesToolsExtensionDescriptor(),
 		tasksToolsExtensionDescriptor(),

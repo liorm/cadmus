@@ -3,6 +3,7 @@ export type ToolCallView = {
 	name?: string;
 	toolName?: string;
 	arguments?: unknown;
+	server?: boolean;
 	result?: {
 		content?: string;
 		isError?: boolean;
@@ -28,6 +29,7 @@ export type ToolExecutionDetail = {
 	id: string;
 	name: string;
 	args?: unknown;
+	server?: boolean;
 	result?: {
 		content?: string;
 		isError?: boolean;
@@ -113,6 +115,7 @@ export function groupToolRuns(messages: ToolRunMessage[]): TranscriptItem[] {
 						id: callId,
 						name,
 						args: c.arguments,
+						...(c.server ? { server: true } : {}),
 						result: c.result,
 						durationMs: c.result?.durationMs,
 						isError: c.result?.isError,

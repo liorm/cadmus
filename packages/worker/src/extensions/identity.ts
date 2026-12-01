@@ -46,18 +46,112 @@ export function renderSystemPrompt(provider?: string | null): string {
 
 export const SYSTEM_PROMPT = renderSystemPrompt();
 
-export function dayLine(timeZone: string, now = new Date()): string {
-	const date = new Intl.DateTimeFormat("en-CA", {
+/**
+ * Local wall time for one frozen turn.
+ * `2026-11-30T07:43:12+02:00 (Monday), time zone Asia/Jerusalem`
+ */
+export function timeLine(timeZone: string, now = new Date()): string {
+	const parts = new Intl.DateTimeFormat("en-US", {
 		timeZone,
+		weekday: "long",
 		year: "numeric",
 		month: "2-digit",
 		day: "2-digit",
-	}).format(now);
-	const weekday = new Intl.DateTimeFormat("en-US", {
-		timeZone,
-		weekday: "long",
-	}).format(now);
-	return `Today is ${date} (${weekday}), time zone ${timeZone}.`;
+		hour: "2-digit",
+		minute: "2-digit",
+		second: "2-digit",
+		hourCycle: "h23",
+		timeZoneName: "longOffset",
+	}).formatToParts(now);
+	const value = (type: Intl.DateTimeFormatPartTypes): string => {
+		const found = parts.find((part) => part.type === type)?.value;
+		if (!found) {
+			throw new Error(`Missing ${type} for time zone ${timeZone}`);
+		}
+		return found;
+	};
+	let hour = value("hour");
+	if (hour === "24") hour = "00";
+	const stamp = [
+		value("year"),
+		value("month").padStart(2, "0"),
+		value("day").padStart(2, "0"),
+	].join("-");
+	const clock = [
+		hour.padStart(2, "0"),
+		value("minute").padStart(2, "0"),
+		value("second").padStart(2, "0"),
+	].join(":");
+	return `${stamp}T${clock}${numericUtcOffset(value("timeZoneName"))} (${value("weekday")}), time zone ${timeZone}`;
+}
+
+/** `GMT+2`, `GMT+02:00`, and `UTC` all become `±HH:MM` (`+00:00`, never `Z`). */
+export function numericUtcOffset(raw: string): string {
+	const text = raw.replace(/[\u00a0\u202f]/g, " ").trim();
+	if (/^(?:UTC|GMT|Z)$/i.test(text)) return "+00:00";
+	const match = /^(?:GMT|UTC)\s*([+-])\s*(\d{1,2})(?::(\d{2}))?$/i.exec(text);
+	if (!match?.[1] || !match[2]) {
+		throw new Error(`Unrecognized UTC offset '${raw}'`);
+	}
+	const hours = match[2].padStart(2, "0");
+	const minutes = (match[3] ?? "00").padStart(2, "0");
+	if (hours === "00" && minutes === "00") return "+00:00";
+	return `${match[1]}${hours}:${minutes}`;
+}
+
+/** Bot timezone, then family timezone, then UTC. Blank counts as unset. */
+export function resolveTurnTimezone(
+	botTimezone: string | null | undefined,
+	familyTimezone: string | null | undefined,
+): string {
+	const bot = botTimezone?.trim();
+	if (bot) return bot;
+	const family = familyTimezone?.trim();
+	if (family) return family;
+	return "UTC";
+}
+
+const IDENTITY_CLOCK = Symbol.for("cadmus.identityClock");
+
+/**
+ * Test seam. Production leaves the clock unset and uses `new Date()`.
+ * Tests install a clock to freeze or advance the turn time.
+ */
+export function installIdentityClock(now: () => Date): void {
+	(globalThis as Record<symbol, () => Date>)[IDENTITY_CLOCK] = now;
+}
+
+export function clearIdentityClock(): void {
+	delete (globalThis as Record<symbol, (() => Date) | undefined>)[
+		IDENTITY_CLOCK
+	];
+}
+
+export function identityNow(): Date {
+	const clock = (globalThis as Record<symbol, (() => Date) | undefined>)[
+		IDENTITY_CLOCK
+	];
+	return clock ? clock() : new Date();
+}
+
+/** Leading time line frozen onto a user message the model sees. */
+export function attachUserTime(text: string, line: string): string {
+	return `<time>\n${line}\n</time>\n${text}`;
+}
+
+const USER_TIME_PREFIX =
+	/^<time>\n\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2} \([^)\n]+\), time zone [^\n]+\n<\/time>\n/;
+
+const LEGACY_USER_DATE_PREFIX =
+	/^<date>\nToday is \d{4}-\d{2}-\d{2} \([^)\n]+\), time zone [^.\n]+\.\n<\/date>\n/;
+
+/** Drop a leading time tag, or a legacy day tag. Any other text stays. */
+export function stripUserTime(text: string): string {
+	const time = USER_TIME_PREFIX.exec(text);
+	if (time) return text.slice(time[0].length);
+	const date = LEGACY_USER_DATE_PREFIX.exec(text);
+	if (date) return text.slice(date[0].length);
+	return text;
 }
 
 export function soulWithName(soul: string, name?: string): string {
@@ -66,9 +160,7 @@ export function soulWithName(soul: string, name?: string): string {
 	return `Your name is ${label}.\n\n${soul}`;
 }
 
-export function identityExtension(options?: { now?: () => Date }) {
-	const nowFn = options?.now ?? (() => new Date());
-
+export function identityExtension() {
 	return defineExtension({
 		name: "cadmus.identity",
 		sections: [
@@ -130,38 +222,14 @@ export function identityExtension(options?: { now?: () => Date }) {
 				return `${MEMORY_VFS_PATH}:\n${body}`;
 			}),
 			section("tools-env", async (input, context) => {
-				const botId = input.agent.cwd;
-				if (!botId) return undefined;
-				const services = requireCadmusServices(context);
-				const described = await services.describeToolsEnv({
-					conversationId: input.conversationId as unknown as number,
-					botId,
-					toolNames: input.agent.tools
-						.map((tool) => tool.name)
-						.filter(isWorkspaceTool),
-					provider: input.agent.model?.provider,
-				});
+				const described = await describedToolsEnv(input, context);
 				return described?.name === "tools-env" ? described.text : undefined;
 			}),
 			section("tools-env-unavailable", async (input, context) => {
-				const botId = input.agent.cwd;
-				if (!botId) return undefined;
-				const services = requireCadmusServices(context);
-				const described = await services.describeToolsEnv({
-					conversationId: input.conversationId as unknown as number,
-					botId,
-					toolNames: input.agent.tools
-						.map((tool) => tool.name)
-						.filter(isWorkspaceTool),
-					provider: input.agent.model?.provider,
-				});
+				const described = await describedToolsEnv(input, context);
 				return described?.name === "tools-env-unavailable"
 					? described.text
 					: undefined;
-			}),
-			section("date", (_input, context) => {
-				const services = requireCadmusServices(context);
-				return dayLine(services.getTimezone(), nowFn());
 			}),
 			section("group-chat", (input, context) => {
 				const services = requireCadmusServices(context);
@@ -180,11 +248,54 @@ export function identityExtension(options?: { now?: () => Date }) {
 	});
 }
 
-export function identityExtensionDescriptor(options?: {
-	now?: () => Date;
-}): CadmusExtensionDescriptor {
+type ToolsEnvInput = {
+	conversationId: unknown;
+	agent: {
+		cwd?: string;
+		model?: { provider?: string };
+		tools: readonly { name: string }[];
+	};
+};
+
+const toolsEnvByRender = new WeakMap<
+	object,
+	Promise<
+		{ name: "tools-env" | "tools-env-unavailable"; text: string } | undefined
+	>
+>();
+
+/** One describe call per prompt render; both sections read the same result. */
+function describedToolsEnv(
+	input: ToolsEnvInput,
+	context: Parameters<typeof requireCadmusServices>[0],
+) {
+	const cached = toolsEnvByRender.get(input);
+	if (cached) return cached;
+	const pending = loadToolsEnv(input, context);
+	toolsEnvByRender.set(input, pending);
+	return pending;
+}
+
+async function loadToolsEnv(
+	input: ToolsEnvInput,
+	context: Parameters<typeof requireCadmusServices>[0],
+) {
+	const botId = input.agent.cwd;
+	if (!botId) return undefined;
+	const services = requireCadmusServices(context);
+	return services.describeToolsEnv({
+		conversationId: input.conversationId as unknown as number,
+		botId,
+		toolNames: input.agent.tools
+			.map((tool) => tool.name)
+			.filter(isWorkspaceTool),
+		provider: input.agent.model?.provider,
+	});
+}
+
+export function identityExtensionDescriptor(): CadmusExtensionDescriptor {
 	return {
-		extension: identityExtension(options),
+		extension: identityExtension(),
 		defaultEnabled: true,
 		allowlistPolicy: { mode: "always" },
 		isActive: () => true,

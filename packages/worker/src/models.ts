@@ -31,8 +31,10 @@ import {
 } from "@earendil-works/pi-ai/providers/faux";
 import { googleProvider } from "@earendil-works/pi-ai/providers/google";
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
+import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
 import type { ModelRef } from "@earendil-works/pi-durable";
+import { stripUserTime } from "./extensions/identity.js";
 import { extractGroupReply } from "./group-chat/limits.js";
 import type { CredentialInput, ModelTier, ThinkingLevel } from "./protocol.js";
 import type { AdminStore } from "./store/admin-interface.js";
@@ -122,6 +124,21 @@ const MODEL_TIERS: Readonly<Record<string, ModelTier>> = {
 	// xAI
 	"xai/grok-4.7": "frontier",
 	"xai/grok-4.6": "frontier",
+	// OpenRouter (prefer GLM, Kimi, DeepSeek, Qwen, MiniMax; omit US frontier models)
+	"openrouter/openrouter/auto": "frontier",
+	"openrouter/z-ai/glm-5.3": "frontier",
+	"openrouter/z-ai/glm-5.3-prime": "frontier",
+	"openrouter/moonshotai/kimi-k3.1-pro": "frontier",
+	"openrouter/moonshotai/kimi-k3": "frontier",
+	"openrouter/moonshotai/kimi-k2.5": "frontier",
+	"openrouter/deepseek/deepseek-v4-pro": "frontier",
+	"openrouter/qwen/qwen3.5-397b-a17b": "frontier",
+	"openrouter/minimax/minimax-m3": "frontier",
+	"openrouter/z-ai/glm-5.3-flash": "fast",
+	"openrouter/z-ai/glm-5-turbo": "fast",
+	"openrouter/deepseek/deepseek-v4.1-flash": "fast",
+	"openrouter/minimax/minimax-m3.1-flash": "fast",
+	"openrouter/qwen/qwen3-coder-flash": "fast",
 };
 
 /**
@@ -709,7 +726,7 @@ function extractMessageText(content: unknown): string {
 export function lastUserText(context: TranscriptContext): string {
 	const user = context.messages.findLast((message) => message.role === "user");
 	if (user?.role !== "user") return "";
-	return extractMessageText(user.content);
+	return stripUserTime(extractMessageText(user.content));
 }
 
 const COMPACTION_SUMMARY_MESSAGE_PREFIX =
@@ -1048,7 +1065,7 @@ function handleHarvestPrompt(context: TranscriptContext): AssistantMessage {
 	const priorUsers = context.messages
 		.slice(0, -1)
 		.filter((m) => m.role === "user")
-		.map((m) => extractMessageText(m.content));
+		.map((m) => stripUserTime(extractMessageText(m.content)));
 
 	const combined = priorUsers.join("\n");
 	if (combined.includes("[no-harvest]")) {
@@ -1338,6 +1355,156 @@ function createCadmusGoogleProvider(): Provider<"google-generative-ai"> {
 	};
 }
 
+const OPENROUTER_AUTHORIZE_URL = "https://openrouter.ai/auth";
+const OPENROUTER_TOKEN_URL = "https://openrouter.ai/api/v1/auth/keys";
+
+function toBase64Url(bytes: Uint8Array): string {
+	let binary = "";
+	for (const byte of bytes) {
+		binary += String.fromCharCode(byte);
+	}
+	return btoa(binary)
+		.replace(/\+/g, "-")
+		.replace(/\//g, "_")
+		.replace(/=+$/g, "");
+}
+
+async function generateOpenRouterPkce(): Promise<{
+	verifier: string;
+	challenge: string;
+}> {
+	const verifierBytes = new Uint8Array(32);
+	crypto.getRandomValues(verifierBytes);
+	const verifier = toBase64Url(verifierBytes);
+	const digest = await crypto.subtle.digest(
+		"SHA-256",
+		new TextEncoder().encode(verifier),
+	);
+	return {
+		verifier,
+		challenge: toBase64Url(new Uint8Array(digest)),
+	};
+}
+
+function parseOpenRouterAuthorizationCode(input: string): string | undefined {
+	const trimmed = input.trim();
+	if (!trimmed) return undefined;
+	try {
+		const url = new URL(trimmed);
+		const code = url.searchParams.get("code")?.trim();
+		if (code) return code;
+	} catch {
+		// Not a URL; treat as a raw authorization code below.
+	}
+	if (trimmed.includes("code=")) {
+		const params = new URLSearchParams(trimmed);
+		const code = params.get("code")?.trim();
+		if (code) return code;
+	}
+	return trimmed;
+}
+
+/**
+ * Wraps `openrouterProvider()` with a Workers-compatible PKCE OAuth flow
+ * (no `node:http` loopback server).
+ */
+function createCadmusOpenRouterProvider(): ReturnType<
+	typeof openrouterProvider
+> {
+	const base = openrouterProvider();
+	return {
+		...base,
+		auth: {
+			...base.auth,
+			oauth: {
+				name: "OpenRouter OAuth",
+				loginLabel: "Sign in with OpenRouter",
+				async login(interaction, options) {
+					const { verifier, challenge } = await generateOpenRouterPkce();
+					const redirectUri =
+						(options as { redirectUri?: string } | undefined)?.redirectUri ??
+						"http://localhost:3000/oauth/callback";
+					const authorizeUrl = new URL(OPENROUTER_AUTHORIZE_URL);
+					authorizeUrl.search = new URLSearchParams({
+						callback_url: redirectUri,
+						code_challenge: challenge,
+						code_challenge_method: "S256",
+					}).toString();
+
+					interaction.notify({
+						type: "auth_url",
+						url: authorizeUrl.toString(),
+						instructions:
+							"Open the OpenRouter authorization page to sign in, or paste the authorization code / redirect URL below.",
+					});
+
+					const rawInput = await interaction.prompt({
+						type: "manual_code",
+						message:
+							"Paste the authorization code or redirect URL from OpenRouter:",
+						placeholder: `${redirectUri}?code=...`,
+						signal: interaction.signal,
+					});
+					const code = parseOpenRouterAuthorizationCode(rawInput);
+					if (!code) {
+						throw new Error("Missing OpenRouter authorization code");
+					}
+
+					interaction.notify({
+						type: "progress",
+						message: "Exchanging OpenRouter authorization code for API key…",
+					});
+
+					const response = await fetch(OPENROUTER_TOKEN_URL, {
+						method: "POST",
+						headers: {
+							accept: "application/json",
+							"content-type": "application/json",
+						},
+						body: JSON.stringify({
+							code,
+							code_verifier: verifier,
+							code_challenge_method: "S256",
+						}),
+						signal: interaction.signal,
+					});
+					const body = (await response.json().catch(() => ({}))) as {
+						key?: unknown;
+						error?: unknown;
+						message?: unknown;
+					};
+					if (!response.ok) {
+						const detail =
+							typeof body.message === "string"
+								? body.message
+								: typeof body.error === "string"
+									? body.error
+									: undefined;
+						throw new Error(
+							`OpenRouter OAuth key exchange failed (HTTP ${response.status})${detail ? `: ${detail}` : ""}`,
+						);
+					}
+					if (typeof body.key !== "string" || body.key.length === 0) {
+						throw new Error('OpenRouter OAuth response carries no "key"');
+					}
+					return {
+						type: "oauth",
+						access: body.key,
+						refresh: "",
+						expires: Number.MAX_SAFE_INTEGER,
+					};
+				},
+				async refresh(credential) {
+					return credential;
+				},
+				async toAuth(credential) {
+					return { apiKey: credential.access };
+				},
+			},
+		},
+	};
+}
+
 export function createCadmusModels(
 	options: {
 		credentials?: CredentialStore;
@@ -1352,6 +1519,7 @@ export function createCadmusModels(
 	base.setProvider(xaiProvider());
 	base.setProvider(openaiProvider());
 	base.setProvider(anthropicProvider());
+	base.setProvider(createCadmusOpenRouterProvider());
 	base.setProvider(createCadmusGoogleProvider());
 	const faux = addFauxProvider(base, options.fauxResponder ?? echoResponse);
 	return {
@@ -1470,6 +1638,11 @@ const PREFERRED_TEST_MODELS: Record<string, readonly string[]> = {
 		"gemini-flash-latest",
 	],
 	xai: ["grok-3-mini-fast", "grok-3-mini", "grok-2-latest"],
+	openrouter: [
+		"openai/gpt-4o-mini",
+		"deepseek/deepseek-chat",
+		"openrouter/free",
+	],
 	groq: ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"],
 	deepseek: ["deepseek-chat"],
 };
