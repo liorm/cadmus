@@ -7,7 +7,6 @@ import {
 	History,
 	PanelRight,
 	PanelRightClose,
-	RotateCcw,
 	Sparkles,
 	Square,
 	Wrench,
@@ -15,16 +14,12 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BotBadge } from "@/components/BotBadge";
 import { Composer } from "@/components/Composer";
-import { AddEntityDialog } from "@/components/chrome/AddEntityDialog";
 import { GroupChatViewerSheet } from "@/components/GroupChatViewerSheet";
 import { Markdown } from "@/components/Markdown";
 import { ToolCallCard } from "@/components/ToolCallCard";
 import { useCadmus } from "@/context/CadmusContext";
 import { useAutoScroll } from "@/hooks/useAutoScroll";
-import {
-	compactionContextMetrics,
-	countTurnsSincePreviousBoundary,
-} from "@/lib/compaction-stream";
+import { countTurnsSincePreviousBoundary } from "@/lib/compaction-stream";
 import {
 	formatDurationMs,
 	formatRelative,
@@ -81,10 +76,6 @@ export function BotStreamPage({ botId }: { botId: string }) {
 
 	const [vfsOpen, setVfsOpen] = useState(false);
 	const { timestamps: timestampPref } = useWorkspacePreferences();
-	const [resetOpen, setResetOpen] = useState(false);
-	const [resetHandoff, setResetHandoff] = useState(true);
-	const [resetBusy, setResetBusy] = useState(false);
-	const [resetError, setResetError] = useState<string | null>(null);
 	const [expandedBoundaries, setExpandedBoundaries] = useState<
 		Record<string, boolean>
 	>({});
@@ -108,10 +99,6 @@ export function BotStreamPage({ botId }: { botId: string }) {
 	const live = chatStates[chatKey];
 	const compacting = Boolean(
 		compactingChats[chatKey] || live?.status?.compaction?.active,
-	);
-	const metrics = useMemo(
-		() => compactionContextMetrics(live?.status?.compaction),
-		[live?.status?.compaction],
 	);
 
 	const { scrollRef, handleScroll, scrollToBottom } = useAutoScroll({
@@ -171,23 +158,6 @@ export function BotStreamPage({ botId }: { botId: string }) {
 		setExpandedTools((prev) => ({ ...prev, [key]: !prev[key] }));
 	}
 
-	async function handleReset(e: React.FormEvent) {
-		e.preventDefault();
-		setResetBusy(true);
-		setResetError(null);
-		const res = await client.callRpc("chat.reset", {
-			chatKey,
-			handoff: resetHandoff,
-		});
-		setResetBusy(false);
-		if (!res.ok) {
-			setResetError(res.error?.message ?? "Could not reset context window.");
-			return;
-		}
-		setResetOpen(false);
-		await loadBotChat(chatKey);
-	}
-
 	function handleSend(text: string, steer: boolean) {
 		noteUserText(chatKey, text);
 		queueTurn({
@@ -241,33 +211,6 @@ export function BotStreamPage({ botId }: { botId: string }) {
 					</div>
 
 					<div className="flex shrink-0 items-center gap-1.5">
-						{metrics.contextWindow > 0 ? (
-							<div
-								title={`${metrics.contextTokens.toLocaleString()} / ${metrics.contextWindow.toLocaleString()} tokens`}
-								className={cn(
-									"hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium sm:inline-flex",
-									metrics.nearThreshold
-										? "border-status-needs-you/40 bg-status-needs-you/12 text-status-needs-you"
-										: "border-border bg-bg/60 text-text-muted",
-								)}
-							>
-								<span className="tabular-nums">{metrics.usedPct}% ctx</span>
-							</div>
-						) : null}
-
-						<button
-							type="button"
-							onClick={() => {
-								setResetError(null);
-								setResetOpen(true);
-							}}
-							aria-label="Reset context window"
-							className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-text-muted hover:bg-surface-raised hover:text-text"
-						>
-							<RotateCcw className="h-3.5 w-3.5" />
-							<span className="hidden sm:inline">Reset</span>
-						</button>
-
 						<button
 							type="button"
 							onClick={() => setVfsOpen((v) => !v)}
@@ -699,55 +642,6 @@ export function BotStreamPage({ botId }: { botId: string }) {
 				entries={entries}
 				notes={notes}
 			/>
-
-			{/* Reset Context Window Modal */}
-			<AddEntityDialog
-				open={resetOpen}
-				onClose={() => setResetOpen(false)}
-				title={`Reset ${bot.name} context?`}
-				description="Inserts a reset divider and starts a fresh active context window while keeping all prior history visible."
-			>
-				<form onSubmit={(e) => void handleReset(e)} className="space-y-4">
-					{resetError ? (
-						<p role="alert" className="text-xs text-destructive">
-							{resetError}
-						</p>
-					) : null}
-					<label className="flex items-start gap-2.5 rounded-lg border border-border bg-bg/60 p-3 text-xs">
-						<input
-							type="checkbox"
-							checked={resetHandoff}
-							onChange={(e) => setResetHandoff(e.target.checked)}
-							className="mt-0.5"
-						/>
-						<span>
-							<strong className="block text-text">
-								Generate handoff summary
-							</strong>
-							<span className="text-text-muted">
-								Summarizes key open threads before starting the fresh context
-								window.
-							</span>
-						</span>
-					</label>
-					<div className="flex justify-end gap-2">
-						<button
-							type="button"
-							onClick={() => setResetOpen(false)}
-							className="min-h-tap rounded-lg border border-border px-4 text-xs text-text-muted"
-						>
-							Cancel
-						</button>
-						<button
-							type="submit"
-							disabled={resetBusy}
-							className="min-h-tap rounded-lg bg-accent px-4 text-xs font-semibold text-on-accent disabled:opacity-50"
-						>
-							{resetBusy ? "Resetting…" : "Reset context"}
-						</button>
-					</div>
-				</form>
-			</AddEntityDialog>
 
 			<GroupChatViewerSheet
 				open={groupViewer.open}
