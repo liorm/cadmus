@@ -860,3 +860,140 @@ describe("verifyGoogleIdToken fails closed on malformed JWKs", () => {
 		expect(res.headers.get("location")).toBe("/login?auth_error=bad_id_token");
 	});
 });
+
+describe("Google sign-in autoRole priority", () => {
+	it("rejects chooseRole + autoRole and invalid autoRole on GET and POST", async () => {
+		const badGet = await SELF.fetch(
+			`${ORIGIN}/api/auth/login/google/start?chooseRole=1&autoRole=account-admin,user`,
+			{ redirect: "manual" },
+		);
+		expect(badGet.status).toBe(400);
+
+		const badComma = await SELF.fetch(
+			`${ORIGIN}/api/auth/login/google/start?autoRole=user,`,
+			{ redirect: "manual" },
+		);
+		expect(badComma.status).toBe(400);
+
+		const badPost = await SELF.fetch(`${ORIGIN}/api/auth/login/google/start`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				id: "g-auto-bad",
+				type: "auth.login.google.start",
+				payload: { chooseRole: true, autoRole: ["user"] },
+			}),
+		});
+		expect(badPost.status).toBe(400);
+	});
+
+	it("selects highest-priority role on Google callback and refuses with no_matching_role when none held", async () => {
+		const email = `g-auto-${crypto.randomUUID()}@example.com`;
+		const accountId = await invite(email, "user");
+		const sub = uniqueSub();
+		// Sign in once to create the user, then grant account-admin as a second role.
+		const first = await signIn({ sub, email });
+		expect(first.location).toBe("/app");
+		const userRow = await env.CADMUS_ADMIN_DB.prepare(
+			`SELECT user_id FROM cadmus_user_emails WHERE email = ?1`,
+		)
+			.bind(email)
+			.first<{ user_id: string }>();
+		await env.CADMUS_ADMIN_DB.prepare(
+			`INSERT INTO cadmus_member_roles (account_id, user_id, role, created_at) VALUES (?1, ?2, 'account-admin', ?3)`,
+		)
+			.bind(accountId, userRow?.user_id, Date.now())
+			.run();
+
+		// Start Google login via GET with comma-separated autoRole.
+		const startRes = await SELF.fetch(
+			`${ORIGIN}/api/auth/login/google/start?autoRole=account-admin,user`,
+			{ redirect: "manual" },
+		);
+		expect(startRes.status).toBe(302);
+		const authUrl = new URL(startRes.headers.get("location") ?? "");
+		const txnCookie = (startRes.headers.get("set-cookie") ?? "").split(";")[0];
+		const state = authUrl.searchParams.get("state") ?? "";
+		const nonce = authUrl.searchParams.get("nonce") ?? "";
+		nextIdToken = await signIdToken({
+			iss: "https://accounts.google.com",
+			aud: CLIENT_ID,
+			sub,
+			email,
+			email_verified: true,
+			nonce,
+			exp: Math.floor(Date.now() / 1000) + 600,
+		});
+		const cb = await SELF.fetch(
+			`${ORIGIN}/api/auth/login/google/callback?code=ok&state=${state}`,
+			{ redirect: "manual", headers: { cookie: txnCookie } },
+		);
+		expect(cb.status).toBe(302);
+		expect(cb.headers.get("location")).toBe("/app");
+		const session = await env.CADMUS_ADMIN_DB.prepare(
+			`SELECT active_role FROM cadmus_sessions WHERE user_id = ?1 ORDER BY created_at DESC LIMIT 1`,
+		)
+			.bind(userRow?.user_id)
+			.first<{ active_role: string }>();
+		expect(session?.active_role).toBe("account-admin");
+
+		// When only super-admin is requested, login fails with no_matching_role.
+		const startDeny = await SELF.fetch(
+			`${ORIGIN}/api/auth/login/google/start`,
+			{
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					id: "g-auto-deny",
+					type: "auth.login.google.start",
+					payload: { autoRole: ["super-admin"] },
+				}),
+			},
+		);
+		expect(startDeny.status).toBe(200);
+		const denyBody = (await startDeny.json()) as {
+			authorizationUrl: string;
+			transactionId: string;
+		};
+		const denyNonce =
+			new URL(denyBody.authorizationUrl).searchParams.get("nonce") ?? "";
+		const denyCookie = (startDeny.headers.get("set-cookie") ?? "").split(
+			";",
+		)[0];
+		nextIdToken = await signIdToken({
+			iss: "https://accounts.google.com",
+			aud: CLIENT_ID,
+			sub,
+			email,
+			email_verified: true,
+			nonce: denyNonce,
+			exp: Math.floor(Date.now() / 1000) + 600,
+		});
+		const cbDeny = await SELF.fetch(
+			`${ORIGIN}/api/auth/login/google/callback?code=ok&state=${denyBody.transactionId}`,
+			{ redirect: "manual", headers: { cookie: denyCookie } },
+		);
+		expect(cbDeny.status).toBe(302);
+		expect(cbDeny.headers.get("location")).toBe(
+			"/login?auth_error=no_matching_role",
+		);
+	});
+
+	it("returns account_suspended instead of no_matching_role when user has no active accounts", async () => {
+		const email = `g-susp-${crypto.randomUUID()}@example.com`;
+		const accountId = await invite(email, "user");
+		const sub = uniqueSub();
+		await signIn({ sub, email });
+		await env.CADMUS_ADMIN_DB.prepare(
+			`UPDATE cadmus_accounts SET status = 'suspended' WHERE id = ?1`,
+		)
+			.bind(accountId)
+			.run();
+		const res = await completeLogin(
+			env.CADMUS_ADMIN_DB,
+			{ provider: "google", subject: sub, email, emailVerified: true },
+			{ autoRole: ["account-admin", "user"] },
+		);
+		expect(res).toEqual({ ok: false, code: "account_suspended" });
+	});
+});

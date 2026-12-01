@@ -21,7 +21,11 @@ function maxAge(lines: string[]): number {
 	return match ? Number(match[1]) : -1;
 }
 
-async function devLogin(email: string, chooseRole = false) {
+async function devLogin(
+	email: string | undefined,
+	options: boolean | { chooseRole?: boolean; autoRole?: unknown } = false,
+) {
+	const opts = typeof options === "boolean" ? { chooseRole: options } : options;
 	const res = await workerFetch(`${ORIGIN}/api/auth/login/devPassword`, {
 		method: "POST",
 		headers: { Origin: ORIGIN, "Content-Type": "application/json" },
@@ -29,9 +33,10 @@ async function devLogin(email: string, chooseRole = false) {
 			id: "dev",
 			type: "auth.login.devPassword",
 			payload: {
-				email,
+				...(email !== undefined ? { email } : {}),
 				password: DEV_PASSWORD,
-				...(chooseRole ? { chooseRole: true } : {}),
+				...(opts.chooseRole ? { chooseRole: true } : {}),
+				...(opts.autoRole !== undefined ? { autoRole: opts.autoRole } : {}),
 			},
 		}),
 	});
@@ -40,6 +45,7 @@ async function devLogin(email: string, chooseRole = false) {
 		expiresAt?: number;
 		provisional?: boolean;
 		roles?: unknown;
+		error?: { code?: string; message?: string };
 	};
 	return { res, body, cookies: setCookieLines(res) };
 }
@@ -575,5 +581,61 @@ describe("session hats", () => {
 		const who = await whoami(chosen.body.accessToken ?? "");
 		expect(who.frame.result?.principal.role).toBe("user");
 		expect(who.frame.result?.principal.provisional).toBe(true);
+	});
+
+	it("SR-20 autoRole selects the highest-priority role held by the user", async () => {
+		const member = await provisionInvitedMember({ role: "account-admin" });
+		const boss = await loginDevPassword();
+		await elevateAccessToken(boss.accessToken);
+		await sendRpc(
+			"system.members.update",
+			{
+				accountId: member.accountId,
+				userId: member.userId,
+				op: "grant",
+				role: "user",
+			},
+			{ token: boss.accessToken },
+		);
+		const login = await devLogin(member.email, {
+			autoRole: ["account-admin", "user"],
+		});
+		expect(login.res.status).toBe(200);
+		expect(login.body.provisional).toBeUndefined();
+		const who = await whoami(login.body.accessToken ?? "");
+		expect(who.frame.result?.principal.role).toBe("account-admin");
+	});
+
+	it("SR-21 autoRole falls back to the next role in the priority list", async () => {
+		const member = await provisionInvitedMember({ role: "user" });
+		const login = await devLogin(member.email, {
+			autoRole: ["account-admin", "user"],
+		});
+		expect(login.res.status).toBe(200);
+		const who = await whoami(login.body.accessToken ?? "");
+		expect(who.frame.result?.principal.role).toBe("user");
+	});
+
+	it("SR-22 autoRole refuses login when the user holds none of the listed roles", async () => {
+		const login = await devLogin(undefined, {
+			autoRole: ["account-admin", "user"],
+		});
+		expect(login.res.status).toBe(401);
+		expect(login.body.error?.code).toBe("no_matching_role");
+	});
+
+	it("SR-23 autoRole is mutually exclusive with chooseRole and rejects invalid lists", async () => {
+		const both = await devLogin(undefined, {
+			chooseRole: true,
+			autoRole: ["account-admin", "user"],
+		});
+		expect(both.res.status).toBe(400);
+		expect(both.body.error?.code).toBe("invalid_command");
+
+		for (const bad of [[], ["bogus"], "user"]) {
+			const invalid = await devLogin(undefined, { autoRole: bad });
+			expect(invalid.res.status).toBe(400);
+			expect(invalid.body.error?.code).toBe("invalid_command");
+		}
 	});
 });

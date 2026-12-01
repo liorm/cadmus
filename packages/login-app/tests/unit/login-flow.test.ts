@@ -39,6 +39,7 @@ describe("authErrorMessage", () => {
 		expect(authErrorMessage("")).toBeNull();
 		expect(authErrorMessage("not_invited")).toContain("invited");
 		expect(authErrorMessage("rate_limited")).toContain("Too many");
+		expect(authErrorMessage("no_matching_role")).toContain("role");
 		expect(authErrorMessage("unknown_code")).toContain("Sign-in failed");
 	});
 });

@@ -79,7 +79,8 @@ export type LoginResult =
 				| "login_method_revoked"
 				| "method_in_use"
 				| "user_disabled"
-				| "account_suspended";
+				| "account_suspended"
+				| "no_matching_role";
 	  };
 
 interface MembershipRow {
@@ -113,9 +114,18 @@ async function acceptPendingInvites(
 async function pickAccount(
 	db: D1Database,
 	userId: string,
+	autoRole?: readonly Role[],
 ): Promise<MembershipRow | undefined> {
 	// Most recently used account first (an explicit selection or a session),
 	// then the oldest membership.
+	const roles = autoRole?.length ? autoRole : undefined;
+	const roleFilter = roles
+		? `AND r.role IN (${roles.map((_, i) => `?${i + 2}`).join(", ")})`
+		: "";
+	const roleOrder = roles
+		? `CASE r.role ${roles.map((_, i) => `WHEN ?${i + 2} THEN ${i}`).join(" ")} ELSE ${roles.length} END`
+		: ROLE_RANK_SQL.replaceAll("role", "r.role");
+	const bindings: unknown[] = roles ? [userId, ...roles] : [userId];
 	return (
 		(await db
 			.prepare(
@@ -127,13 +137,13 @@ async function pickAccount(
            SELECT account_id, MAX(last_used_at) AS last_used
            FROM cadmus_sessions WHERE user_id = ?1 GROUP BY account_id
          ) s ON s.account_id = m.account_id
-         WHERE m.user_id = ?1 AND a.status = 'active'
-         ORDER BY ${ROLE_RANK_SQL.replaceAll("role", "r.role")} ASC,
+         WHERE m.user_id = ?1 AND a.status = 'active' ${roleFilter}
+         ORDER BY ${roleOrder} ASC,
                   MAX(COALESCE(m.last_used_at, 0), COALESCE(s.last_used, 0)) DESC,
                   m.created_at ASC
          LIMIT 1`,
 			)
-			.bind(userId)
+			.bind(...bindings)
 			.first<MembershipRow & { role: string }>()) ?? undefined
 	);
 }
@@ -190,6 +200,7 @@ export async function completeLogin(
 		/** Verified Google auth_time (epoch ms) from a fresh sign-in flow. */
 		freshGoogleAt?: number;
 		chooseRole?: boolean;
+		autoRole?: readonly Role[];
 		now?: number;
 		/** Test seam: runs between reading pending invites and writing the batch. */
 		beforeWrite?: () => Promise<void>;
@@ -347,8 +358,14 @@ export async function completeLogin(
 		methodId = attached.id;
 	}
 
-	const account = await pickAccount(db, userId);
-	if (!account) return { ok: false, code: "account_suspended" };
+	const autoRole = options.autoRole?.length ? options.autoRole : undefined;
+	const account = await pickAccount(db, userId, autoRole);
+	if (!account) {
+		if (autoRole && (await pickAccount(db, userId))) {
+			return { ok: false, code: "no_matching_role" };
+		}
+		return { ok: false, code: "account_suspended" };
+	}
 	const hats = await db
 		.prepare(
 			`SELECT COUNT(*) AS n FROM cadmus_member_roles r
@@ -357,7 +374,8 @@ export async function completeLogin(
 		)
 		.bind(userId)
 		.first<{ n: number }>();
-	const provisional = options.chooseRole === true && (hats?.n ?? 0) > 1;
+	const provisional =
+		!autoRole && options.chooseRole === true && (hats?.n ?? 0) > 1;
 	const tokens = await createSession(db, {
 		userId,
 		accountId: account.account_id,

@@ -59,6 +59,20 @@ export type AuthLoginProvidersResult = Static<
 	typeof AuthLoginProvidersResultSchema
 >;
 
+const LoginRoleSchema = Type.Union([
+	Type.Literal("user"),
+	Type.Literal("account-admin"),
+	Type.Literal("super-admin"),
+]);
+
+const autoRoleField = Type.Optional(
+	Type.Array(LoginRoleSchema, {
+		minItems: 1,
+		description:
+			"Priority-ordered list of roles to auto-select at login. Mutually exclusive with chooseRole. Refuses login if the user holds none of the listed roles.",
+	}),
+);
+
 export const AuthLoginDevPasswordCommandSchema = Type.Object(
 	{
 		id: idField,
@@ -71,9 +85,10 @@ export const AuthLoginDevPasswordCommandSchema = Type.Object(
 				chooseRole: Type.Optional(
 					Type.Literal(true, {
 						description:
-							"Open a 15-minute session on the lowest role when the user holds more than one, so they can assume a role.",
+							"Open a 15-minute session on the lowest role when the user holds more than one, so they can assume a role. Mutually exclusive with autoRole.",
 					}),
 				),
+				autoRole: autoRoleField,
 				email: Type.Optional(
 					Type.String({
 						description:
@@ -105,9 +120,10 @@ export const AuthLoginGoogleStartCommandSchema = Type.Object(
 					chooseRole: Type.Optional(
 						Type.Literal(true, {
 							description:
-								"Open a 15-minute provisional session on the lowest role when the user holds more than one, so they can choose a role before entering the app.",
+								"Open a 15-minute provisional session on the lowest role when the user holds more than one, so they can choose a role before entering the app. Mutually exclusive with autoRole.",
 						}),
 					),
+					autoRole: autoRoleField,
 					returnTo: Type.Optional(
 						Type.String({
 							description:
@@ -245,9 +261,9 @@ export const AuthAssumeRoleCommandSchema = Type.Object(
 			{
 				role: Type.Union(
 					[
-						Type.Literal("user"),
-						Type.Literal("account-admin"),
-						Type.Literal("super-admin"),
+						LoginRoleSchema.anyOf[0],
+						LoginRoleSchema.anyOf[1],
+						LoginRoleSchema.anyOf[2],
 					],
 					{ description: "Stored role to open a new session as." },
 				),
