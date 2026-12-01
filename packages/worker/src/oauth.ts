@@ -209,9 +209,14 @@ export class OAuthFlowManager {
 						`OAuth provider '${providerId}' does not have an oauth handler configured`,
 					);
 				}
-				const cred: OAuthCredential = await oauth.login(interaction, {
+				const loginOptions = {
 					agentName: "cadmus",
-				});
+					...(options.redirectUri ? { redirectUri: options.redirectUri } : {}),
+				} as Parameters<NonNullable<typeof oauth.login>>[1];
+				const cred: OAuthCredential = await oauth.login(
+					interaction,
+					loginOptions,
+				);
 
 				const summary = await this.adminStore.setCredential(
 					accountId,

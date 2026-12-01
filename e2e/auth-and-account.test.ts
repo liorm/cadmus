@@ -307,10 +307,20 @@ describe("Authentication, Accounts, Encrypted BYOK Credentials & Multi-Family Ca
 			(m) => m.id === "openrouter/auto",
 		);
 		expect(openrouterAuto?.tier).toBe("frontier");
-		const openrouterFlash = openrouterModels.find(
-			(m) => m.id === "google/gemini-3.8-flash",
+		const openrouterGlm = openrouterModels.find((m) => m.id === "z-ai/glm-5.3");
+		expect(openrouterGlm?.tier).toBe("frontier");
+		const openrouterKimi = openrouterModels.find(
+			(m) => m.id === "moonshotai/kimi-k3.1-pro",
 		);
-		expect(openrouterFlash?.tier).toBe("fast");
+		expect(openrouterKimi?.tier).toBe("frontier");
+		const openrouterGlmFlash = openrouterModels.find(
+			(m) => m.id === "z-ai/glm-5.3-flash",
+		);
+		expect(openrouterGlmFlash?.tier).toBe("fast");
+		const openrouterUsFrontier = openrouterModels.find(
+			(m) => m.id === "anthropic/claude-opus-5.5",
+		);
+		expect(openrouterUsFrontier?.tier).toBeUndefined();
 
 		await sendRpc(
 			"account.credentials.set",

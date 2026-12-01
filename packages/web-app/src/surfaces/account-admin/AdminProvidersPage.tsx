@@ -29,9 +29,11 @@ const KNOWN_PROVIDERS = [
 	{ id: "openai", name: "OpenAI", oauth: true },
 	{ id: "google", name: "Google Gemini", oauth: false },
 	{ id: "groq", name: "Groq", oauth: false },
-	{ id: "openrouter", name: "OpenRouter", oauth: false },
+	{ id: "openrouter", name: "OpenRouter", oauth: true },
 	{ id: "deepseek", name: "DeepSeek", oauth: false },
 ];
+
+const PENDING_OAUTH_KEY = "cadmus:pending-oauth-flow";
 
 export function AdminProvidersPage() {
 	const { client, subscribeEvents } = useCadmus();
@@ -97,6 +99,50 @@ export function AdminProvidersPage() {
 			}
 		});
 	}, [retry, subscribeEvents]);
+
+	useEffect(() => {
+		const params = new URLSearchParams(window.location.search);
+		const code = params.get("code")?.trim();
+		if (!code) return;
+		const rawPending = window.sessionStorage.getItem(PENDING_OAUTH_KEY);
+		if (!rawPending) return;
+		let pending: { flowId?: string; providerId?: string } | null = null;
+		try {
+			pending = JSON.parse(rawPending) as {
+				flowId?: string;
+				providerId?: string;
+			};
+		} catch {
+			window.sessionStorage.removeItem(PENDING_OAUTH_KEY);
+			return;
+		}
+		const flowId = pending?.flowId;
+		if (!flowId) return;
+		const callbackUrl = window.location.href;
+		window.sessionStorage.removeItem(PENDING_OAUTH_KEY);
+		window.history.replaceState(
+			{},
+			"",
+			`${window.location.pathname}${window.location.hash}`,
+		);
+		setBusy(true);
+		void client
+			.callRpc<{ flow?: OAuthFlowRecord }>("account.credentials.oauth.submit", {
+				flowId,
+				input: callbackUrl,
+			})
+			.then((res) => {
+				if (!res.ok) {
+					setError(res.error?.message ?? "Could not complete OAuth sign-in.");
+					return;
+				}
+				if (res.result?.flow) {
+					setFlow(res.result.flow);
+					if (res.result.flow.status === "completed") retry();
+				}
+			})
+			.finally(() => setBusy(false));
+	}, [client, retry]);
 
 	useEffect(() => {
 		if (!flow || ["completed", "failed", "cancelled"].includes(flow.status)) {
@@ -250,14 +296,24 @@ export function AdminProvidersPage() {
 			`Starts an OAuth credential flow for ${providerId}.`,
 			async () => {
 				setBusy(true);
+				const redirectUri = `${window.location.origin}${window.location.pathname}`;
 				const res = await client.callRpc<{ flow?: OAuthFlowRecord }>(
 					"account.credentials.oauth.start",
-					{ providerId },
+					{ providerId, redirectUri },
 				);
 				setBusy(false);
 				if (!res.ok || !res.result?.flow) {
 					setError(res.error?.message ?? "Could not start OAuth sign-in.");
 					return;
+				}
+				if (res.result.flow.flowType === "browser_code") {
+					window.sessionStorage.setItem(
+						PENDING_OAUTH_KEY,
+						JSON.stringify({
+							flowId: res.result.flow.flowId,
+							providerId,
+						}),
+					);
 				}
 				setFlow(res.result.flow);
 			},
@@ -297,6 +353,7 @@ export function AdminProvidersPage() {
 							<button
 								type="button"
 								onClick={() => {
+									window.sessionStorage.removeItem(PENDING_OAUTH_KEY);
 									void client
 										.callRpc("account.credentials.oauth.cancel", {
 											flowId: flow.flowId,
@@ -316,14 +373,22 @@ export function AdminProvidersPage() {
 								</strong>
 							</p>
 						) : null}
-						{flow.verificationUriComplete || flow.verificationUri ? (
+						{flow.authorizationUrl ||
+						flow.verificationUriComplete ||
+						flow.verificationUri ? (
 							<a
-								href={flow.verificationUriComplete || flow.verificationUri}
+								href={
+									flow.authorizationUrl ||
+									flow.verificationUriComplete ||
+									flow.verificationUri
+								}
 								target="_blank"
 								rel="noreferrer"
 								className="inline-block text-xs font-medium text-accent underline"
 							>
-								Open verification page
+								{flow.authorizationUrl
+									? `Open ${flow.providerId} sign-in`
+									: "Open verification page"}
 							</a>
 						) : null}
 						{flow.message ? (
