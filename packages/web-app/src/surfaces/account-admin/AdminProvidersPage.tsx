@@ -104,7 +104,7 @@ export function AdminProvidersPage() {
 		const params = new URLSearchParams(window.location.search);
 		const code = params.get("code")?.trim();
 		if (!code) return;
-		const rawPending = window.sessionStorage.getItem(PENDING_OAUTH_KEY);
+		const rawPending = window.localStorage.getItem(PENDING_OAUTH_KEY);
 		if (!rawPending) return;
 		let pending: { flowId?: string; providerId?: string } | null = null;
 		try {
@@ -113,13 +113,13 @@ export function AdminProvidersPage() {
 				providerId?: string;
 			};
 		} catch {
-			window.sessionStorage.removeItem(PENDING_OAUTH_KEY);
+			window.localStorage.removeItem(PENDING_OAUTH_KEY);
 			return;
 		}
 		const flowId = pending?.flowId;
 		if (!flowId) return;
 		const callbackUrl = window.location.href;
-		window.sessionStorage.removeItem(PENDING_OAUTH_KEY);
+		window.localStorage.removeItem(PENDING_OAUTH_KEY);
 		window.history.replaceState(
 			{},
 			"",
@@ -307,7 +307,7 @@ export function AdminProvidersPage() {
 					return;
 				}
 				if (res.result.flow.flowType === "browser_code") {
-					window.sessionStorage.setItem(
+					window.localStorage.setItem(
 						PENDING_OAUTH_KEY,
 						JSON.stringify({
 							flowId: res.result.flow.flowId,
@@ -353,7 +353,7 @@ export function AdminProvidersPage() {
 							<button
 								type="button"
 								onClick={() => {
-									window.sessionStorage.removeItem(PENDING_OAUTH_KEY);
+									window.localStorage.removeItem(PENDING_OAUTH_KEY);
 									void client
 										.callRpc("account.credentials.oauth.cancel", {
 											flowId: flow.flowId,
