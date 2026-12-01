@@ -376,6 +376,12 @@ export const API_ROUTES = {
 		allow: "POST",
 		readOnly: false,
 	},
+	"family.usage": {
+		method: "GET",
+		path: "/api/family/usage",
+		allow: "GET, HEAD",
+		readOnly: true,
+	},
 	"bot.list": {
 		method: "GET",
 		path: "/api/bot/list",

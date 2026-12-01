@@ -554,11 +554,37 @@ export const UserUpdateCommandSchema = Type.Object(
 		}),
 		payload: Type.Object(
 			{
-				name: Type.String({
-					minLength: 1,
-					maxLength: 120,
-					description: "Updated display name for the signed-in user.",
-				}),
+				name: Type.Optional(
+					Type.String({
+						minLength: 1,
+						maxLength: 120,
+						description: "Updated display name for the signed-in user.",
+					}),
+				),
+				givenName: Type.Optional(
+					Type.String({
+						maxLength: 120,
+						description: "Updated given (first) name for the signed-in user.",
+					}),
+				),
+				familyName: Type.Optional(
+					Type.String({
+						maxLength: 120,
+						description: "Updated family (last) name for the signed-in user.",
+					}),
+				),
+				avatarUrl: Type.Optional(
+					Type.String({
+						maxLength: 2048,
+						description: "Updated profile avatar URL for the signed-in user.",
+					}),
+				),
+				locale: Type.Optional(
+					Type.String({
+						maxLength: 32,
+						description: "Updated preferred locale for the signed-in user.",
+					}),
+				),
 			},
 			{ description: "Fields to update on the signed-in user's profile." },
 		),
@@ -1001,6 +1027,64 @@ export const FamilyDeleteCommandSchema = Type.Object(
 	},
 );
 export type FamilyDeleteCommand = Static<typeof FamilyDeleteCommandSchema>;
+
+/**
+ * Command to query aggregated token, cost, run, and time-series usage for a bot family.
+ */
+export const FamilyUsageCommandSchema = Type.Object(
+	{
+		id: Type.String({
+			minLength: 1,
+			description:
+				"Non-empty unique correlation identifier for this command request.",
+		}),
+		type: Type.Literal("family.usage", {
+			description: "Command type identifier.",
+		}),
+		payload: Type.Optional(
+			Type.Object(
+				{
+					botId: Type.Optional(
+						Type.String({
+							minLength: 1,
+							description: "Optional bot identifier to filter usage by.",
+						}),
+					),
+					model: Type.Optional(
+						Type.String({
+							minLength: 1,
+							description:
+								"Optional canonical model reference (<provider>/<modelId>) to filter usage by.",
+						}),
+					),
+					range: Type.Optional(
+						Type.Union([
+							Type.Literal("today"),
+							Type.Literal("7d"),
+							Type.Literal("30d"),
+							Type.Literal("all"),
+						]),
+					),
+					timezone: Type.Optional(
+						Type.String({
+							minLength: 1,
+							description:
+								"Optional IANA timezone for date-range boundaries and daily buckets.",
+						}),
+					),
+				},
+				{ description: "Optional usage query filters." },
+			),
+		),
+	},
+	{
+		readOnly: true,
+		grant: "bot.read",
+		description:
+			"Query aggregated runs, tokens, cost, daily time series, and per-model breakdown for the bot family.",
+	},
+);
+export type FamilyUsageCommand = Static<typeof FamilyUsageCommandSchema>;
 
 /**
  * Command to list all bots configured in this bot family.
@@ -2841,6 +2925,7 @@ export const ClientCommandSchema = Type.Union(
 		FamilyGetCommandSchema,
 		FamilyUpdateCommandSchema,
 		FamilyDeleteCommandSchema,
+		FamilyUsageCommandSchema,
 		BotListCommandSchema,
 		BotCreateCommandSchema,
 		BotGetCommandSchema,

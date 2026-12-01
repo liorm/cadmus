@@ -29,6 +29,13 @@ export interface SessionState {
 	/** One line shown once when the app had to leave a remembered account. */
 	notice?: string | null;
 	updatePrincipalName?: (name: string) => void;
+	updatePrincipalProfile?: (profile: {
+		name?: string;
+		givenName?: string;
+		familyName?: string;
+		avatarUrl?: string;
+		locale?: string;
+	}) => void;
 }
 
 const SessionContext = createContext<SessionState>({
@@ -249,6 +256,23 @@ export function SessionBoot({
 			setState((prev) =>
 				prev?.principal
 					? { ...prev, principal: { ...prev.principal, name } }
+					: prev,
+			);
+		},
+		updatePrincipalProfile: (profile) => {
+			setState((prev) =>
+				prev?.principal
+					? {
+							...prev,
+							principal: {
+								...prev.principal,
+								...(profile.name !== undefined ? { name: profile.name } : {}),
+								givenName: profile.givenName,
+								familyName: profile.familyName,
+								avatarUrl: profile.avatarUrl,
+								locale: profile.locale,
+							},
+						}
 					: prev,
 			);
 		},

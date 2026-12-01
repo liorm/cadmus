@@ -9,7 +9,10 @@ import { stdin as input, stdout as output } from "node:process";
 import { hashDevPassword } from "../packages/worker/src/auth/dev-password.ts";
 import {
 	DEV_VARS_FILE,
+	detectTailscaleDevHost,
 	devLoginProblems,
+	mergeAllowedHosts,
+	parseDevVars,
 	upsertDevLogin,
 } from "./dev-login.ts";
 import { applyPlaceholderKey, dimPlaceholder } from "./placeholder-line.ts";
@@ -24,6 +27,7 @@ function arg(name: string): string | undefined {
 }
 
 const force = process.argv.includes("--force");
+const useDefaults = process.argv.includes("--default");
 let existing = "";
 try {
 	existing = readFileSync(DEV_VARS_FILE, "utf8");
@@ -39,9 +43,12 @@ if (!force && existing && devLoginProblems(existing).length === 0) {
 
 let email = arg("--email")?.trim() ?? "";
 let password = arg("--password") ?? "";
-const interactive = input.isTTY && (!email || !password);
+const interactive = input.isTTY && !useDefaults && (!email || !password);
 if (!email || !password) {
-	if (!input.isTTY) {
+	if (useDefaults) {
+		email ||= DEFAULT_EMAIL;
+		password ||= DEFAULT_PASSWORD;
+	} else if (!input.isTTY) {
 		process.stderr.write(
 			"usage: bun run dev:setup -- --email you@example.com --password secret\n",
 		);
@@ -58,12 +65,19 @@ if (!email.includes("@") || password.length === 0) {
 	process.exit(1);
 }
 
+const existingVars = parseDevVars(existing);
+const tsHost = detectTailscaleDevHost();
+const allowedHosts = tsHost
+	? mergeAllowedHosts(existingVars.get("CADMUS_DEV_ALLOWED_HOSTS"), tsHost)
+	: existingVars.get("CADMUS_DEV_ALLOWED_HOSTS");
+
 const hash = await hashDevPassword(password);
 const next = upsertDevLogin(existing, {
 	CADMUS_DEV_PASSWORD_LOGIN: "1",
 	CADMUS_DEV_PASSWORD_HASH: hash,
 	CADMUS_BOOTSTRAP_SUPER_ADMIN_EMAIL: email,
 	CADMUS_DEPLOY_ENV: "development",
+	...(allowedHosts ? { CADMUS_DEV_ALLOWED_HOSTS: allowedHosts } : {}),
 });
 writeFileSync(DEV_VARS_FILE, next);
 process.stdout.write(

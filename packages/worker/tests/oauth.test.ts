@@ -304,6 +304,101 @@ describe("Generic OAuth Protocol & xAI Device Code Flow", () => {
 		}
 	});
 
+	it("runs the OpenRouter PKCE OAuth flow without node:http and stores OAuth credentials", async () => {
+		const accountId = uniqueAccountId("oauth-openrouter");
+		let exchangedBody: Record<string, unknown> | undefined;
+
+		globalThis.fetch = async (input, init) => {
+			const url =
+				typeof input === "string"
+					? input
+					: input instanceof Request
+						? input.url
+						: String(input);
+
+			if (url === "https://openrouter.ai/api/v1/auth/keys") {
+				exchangedBody = JSON.parse(String(init?.body ?? "{}")) as Record<
+					string,
+					unknown
+				>;
+				return new Response(JSON.stringify({ key: "sk-or-v1-oauth-key-xyz" }), {
+					status: 200,
+					headers: { "content-type": "application/json" },
+				});
+			}
+			return originalFetch(input, init);
+		};
+
+		const redirectUri = "https://cadmus.example/app/admin/providers";
+		const startRes = await sendRpc<{ flow: OAuthFlowRecord }>(
+			"account.credentials.oauth.start",
+			{ providerId: "openrouter", redirectUri },
+			{ accountId },
+		);
+
+		expect(startRes.status).toBe(200);
+		expect(startRes.frame.ok).toBe(true);
+		const flow = startRes.frame.result?.flow;
+		expect(flow).toBeDefined();
+		if (!flow) throw new Error("expected start flow");
+
+		expect(flow.providerId).toBe("openrouter");
+		expect(flow.flowType).toBe("browser_code");
+		expect(flow.status).toBe("prompt");
+		expect(flow.authorizationUrl).toBeDefined();
+		const authUrl = new URL(flow.authorizationUrl ?? "");
+		expect(`${authUrl.origin}${authUrl.pathname}`).toBe(
+			"https://openrouter.ai/auth",
+		);
+		expect(authUrl.searchParams.get("callback_url")).toBe(redirectUri);
+		expect(authUrl.searchParams.get("code_challenge_method")).toBe("S256");
+		expect(authUrl.searchParams.get("code_challenge")).toBeTruthy();
+
+		const submitRes = await sendRpc<{ flow: OAuthFlowRecord }>(
+			"account.credentials.oauth.submit",
+			{
+				flowId: flow.flowId,
+				input: `${redirectUri}?code=or-auth-code-123`,
+			},
+			{ accountId },
+		);
+		expect(submitRes.status).toBe(200);
+		expect(submitRes.frame.ok).toBe(true);
+
+		let finalStatus: OAuthFlowRecord | undefined;
+		for (let i = 0; i < 15; i++) {
+			const statusRes = await sendRpc<{ flow: OAuthFlowRecord }>(
+				"account.credentials.oauth.status",
+				{ flowId: flow.flowId },
+				{ accountId },
+			);
+			finalStatus = statusRes.frame.result?.flow;
+			if (
+				finalStatus?.status === "completed" ||
+				finalStatus?.status === "failed"
+			) {
+				break;
+			}
+			await new Promise((r) => setTimeout(r, 20));
+		}
+
+		expect(finalStatus?.status).toBe("completed");
+		expect(finalStatus?.credential?.providerId).toBe("openrouter");
+		expect(exchangedBody?.code).toBe("or-auth-code-123");
+		expect(exchangedBody?.code_challenge_method).toBe("S256");
+		expect(typeof exchangedBody?.code_verifier).toBe("string");
+
+		const credsRes = await sendRpc<{ credentials: CredentialSummary[] }>(
+			"account.credentials.list",
+			{},
+			{ accountId },
+		);
+		const orCred = credsRes.frame.result?.credentials.find(
+			(c) => c.providerId === "openrouter",
+		);
+		expect(orCred?.type).toBe("oauth");
+	});
+
 	it("rejects unknown OAuth providers cleanly with an error frame", async () => {
 		const res = await sendRpc<{ flow: OAuthFlowRecord }>(
 			"account.credentials.oauth.start",

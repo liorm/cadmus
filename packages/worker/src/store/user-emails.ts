@@ -45,23 +45,122 @@ export function insertPrimaryUserStatements(
 	};
 }
 
-/** Name and primary email for the signed-in label. Missing when the id has no user row. */
+/** Profile fields for the signed-in user. Missing when the id has no user row. */
 export async function userProfile(
 	db: D1Database,
 	userId: string,
-): Promise<{ name?: string; email?: string } | undefined> {
+): Promise<
+	| {
+			name?: string;
+			email?: string;
+			avatarUrl?: string;
+			givenName?: string;
+			familyName?: string;
+			locale?: string;
+	  }
+	| undefined
+> {
 	const row = await db
 		.prepare(
-			`SELECT name, COALESCE(primary_email, email) AS email
+			`SELECT name, COALESCE(primary_email, email) AS email,
+              avatar_url, given_name, family_name, locale
        FROM cadmus_users WHERE id = ?1`,
 		)
 		.bind(userId)
-		.first<{ name: string | null; email: string | null }>();
+		.first<{
+			name: string | null;
+			email: string | null;
+			avatar_url: string | null;
+			given_name: string | null;
+			family_name: string | null;
+			locale: string | null;
+		}>();
 	if (!row) return undefined;
 	const name = row.name?.trim() || undefined;
 	const email = row.email?.trim() || undefined;
-	if (!name && !email) return undefined;
-	return { ...(name ? { name } : {}), ...(email ? { email } : {}) };
+	const avatarUrl = row.avatar_url?.trim() || undefined;
+	const givenName = row.given_name?.trim() || undefined;
+	const familyName = row.family_name?.trim() || undefined;
+	const locale = row.locale?.trim() || undefined;
+	if (!name && !email && !avatarUrl && !givenName && !familyName && !locale) {
+		return undefined;
+	}
+	return {
+		...(name ? { name } : {}),
+		...(email ? { email } : {}),
+		...(avatarUrl ? { avatarUrl } : {}),
+		...(givenName ? { givenName } : {}),
+		...(familyName ? { familyName } : {}),
+		...(locale ? { locale } : {}),
+	};
+}
+
+export interface UserProfileUpdate {
+	name?: string;
+	givenName?: string;
+	familyName?: string;
+	avatarUrl?: string;
+	locale?: string;
+}
+
+export interface UpdatedUserProfile {
+	userId: string;
+	name: string;
+	givenName?: string;
+	familyName?: string;
+	avatarUrl?: string;
+	locale?: string;
+}
+
+/** Update profile fields on a real user row. */
+export async function updateUserProfile(
+	db: D1Database,
+	userId: string,
+	updates: UserProfileUpdate,
+): Promise<UpdatedUserProfile | undefined> {
+	const setClauses: string[] = [];
+	const values: (string | null)[] = [];
+	if (updates.name !== undefined) {
+		const trimmed = updates.name.trim();
+		if (!trimmed) return undefined;
+		setClauses.push(`name = ?${values.length + 1}`);
+		values.push(trimmed);
+	}
+	if (updates.givenName !== undefined) {
+		setClauses.push(`given_name = ?${values.length + 1}`);
+		values.push(updates.givenName.trim() || null);
+	}
+	if (updates.familyName !== undefined) {
+		setClauses.push(`family_name = ?${values.length + 1}`);
+		values.push(updates.familyName.trim() || null);
+	}
+	if (updates.avatarUrl !== undefined) {
+		setClauses.push(`avatar_url = ?${values.length + 1}`);
+		values.push(updates.avatarUrl.trim() || null);
+	}
+	if (updates.locale !== undefined) {
+		setClauses.push(`locale = ?${values.length + 1}`);
+		values.push(updates.locale.trim() || null);
+	}
+	if (setClauses.length > 0) {
+		const res = await db
+			.prepare(
+				`UPDATE cadmus_users SET ${setClauses.join(", ")} WHERE id = ?${values.length + 1}`,
+			)
+			.bind(...values, userId)
+			.run();
+		if ((res.meta?.changes ?? 0) === 0) return undefined;
+	}
+	const profile = await userProfile(db, userId);
+	if (!profile || !profile.name) return undefined;
+	return {
+		userId,
+		name: profile.name,
+		...(profile.givenName ? { givenName: profile.givenName } : {}),
+		...(profile.familyName ? { familyName: profile.familyName } : {}),
+		...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
+		...(profile.locale ? { locale: profile.locale } : {}),
+	};
 }
 
 /** Update the display name on a real user row. */

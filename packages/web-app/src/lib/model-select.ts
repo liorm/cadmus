@@ -6,6 +6,7 @@ const PROVIDER_LABELS: Readonly<Record<string, string>> = {
 	anthropic: "Anthropic",
 	openai: "OpenAI",
 	xai: "xAI",
+	openrouter: "OpenRouter",
 	faux: "Faux (Offline)",
 };
 
@@ -14,7 +15,8 @@ const PROVIDER_ORDER: Readonly<Record<string, number>> = {
 	anthropic: 1,
 	openai: 2,
 	xai: 3,
-	faux: 4,
+	openrouter: 4,
+	faux: 5,
 };
 
 const TIER_ORDER: Readonly<Record<ModelTier, number>> = {

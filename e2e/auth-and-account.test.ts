@@ -289,6 +289,60 @@ describe("Authentication, Accounts, Encrypted BYOK Credentials & Multi-Family Ca
 		expect(
 			googleAuthModels.every((m) => m.authenticated && m.credentialConfigured),
 		).toBe(true);
+
+		// 6. Verify OpenRouter provider, curated tiers, and credential activation
+		const openrouterUnauthRes = await sendRpc<{ models: ModelInfo[] }>(
+			"account.models.list",
+			{ provider: "openrouter" },
+			{ accountId, token },
+		);
+		const openrouterModels = openrouterUnauthRes.frame.result?.models ?? [];
+		expect(openrouterModels.length).toBeGreaterThan(0);
+		expect(openrouterModels.every((m) => m.provider === "openrouter")).toBe(
+			true,
+		);
+		expect(openrouterModels.every((m) => !m.authenticated)).toBe(true);
+
+		const openrouterAuto = openrouterModels.find(
+			(m) => m.id === "openrouter/auto",
+		);
+		expect(openrouterAuto?.tier).toBe("frontier");
+		const openrouterGlm = openrouterModels.find((m) => m.id === "z-ai/glm-5.3");
+		expect(openrouterGlm?.tier).toBe("frontier");
+		const openrouterKimi = openrouterModels.find(
+			(m) => m.id === "moonshotai/kimi-k3.1-pro",
+		);
+		expect(openrouterKimi?.tier).toBe("frontier");
+		const openrouterGlmFlash = openrouterModels.find(
+			(m) => m.id === "z-ai/glm-5.3-flash",
+		);
+		expect(openrouterGlmFlash?.tier).toBe("fast");
+		const openrouterUsFrontier = openrouterModels.find(
+			(m) => m.id === "anthropic/claude-opus-5.5",
+		);
+		expect(openrouterUsFrontier?.tier).toBeUndefined();
+
+		await sendRpc(
+			"account.credentials.set",
+			{
+				providerId: "openrouter",
+				credential: { type: "api_key", apiKey: "or-test-key-12345" },
+			},
+			{ accountId, token },
+		);
+
+		const openrouterAuthRes = await sendRpc<{ models: ModelInfo[] }>(
+			"account.models.list",
+			{ provider: "openrouter", onlyAuthenticated: true },
+			{ accountId, token },
+		);
+		const openrouterAuthModels = openrouterAuthRes.frame.result?.models ?? [];
+		expect(openrouterAuthModels.length).toBe(openrouterModels.length);
+		expect(
+			openrouterAuthModels.every(
+				(m) => m.authenticated && m.credentialConfigured,
+			),
+		).toBe(true);
 	});
 
 	it("isolates Bot Families in separate CadmusBotFamilyDO instances within the same account", async () => {

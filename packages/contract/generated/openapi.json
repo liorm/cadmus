@@ -921,13 +921,32 @@
 						"application/json": {
 							"schema": {
 								"type": "object",
-								"required": ["name"],
 								"properties": {
 									"name": {
 										"type": "string",
 										"minLength": 1,
 										"maxLength": 120,
 										"description": "Updated display name for the signed-in user."
+									},
+									"givenName": {
+										"type": "string",
+										"maxLength": 120,
+										"description": "Updated given (first) name for the signed-in user."
+									},
+									"familyName": {
+										"type": "string",
+										"maxLength": 120,
+										"description": "Updated family (last) name for the signed-in user."
+									},
+									"avatarUrl": {
+										"type": "string",
+										"maxLength": 2048,
+										"description": "Updated profile avatar URL for the signed-in user."
+									},
+									"locale": {
+										"type": "string",
+										"maxLength": 32,
+										"description": "Updated preferred locale for the signed-in user."
 									}
 								},
 								"description": "Fields to update on the signed-in user's profile."
@@ -2978,6 +2997,137 @@
 					"405": { "$ref": "#/components/responses/ApiError" },
 					"409": { "$ref": "#/components/responses/ApiError" },
 					"500": { "$ref": "#/components/responses/ApiError" }
+				}
+			}
+		},
+		"/api/family/usage": {
+			"get": {
+				"operationId": "family.usage",
+				"x-cadmus-grant": "bot.read",
+				"summary": "Query aggregated runs, tokens, cost, daily time series, and per-model breakdown for the bot family.",
+				"parameters": [
+					{
+						"name": "botId",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"minLength": 1,
+							"description": "Optional bot identifier to filter usage by."
+						},
+						"description": "Optional bot identifier to filter usage by."
+					},
+					{
+						"name": "model",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"minLength": 1,
+							"description": "Optional canonical model reference (<provider>/<modelId>) to filter usage by."
+						},
+						"description": "Optional canonical model reference (<provider>/<modelId>) to filter usage by."
+					},
+					{
+						"name": "range",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"anyOf": [
+								{ "type": "string", "const": "today" },
+								{ "type": "string", "const": "7d" },
+								{ "type": "string", "const": "30d" },
+								{ "type": "string", "const": "all" }
+							]
+						}
+					},
+					{
+						"name": "timezone",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"minLength": 1,
+							"description": "Optional IANA timezone for date-range boundaries and daily buckets."
+						},
+						"description": "Optional IANA timezone for date-range boundaries and daily buckets."
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Command result",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/FamilyUsageResult" }
+							}
+						}
+					},
+					"400": { "$ref": "#/components/responses/ApiError" },
+					"401": { "$ref": "#/components/responses/ApiError" },
+					"404": { "$ref": "#/components/responses/ApiError" },
+					"405": { "$ref": "#/components/responses/ApiError" },
+					"409": { "$ref": "#/components/responses/ApiError" },
+					"500": { "$ref": "#/components/responses/ApiError" }
+				}
+			},
+			"head": {
+				"operationId": "family.usage.head",
+				"x-cadmus-grant": "bot.read",
+				"summary": "Query aggregated runs, tokens, cost, daily time series, and per-model breakdown for the bot family.",
+				"parameters": [
+					{
+						"name": "botId",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"minLength": 1,
+							"description": "Optional bot identifier to filter usage by."
+						},
+						"description": "Optional bot identifier to filter usage by."
+					},
+					{
+						"name": "model",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"minLength": 1,
+							"description": "Optional canonical model reference (<provider>/<modelId>) to filter usage by."
+						},
+						"description": "Optional canonical model reference (<provider>/<modelId>) to filter usage by."
+					},
+					{
+						"name": "range",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"anyOf": [
+								{ "type": "string", "const": "today" },
+								{ "type": "string", "const": "7d" },
+								{ "type": "string", "const": "30d" },
+								{ "type": "string", "const": "all" }
+							]
+						}
+					},
+					{
+						"name": "timezone",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"minLength": 1,
+							"description": "Optional IANA timezone for date-range boundaries and daily buckets."
+						},
+						"description": "Optional IANA timezone for date-range boundaries and daily buckets."
+					}
+				],
+				"responses": {
+					"200": { "description": "Same as GET with an empty body" },
+					"400": { "$ref": "#/components/responses/ApiError" },
+					"401": { "$ref": "#/components/responses/ApiError" },
+					"404": { "$ref": "#/components/responses/ApiError" },
+					"405": { "$ref": "#/components/responses/ApiError" }
 				}
 			}
 		},
@@ -5715,6 +5865,22 @@
 								"type": "string",
 								"description": "Primary email from the user record. Absent when the user has none."
 							},
+							"avatarUrl": {
+								"type": "string",
+								"description": "Profile avatar URL from the OAuth provider, when available."
+							},
+							"givenName": {
+								"type": "string",
+								"description": "Given (first) name from the OAuth provider, when available."
+							},
+							"familyName": {
+								"type": "string",
+								"description": "Family (last) name from the OAuth provider, when available."
+							},
+							"locale": {
+								"type": "string",
+								"description": "Preferred locale from the OAuth provider, when available."
+							},
 							"accountId": {
 								"type": "string",
 								"description": "Account the request acts in."
@@ -6740,6 +6906,40 @@
 					"family": { "$ref": "#/components/schemas/FamilyRecord" }
 				},
 				"description": "Result payload returned by family.update, including teamLeaderBotId when a Team Leader is set."
+			},
+			"FamilyUsageResult": {
+				"type": "object",
+				"required": [
+					"range",
+					"startDate",
+					"endDate",
+					"timezone",
+					"totals",
+					"series",
+					"models",
+					"availableModels"
+				],
+				"properties": {
+					"range": { "$ref": "#/components/schemas/UsageDateRange" },
+					"startDate": { "type": "string" },
+					"endDate": { "type": "string" },
+					"timezone": { "type": "string" },
+					"totals": { "$ref": "#/components/schemas/UsageReportTotals" },
+					"series": {
+						"type": "array",
+						"items": { "$ref": "#/components/schemas/UsageTimeSeriesPoint" }
+					},
+					"models": {
+						"type": "array",
+						"items": { "$ref": "#/components/schemas/UsageModelBreakdown" }
+					},
+					"availableModels": {
+						"type": "array",
+						"items": { "$ref": "#/components/schemas/UsageAvailableModel" }
+					}
+				},
+				"additionalProperties": false,
+				"description": "Aggregated usage report for a bot family."
 			},
 			"FileDeleteResult": {
 				"type": "object",
@@ -8271,6 +8471,17 @@
 				},
 				"description": "Result payload returned upon synchronous completion of a model turn."
 			},
+			"UsageAvailableModel": {
+				"type": "object",
+				"required": ["model", "provider", "modelId", "displayName"],
+				"properties": {
+					"model": { "type": "string" },
+					"provider": { "type": "string" },
+					"modelId": { "type": "string" },
+					"displayName": { "type": "string" }
+				},
+				"additionalProperties": false
+			},
 			"UsageBucket": {
 				"type": "object",
 				"required": [
@@ -8334,6 +8545,68 @@
 				"additionalProperties": false,
 				"description": "Estimated cost breakdown in USD."
 			},
+			"UsageDateRange": {
+				"anyOf": [
+					{ "type": "string", "const": "today" },
+					{ "type": "string", "const": "7d" },
+					{ "type": "string", "const": "30d" },
+					{ "type": "string", "const": "all" }
+				],
+				"description": "Date range preset for usage reporting."
+			},
+			"UsageModelBreakdown": {
+				"type": "object",
+				"required": [
+					"model",
+					"provider",
+					"modelId",
+					"displayName",
+					"calls",
+					"input",
+					"cached",
+					"output",
+					"tokens",
+					"cost"
+				],
+				"properties": {
+					"model": {
+						"type": "string",
+						"description": "Canonical model reference (<provider>/<modelId>)."
+					},
+					"provider": { "type": "string" },
+					"modelId": { "type": "string" },
+					"displayName": { "type": "string" },
+					"calls": { "type": "integer", "minimum": 0 },
+					"input": { "type": "integer", "minimum": 0 },
+					"cached": { "type": "integer", "minimum": 0 },
+					"output": { "type": "integer", "minimum": 0 },
+					"tokens": { "type": "integer", "minimum": 0 },
+					"cost": { "type": "number", "minimum": 0 }
+				},
+				"additionalProperties": false
+			},
+			"UsageReportTotals": {
+				"type": "object",
+				"required": [
+					"runs",
+					"calls",
+					"tokens",
+					"input",
+					"cached",
+					"output",
+					"cost"
+				],
+				"properties": {
+					"runs": { "type": "integer", "minimum": 0 },
+					"calls": { "type": "integer", "minimum": 0 },
+					"tokens": { "type": "integer", "minimum": 0 },
+					"input": { "type": "integer", "minimum": 0 },
+					"cached": { "type": "integer", "minimum": 0 },
+					"output": { "type": "integer", "minimum": 0 },
+					"cost": { "type": "number", "minimum": 0 }
+				},
+				"additionalProperties": false
+			},
 			"UsageSources": {
 				"type": "object",
 				"required": ["direct", "harvest", "schedules", "botMessages", "search"],
@@ -8372,6 +8645,21 @@
 				"additionalProperties": false,
 				"description": "Aggregated usage metrics with multi-dimensional breakdowns."
 			},
+			"UsageTimeSeriesPoint": {
+				"type": "object",
+				"required": ["date", "runs", "calls", "tokens", "cost"],
+				"properties": {
+					"date": {
+						"type": "string",
+						"description": "Calendar date in YYYY-MM-DD (in the report timezone)."
+					},
+					"runs": { "type": "integer", "minimum": 0 },
+					"calls": { "type": "integer", "minimum": 0 },
+					"tokens": { "type": "integer", "minimum": 0 },
+					"cost": { "type": "number", "minimum": 0 }
+				},
+				"additionalProperties": false
+			},
 			"UserUpdateResult": {
 				"type": "object",
 				"required": ["userId", "name"],
@@ -8380,7 +8668,23 @@
 						"type": "string",
 						"description": "Updated user identifier."
 					},
-					"name": { "type": "string", "description": "Updated display name." }
+					"name": { "type": "string", "description": "Updated display name." },
+					"givenName": {
+						"type": "string",
+						"description": "Updated given (first) name."
+					},
+					"familyName": {
+						"type": "string",
+						"description": "Updated family (last) name."
+					},
+					"avatarUrl": {
+						"type": "string",
+						"description": "Updated profile avatar URL."
+					},
+					"locale": {
+						"type": "string",
+						"description": "Updated preferred locale."
+					}
 				},
 				"description": "Result payload returned by user.update."
 			}

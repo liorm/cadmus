@@ -37,6 +37,14 @@ export interface SessionPrincipal {
 	name?: string;
 	/** Primary email from the user record. */
 	email?: string;
+	/** Profile avatar URL from the OAuth provider or user settings. */
+	avatarUrl?: string;
+	/** Given (first) name. */
+	givenName?: string;
+	/** Family (last) name. */
+	familyName?: string;
+	/** Preferred locale. */
+	locale?: string;
 	accountId: string;
 	role: string;
 	/** Short role-choice session. The app stays on the sign-in dialog. */

@@ -147,6 +147,39 @@ async function pickAccount(
  *    method and accepts every pending invite for that email, in one batch;
  * 4. anything else is `not_invited` and creates no rows.
  */
+function updateUserProfileStatement(
+	db: D1Database,
+	userId: string,
+	email: string,
+	identity: LoginIdentity,
+): D1PreparedStatement {
+	const displayName = identity.display?.trim() || null;
+	return db
+		.prepare(
+			`UPDATE cadmus_users
+       SET name = CASE
+             WHEN ?2 IS NOT NULL AND ?2 != '' AND LOWER(?2) != LOWER(?3)
+               AND (name IS NULL OR TRIM(name) = '' OR LOWER(name) = LOWER(?3) OR LOWER(name) = LOWER(COALESCE(primary_email, email, '')))
+             THEN ?2
+             ELSE name
+           END,
+           avatar_url = COALESCE(?4, avatar_url),
+           given_name = COALESCE(?5, given_name),
+           family_name = COALESCE(?6, family_name),
+           locale = COALESCE(?7, locale)
+       WHERE id = ?1`,
+		)
+		.bind(
+			userId,
+			displayName,
+			email,
+			identity.avatarUrl?.trim() || null,
+			identity.givenName?.trim() || null,
+			identity.familyName?.trim() || null,
+			identity.locale?.trim() || null,
+		);
+}
+
 export async function completeLogin(
 	db: D1Database,
 	identity: LoginIdentity,
@@ -190,12 +223,16 @@ export async function completeLogin(
 		}
 		userId = method.user_id;
 		methodId = method.id;
-		await db
-			.prepare(
-				`UPDATE cadmus_login_methods SET last_used_at = ?2 WHERE id = ?1`,
-			)
-			.bind(methodId, now)
-			.run();
+		await db.batch([
+			db
+				.prepare(
+					`UPDATE cadmus_login_methods
+           SET last_used_at = ?2, display = COALESCE(?3, display)
+           WHERE id = ?1`,
+				)
+				.bind(methodId, now, identity.display?.trim() || null),
+			updateUserProfileStatement(db, userId, email, identity),
+		]);
 		// A later address on the same subject is not a second login key and does
 		// not accept invites that belong to a different user.
 		const ownsEmail = await db
@@ -245,9 +282,10 @@ export async function completeLogin(
 					userId,
 					identity.provider,
 					identity.subject,
-					email,
+					identity.display?.trim() || email,
 					now,
 				),
+			updateUserProfileStatement(db, userId, email, identity),
 			db
 				.prepare(
 					`INSERT INTO cadmus_audit (id, account_id, actor_user_id, actor_kind, action, target_account_id, target, data, at)

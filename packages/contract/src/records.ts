@@ -857,6 +857,90 @@ export const UsageSummarySchema = Type.Object(
 export type UsageSummary = Static<typeof UsageSummarySchema>;
 
 /**
+ * Date range presets supported by `family.usage`.
+ */
+export const UsageDateRangeSchema = Type.Union(
+	[
+		Type.Literal("today"),
+		Type.Literal("7d"),
+		Type.Literal("30d"),
+		Type.Literal("all"),
+	],
+	{ description: "Date range preset for usage reporting." },
+);
+export type UsageDateRange = Static<typeof UsageDateRangeSchema>;
+
+/**
+ * Daily usage bucket in `family.usage` time series.
+ */
+export const UsageTimeSeriesPointSchema = Type.Object(
+	{
+		date: Type.String({
+			description: "Calendar date in YYYY-MM-DD (in the report timezone).",
+		}),
+		runs: Type.Integer({ minimum: 0 }),
+		calls: Type.Integer({ minimum: 0 }),
+		tokens: Type.Integer({ minimum: 0 }),
+		cost: Type.Number({ minimum: 0 }),
+	},
+	{ additionalProperties: false },
+);
+export type UsageTimeSeriesPoint = Static<typeof UsageTimeSeriesPointSchema>;
+
+/**
+ * Per-model usage breakdown row in `family.usage`.
+ */
+export const UsageModelBreakdownSchema = Type.Object(
+	{
+		model: Type.String({
+			description: "Canonical model reference (<provider>/<modelId>).",
+		}),
+		provider: Type.String(),
+		modelId: Type.String(),
+		displayName: Type.String(),
+		calls: Type.Integer({ minimum: 0 }),
+		input: Type.Integer({ minimum: 0 }),
+		cached: Type.Integer({ minimum: 0 }),
+		output: Type.Integer({ minimum: 0 }),
+		tokens: Type.Integer({ minimum: 0 }),
+		cost: Type.Number({ minimum: 0 }),
+	},
+	{ additionalProperties: false },
+);
+export type UsageModelBreakdown = Static<typeof UsageModelBreakdownSchema>;
+
+/**
+ * Aggregate totals in `family.usage`.
+ */
+export const UsageReportTotalsSchema = Type.Object(
+	{
+		runs: Type.Integer({ minimum: 0 }),
+		calls: Type.Integer({ minimum: 0 }),
+		tokens: Type.Integer({ minimum: 0 }),
+		input: Type.Integer({ minimum: 0 }),
+		cached: Type.Integer({ minimum: 0 }),
+		output: Type.Integer({ minimum: 0 }),
+		cost: Type.Number({ minimum: 0 }),
+	},
+	{ additionalProperties: false },
+);
+export type UsageReportTotals = Static<typeof UsageReportTotalsSchema>;
+
+/**
+ * Model option returned for the usage filter dropdown.
+ */
+export const UsageAvailableModelSchema = Type.Object(
+	{
+		model: Type.String(),
+		provider: Type.String(),
+		modelId: Type.String(),
+		displayName: Type.String(),
+	},
+	{ additionalProperties: false },
+);
+export type UsageAvailableModel = Static<typeof UsageAvailableModelSchema>;
+
+/**
  * Target destination and execution mode for a scheduled task when triggered.
  */
 export const ScheduleTargetSchema = Type.Union(

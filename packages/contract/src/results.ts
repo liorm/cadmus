@@ -22,7 +22,12 @@ import {
 	ThinkingLevelSchema,
 	TranscriptMessageViewSchema,
 	TurnBlockSchema,
+	UsageAvailableModelSchema,
+	UsageDateRangeSchema,
+	UsageModelBreakdownSchema,
+	UsageReportTotalsSchema,
 	UsageSummarySchema,
+	UsageTimeSeriesPointSchema,
 } from "./records.js";
 
 // ─── RPC Results & Definitions ───────────────────────────────────────────────
@@ -288,6 +293,30 @@ export const AuthWhoamiResultSchema = Type.Object(
 							"Primary email from the user record. Absent when the user has none.",
 					}),
 				),
+				avatarUrl: Type.Optional(
+					Type.String({
+						description:
+							"Profile avatar URL from the OAuth provider, when available.",
+					}),
+				),
+				givenName: Type.Optional(
+					Type.String({
+						description:
+							"Given (first) name from the OAuth provider, when available.",
+					}),
+				),
+				familyName: Type.Optional(
+					Type.String({
+						description:
+							"Family (last) name from the OAuth provider, when available.",
+					}),
+				),
+				locale: Type.Optional(
+					Type.String({
+						description:
+							"Preferred locale from the OAuth provider, when available.",
+					}),
+				),
 				accountId: Type.String({ description: "Account the request acts in." }),
 				elevatedUntil: Type.Optional(
 					Type.Number({
@@ -323,6 +352,18 @@ export const UserUpdateResultSchema = Type.Object(
 	{
 		userId: Type.String({ description: "Updated user identifier." }),
 		name: Type.String({ description: "Updated display name." }),
+		givenName: Type.Optional(
+			Type.String({ description: "Updated given (first) name." }),
+		),
+		familyName: Type.Optional(
+			Type.String({ description: "Updated family (last) name." }),
+		),
+		avatarUrl: Type.Optional(
+			Type.String({ description: "Updated profile avatar URL." }),
+		),
+		locale: Type.Optional(
+			Type.String({ description: "Updated preferred locale." }),
+		),
 	},
 	{ description: "Result payload returned by user.update." },
 );
@@ -1565,3 +1606,21 @@ export const AccountToolsEnvsDeleteResultSchema = Type.Object({
 export type AccountToolsEnvsDeleteResult = Static<
 	typeof AccountToolsEnvsDeleteResultSchema
 >;
+
+export const FamilyUsageResultSchema = Type.Object(
+	{
+		range: UsageDateRangeSchema,
+		startDate: Type.String(),
+		endDate: Type.String(),
+		timezone: Type.String(),
+		totals: UsageReportTotalsSchema,
+		series: Type.Array(UsageTimeSeriesPointSchema),
+		models: Type.Array(UsageModelBreakdownSchema),
+		availableModels: Type.Array(UsageAvailableModelSchema),
+	},
+	{
+		additionalProperties: false,
+		description: "Aggregated usage report for a bot family.",
+	},
+);
+export type FamilyUsageResult = Static<typeof FamilyUsageResultSchema>;

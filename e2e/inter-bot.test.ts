@@ -15,11 +15,16 @@ describe("Inter-Bot Co-Location Tools (create_bot, search_bot, message_bot)", ()
 		const wsClient = await connectTestWs(scope);
 
 		try {
-			// 1. Create the coordinator bot
+			// 1. Create the coordinator bot and disable idle harvest so background
+			// session-notes harvesting doesn't race with the skills assertion below.
 			await wsClient.send("bot.create", {
 				slug: "coordinator",
 				name: "Coordinator",
 				model: "faux/echo",
+			});
+			await wsClient.send("chat.update", {
+				chatKey: "bot:coordinator",
+				harvest: false,
 			});
 
 			// 2. Have coordinator invoke `create_bot` during a turn to spawn a specialist bot `chef`

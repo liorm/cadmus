@@ -308,6 +308,7 @@ describe("contract conformance", () => {
 		await call("auth.elevate");
 		await call("family.list");
 		await call("family.get", { familyId });
+		await call("family.usage", { range: "30d" });
 		await call("family.update", {
 			name: "Conformance renamed",
 			harvestDelayMs: 60000,

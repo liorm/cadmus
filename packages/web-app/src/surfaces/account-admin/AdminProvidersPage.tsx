@@ -8,7 +8,10 @@ import type {
 } from "@cadmus/contract/types";
 import {
 	AlertCircle,
+	Check,
 	CheckCircle2,
+	Copy,
+	ExternalLink,
 	FlaskConical,
 	KeyRound,
 	Loader2,
@@ -16,6 +19,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { AddEntityDialog } from "@/components/chrome/AddEntityDialog";
 import { LoadGate } from "@/components/Skeleton";
 import { useCadmus } from "@/context/CadmusContext";
 import { useElevation } from "@/context/ElevationContext";
@@ -29,9 +33,11 @@ const KNOWN_PROVIDERS = [
 	{ id: "openai", name: "OpenAI", oauth: true },
 	{ id: "google", name: "Google Gemini", oauth: false },
 	{ id: "groq", name: "Groq", oauth: false },
-	{ id: "openrouter", name: "OpenRouter", oauth: false },
+	{ id: "openrouter", name: "OpenRouter", oauth: true },
 	{ id: "deepseek", name: "DeepSeek", oauth: false },
 ];
+
+const PENDING_OAUTH_KEY = "cadmus:pending-oauth-flow";
 
 export function AdminProvidersPage() {
 	const { client, subscribeEvents } = useCadmus();
@@ -46,6 +52,8 @@ export function AdminProvidersPage() {
 		Record<string, AccountCredentialsTestResult>
 	>({});
 	const [flow, setFlow] = useState<OAuthFlowRecord | null>(null);
+	const [startingOAuth, setStartingOAuth] = useState<string | null>(null);
+	const [copiedOAuth, setCopiedOAuth] = useState<"code" | "url" | null>(null);
 	const [prompt, setPrompt] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -97,6 +105,69 @@ export function AdminProvidersPage() {
 			}
 		});
 	}, [retry, subscribeEvents]);
+
+	useEffect(() => {
+		const params = new URLSearchParams(window.location.search);
+		const code = params.get("code")?.trim();
+		if (!code) return;
+		const rawPending = window.localStorage.getItem(PENDING_OAUTH_KEY);
+		if (!rawPending) return;
+		let pending: { flowId?: string; providerId?: string } | null = null;
+		try {
+			pending = JSON.parse(rawPending) as {
+				flowId?: string;
+				providerId?: string;
+			};
+		} catch {
+			window.localStorage.removeItem(PENDING_OAUTH_KEY);
+			return;
+		}
+		const flowId = pending?.flowId;
+		if (!flowId) return;
+		const callbackUrl = window.location.href;
+		window.localStorage.removeItem(PENDING_OAUTH_KEY);
+		window.history.replaceState(
+			{},
+			"",
+			`${window.location.pathname}${window.location.hash}`,
+		);
+		setFlow({
+			flowId,
+			providerId: pending?.providerId ?? "openrouter",
+			flowType: "browser_code",
+			status: "progress",
+			updatedAt: Date.now(),
+			message: "Completing sign-in…",
+		});
+		setBusy(true);
+		void client
+			.callRpc<{ flow?: OAuthFlowRecord }>("account.credentials.oauth.submit", {
+				flowId,
+				input: callbackUrl,
+			})
+			.then((res) => {
+				if (!res.ok) {
+					const msg = res.error?.message ?? "Could not complete OAuth sign-in.";
+					setError(msg);
+					setFlow((curr) =>
+						curr && curr.flowId === flowId
+							? {
+									...curr,
+									status: "failed",
+									message: msg,
+									error: { code: "oauth_failed", message: msg },
+								}
+							: curr,
+					);
+					return;
+				}
+				if (res.result?.flow) {
+					setFlow(res.result.flow);
+					if (res.result.flow.status === "completed") retry();
+				}
+			})
+			.finally(() => setBusy(false));
+	}, [client, retry]);
 
 	useEffect(() => {
 		if (!flow || ["completed", "failed", "cancelled"].includes(flow.status)) {
@@ -245,24 +316,75 @@ export function AdminProvidersPage() {
 	async function handleStartOAuth(providerId: string) {
 		setError(null);
 		setNote(null);
+		setCopiedOAuth(null);
 		await runProtected(
 			`connect ${providerId} via OAuth`,
 			`Starts an OAuth credential flow for ${providerId}.`,
 			async () => {
 				setBusy(true);
-				const res = await client.callRpc<{ flow?: OAuthFlowRecord }>(
-					"account.credentials.oauth.start",
-					{ providerId },
-				);
-				setBusy(false);
-				if (!res.ok || !res.result?.flow) {
-					setError(res.error?.message ?? "Could not start OAuth sign-in.");
-					return;
+				setStartingOAuth(providerId);
+				try {
+					const redirectUri = `${window.location.origin}${window.location.pathname}`;
+					const res = await client.callRpc<{ flow?: OAuthFlowRecord }>(
+						"account.credentials.oauth.start",
+						{ providerId, redirectUri },
+					);
+					if (!res.ok || !res.result?.flow) {
+						setError(res.error?.message ?? "Could not start OAuth sign-in.");
+						return;
+					}
+					if (res.result.flow.flowType === "browser_code") {
+						window.localStorage.setItem(
+							PENDING_OAUTH_KEY,
+							JSON.stringify({
+								flowId: res.result.flow.flowId,
+								providerId,
+							}),
+						);
+					}
+					setFlow(res.result.flow);
+				} finally {
+					setBusy(false);
+					setStartingOAuth(null);
 				}
-				setFlow(res.result.flow);
 			},
 		);
 	}
+
+	function handleCloseOAuthDialog() {
+		if (!flow) return;
+		const isActive = !["completed", "failed", "cancelled"].includes(
+			flow.status,
+		);
+		if (isActive) {
+			window.localStorage.removeItem(PENDING_OAUTH_KEY);
+			void client
+				.callRpc("account.credentials.oauth.cancel", {
+					flowId: flow.flowId,
+				})
+				.finally(() => setFlow(null));
+			return;
+		}
+		setFlow(null);
+	}
+
+	function copyOAuthText(kind: "code" | "url", text: string) {
+		void navigator.clipboard?.writeText(text).then(() => {
+			setCopiedOAuth(kind);
+			setTimeout(() => {
+				setCopiedOAuth((curr) => (curr === kind ? null : curr));
+			}, 2000);
+		});
+	}
+
+	const flowProviderName = flow
+		? (KNOWN_PROVIDERS.find((p) => p.id === flow.providerId)?.name ??
+			flow.providerId)
+		: "";
+	const flowAuthUrl =
+		flow?.authorizationUrl ||
+		flow?.verificationUriComplete ||
+		flow?.verificationUri;
 
 	return (
 		<AccountAdminShell activeTab="providers" title="AI Providers & Credentials">
@@ -285,90 +407,215 @@ export function AdminProvidersPage() {
 					</p>
 				) : null}
 
-				{flow ? (
-					<section
-						aria-label="Active OAuth flow"
-						className="space-y-3 rounded-xl border border-accent/40 bg-accent/10 p-4"
-					>
-						<div className="flex items-center justify-between gap-2">
-							<h2 className="text-sm font-semibold text-text">
-								OAuth sign-in: {flow.providerId} ({flow.status})
-							</h2>
-							<button
-								type="button"
-								onClick={() => {
-									void client
-										.callRpc("account.credentials.oauth.cancel", {
-											flowId: flow.flowId,
-										})
-										.then(() => setFlow(null));
-								}}
-								className="rounded-md border border-border px-2.5 py-1 text-xs text-text-muted hover:text-text"
-							>
-								Cancel flow
-							</button>
-						</div>
-						{flow.userCode ? (
-							<p className="text-xs text-text">
-								Verification code:{" "}
-								<strong className="font-mono text-accent">
-									{flow.userCode}
-								</strong>
-							</p>
-						) : null}
-						{flow.verificationUriComplete || flow.verificationUri ? (
-							<a
-								href={flow.verificationUriComplete || flow.verificationUri}
-								target="_blank"
-								rel="noreferrer"
-								className="inline-block text-xs font-medium text-accent underline"
-							>
-								Open verification page
-							</a>
-						) : null}
-						{flow.message ? (
-							<p className="text-xs text-text-muted">{flow.message}</p>
-						) : null}
-						{flow.status === "prompt" && flow.prompt ? (
-							<form
-								onSubmit={(e) => {
-									e.preventDefault();
-									setBusy(true);
-									void client
-										.callRpc<{ flow?: OAuthFlowRecord }>(
-											"account.credentials.oauth.submit",
-											{ flowId: flow.flowId, input: prompt.trim() },
-										)
-										.then((res) => {
-											if (!res.ok) {
-												setError(res.error?.message ?? "Submit failed.");
-												return;
-											}
-											if (res.result?.flow) setFlow(res.result.flow);
-											setPrompt("");
-										})
-										.finally(() => setBusy(false));
-								}}
-								className="flex flex-wrap gap-2"
-							>
-								<input
-									aria-label="OAuth verification code"
-									placeholder={flow.prompt.message}
-									value={prompt}
-									onChange={(e) => setPrompt(e.target.value)}
-									className="min-h-tap min-w-[200px] flex-1 rounded-lg border border-border bg-bg px-3 text-xs text-text"
-								/>
-								<button
-									type="submit"
-									disabled={busy || !prompt.trim()}
-									className="min-h-tap rounded-lg bg-accent px-4 text-xs font-semibold text-on-accent"
+				<AddEntityDialog
+					open={Boolean(flow)}
+					onClose={handleCloseOAuthDialog}
+					title={flow ? `Connect ${flowProviderName}` : "Connect provider"}
+					description={flow?.message}
+				>
+					{flow ? (
+						<div className="space-y-4">
+							{flow.userCode ? (
+								<div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-bg p-3">
+									<div className="min-w-0">
+										<p className="text-[11px] font-medium uppercase tracking-wide text-text-muted">
+											Verification code
+										</p>
+										<p className="mt-0.5 font-mono text-lg font-bold tracking-wider text-accent">
+											{flow.userCode}
+										</p>
+									</div>
+									<button
+										type="button"
+										onClick={() => copyOAuthText("code", flow.userCode ?? "")}
+										className="inline-flex min-h-tap shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-text hover:bg-surface-raised"
+									>
+										{copiedOAuth === "code" ? (
+											<Check className="h-3.5 w-3.5 text-status-done" />
+										) : (
+											<Copy className="h-3.5 w-3.5" />
+										)}
+										{copiedOAuth === "code" ? "Copied" : "Copy code"}
+									</button>
+								</div>
+							) : null}
+
+							{flow.status === "completed" ? (
+								<div
+									role="status"
+									className="flex items-center gap-2 rounded-lg border border-status-done/40 bg-status-done/10 px-3 py-2.5 text-xs text-status-done"
 								>
-									Submit
-								</button>
-							</form>
-						) : null}
-					</section>
-				) : null}
+									<CheckCircle2 className="h-4 w-4 shrink-0" />
+									<span>Connected {flowProviderName}.</span>
+								</div>
+							) : null}
+
+							{flow.status === "failed" || flow.status === "cancelled" ? (
+								<div
+									role="alert"
+									className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
+								>
+									<AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+									<span className="break-words">
+										{flow.error?.message ??
+											flow.message ??
+											"OAuth sign-in did not complete."}
+									</span>
+								</div>
+							) : null}
+
+							{flow.status === "progress" ? (
+								<div
+									role="status"
+									aria-live="polite"
+									className="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2.5 text-xs text-text-muted"
+								>
+									<Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent" />
+									<span>
+										{flow.message ??
+											`Completing sign-in with ${flowProviderName}…`}
+									</span>
+								</div>
+							) : null}
+
+							{flowAuthUrl &&
+							!["completed", "failed", "cancelled", "progress"].includes(
+								flow.status,
+							) ? (
+								<div className="flex flex-col gap-2 sm:flex-row">
+									<a
+										href={flowAuthUrl}
+										target={
+											flow.flowType === "browser_code" ? undefined : "_blank"
+										}
+										rel={
+											flow.flowType === "browser_code"
+												? undefined
+												: "noreferrer"
+										}
+										className="inline-flex min-h-tap flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-xs font-semibold text-on-accent hover:opacity-90"
+									>
+										<ExternalLink className="h-3.5 w-3.5" />
+										{flow.authorizationUrl
+											? `Continue to ${flowProviderName}`
+											: "Open verification page"}
+									</a>
+									<button
+										type="button"
+										onClick={() => copyOAuthText("url", flowAuthUrl)}
+										className="inline-flex min-h-tap items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-text hover:bg-surface-raised"
+									>
+										{copiedOAuth === "url" ? (
+											<Check className="h-3.5 w-3.5 text-status-done" />
+										) : (
+											<Copy className="h-3.5 w-3.5" />
+										)}
+										{copiedOAuth === "url" ? "Copied" : "Copy link"}
+									</button>
+								</div>
+							) : null}
+
+							{flow.flowType === "device_code" && flow.status === "pending" ? (
+								<div
+									role="status"
+									aria-live="polite"
+									className="flex items-center gap-2 text-xs text-text-muted"
+								>
+									<Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+									<span>Waiting for approval on {flowProviderName}…</span>
+								</div>
+							) : null}
+
+							{flow.status === "prompt" && flow.prompt ? (
+								<form
+									onSubmit={(e) => {
+										e.preventDefault();
+										setBusy(true);
+										void client
+											.callRpc<{ flow?: OAuthFlowRecord }>(
+												"account.credentials.oauth.submit",
+												{ flowId: flow.flowId, input: prompt.trim() },
+											)
+											.then((res) => {
+												if (!res.ok) {
+													setError(res.error?.message ?? "Submit failed.");
+													return;
+												}
+												if (res.result?.flow) setFlow(res.result.flow);
+												setPrompt("");
+											})
+											.finally(() => setBusy(false));
+									}}
+									className="space-y-2 border-t border-border pt-3"
+								>
+									<label
+										htmlFor="oauth-prompt-input"
+										className="block text-[11px] font-medium text-text-muted"
+									>
+										{flow.prompt.message}
+									</label>
+									<div className="flex flex-col gap-2 sm:flex-row">
+										<input
+											id="oauth-prompt-input"
+											aria-label="OAuth verification code"
+											placeholder={
+												flow.prompt.placeholder ?? flow.prompt.message
+											}
+											value={prompt}
+											onChange={(e) => setPrompt(e.target.value)}
+											className="min-h-tap min-w-0 flex-1 rounded-lg border border-border bg-bg px-3 text-xs text-text outline-none focus:border-accent"
+										/>
+										<button
+											type="submit"
+											disabled={busy || !prompt.trim()}
+											className="min-h-tap rounded-lg bg-accent px-4 text-xs font-semibold text-on-accent disabled:opacity-40"
+										>
+											Submit
+										</button>
+									</div>
+								</form>
+							) : null}
+
+							<div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+								{flow.status === "failed" || flow.status === "cancelled" ? (
+									<>
+										<button
+											type="button"
+											onClick={() => handleCloseOAuthDialog()}
+											className="min-h-tap rounded-lg border border-border px-4 text-xs font-medium text-text hover:bg-surface-raised"
+										>
+											Close
+										</button>
+										<button
+											type="button"
+											disabled={busy}
+											onClick={() => void handleStartOAuth(flow.providerId)}
+											className="min-h-tap rounded-lg bg-accent px-4 text-xs font-semibold text-on-accent hover:opacity-90 disabled:opacity-40"
+										>
+											Try again
+										</button>
+									</>
+								) : flow.status === "completed" ? (
+									<button
+										type="button"
+										onClick={() => setFlow(null)}
+										className="min-h-tap w-full rounded-lg bg-accent px-4 text-xs font-semibold text-on-accent hover:opacity-90 sm:w-auto"
+									>
+										Done
+									</button>
+								) : (
+									<button
+										type="button"
+										onClick={() => handleCloseOAuthDialog()}
+										className="min-h-tap rounded-lg border border-border px-4 text-xs font-medium text-text-muted hover:text-text"
+									>
+										Cancel
+									</button>
+								)}
+							</div>
+						</div>
+					) : null}
+				</AddEntityDialog>
 
 				<LoadGate
 					phase={loaded.phase}
@@ -465,9 +712,16 @@ export function AdminProvidersPage() {
 												type="button"
 												disabled={busy}
 												onClick={() => void handleStartOAuth(id)}
-												className="min-h-tap rounded-lg border border-border px-3 text-xs font-medium text-text hover:bg-surface-raised disabled:opacity-40"
+												className="inline-flex min-h-tap items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-text hover:bg-surface-raised disabled:opacity-40"
 											>
-												OAuth sign-in
+												{startingOAuth === id ? (
+													<>
+														<Loader2 className="h-3.5 w-3.5 animate-spin" />
+														Starting…
+													</>
+												) : (
+													"OAuth sign-in"
+												)}
 											</button>
 										) : null}
 										{saved ? (
