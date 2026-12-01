@@ -2,6 +2,7 @@
 import { Database } from "bun:sqlite";
 import { existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { createDefaultSecretStore } from "../../../../packages/cli/src/secret-store.js";
 
 interface BotRow {
 	id: string;
@@ -228,7 +229,7 @@ function parseCliArgs(): CliOptions {
 	if (!options.remoteUrl && !options.dbPath && process.env.CADMUS_URL) {
 		options.remoteUrl = process.env.CADMUS_URL;
 	}
-	options.token ??= process.env.CADMUS_TOKEN ?? "";
+	options.token ??= "";
 	options.accountId ??= process.env.CADMUS_ACCOUNT_ID ?? "default-account";
 	options.familyId ??= process.env.CADMUS_FAMILY_ID ?? "default";
 	options.cfClientId ??= process.env.CF_ACCESS_CLIENT_ID;
@@ -266,7 +267,7 @@ OPTIONS:
   --url <url>           Target explicit Cadmus HTTP/RPC URL
   --local               Force local SQLite DO mode
   --db <path>           Explicit path to local DO SQLite database
-  --token <token>       Bearer token (default: CADMUS_TOKEN; there is no default secret)
+  --token <token>       Explicit cad_at_ bearer token override (otherwise uses cadmus auth login session)
   --account <id>        Account ID header (default: CADMUS_ACCOUNT_ID or 'default-account')
   --family <id>         Family ID header (default: CADMUS_FAMILY_ID or 'default')
   --cf-client-id <id>   Cloudflare Access Service Token Client ID
@@ -281,7 +282,7 @@ EXAMPLES:
   bun .agents/skills/debug-session/scripts/debug-session.ts list
   bun .agents/skills/debug-session/scripts/debug-session.ts assistant conversation
 
-  # Cloud Production:
+  # Cloud Production (authenticate first with: cadmus auth login --device --url ${PRODUCTION_DEFAULT_URL}):
   bun .agents/skills/debug-session/scripts/debug-session.ts list --prod
   bun .agents/skills/debug-session/scripts/debug-session.ts assistant memory --prod
 
@@ -294,16 +295,122 @@ EXAMPLES:
 `);
 }
 
+async function resolveBearerToken(
+	baseUrl: string,
+	cli: CliOptions,
+): Promise<string> {
+	if (cli.token) {
+		return cli.token;
+	}
+
+	const origin = new URL(baseUrl).origin;
+	const store = createDefaultSecretStore();
+	const refreshToken = await store.get(origin);
+	if (!refreshToken) {
+		throw new Error(
+			`No stored session for ${origin}.\n` +
+				`Authenticate with device auth first:\n` +
+				`  cadmus auth login --device --url ${origin}\n` +
+				`  (or: bun packages/cli/src/cli.ts auth login --device --url ${origin})\n` +
+				`Or pass an explicit cad_at_ token via --token.`,
+		);
+	}
+
+	const headers: Record<string, string> = {
+		"Content-Type": "application/json",
+		Origin: origin,
+		"x-cadmus-refresh": "1",
+		"x-cadmus-cli": "1",
+	};
+	if (cli.cfClientId && cli.cfClientSecret) {
+		headers["CF-Access-Client-Id"] = cli.cfClientId;
+		headers["CF-Access-Client-Secret"] = cli.cfClientSecret;
+	}
+	if (cli.cookie) {
+		headers.Cookie = cli.cookie;
+	}
+
+	let res: Response;
+	try {
+		res = await fetch(`${origin}/api/auth/session/refresh`, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({ refreshToken }),
+		});
+	} catch (err) {
+		throw new Error(
+			`Network error refreshing session at ${origin}: ${err instanceof Error ? err.message : String(err)}`,
+		);
+	}
+
+	const contentType = res.headers.get("content-type") ?? "";
+	if (!contentType.includes("application/json")) {
+		const text = await res.text();
+		if (
+			res.status === 302 ||
+			text.includes("cloudflareaccess.com") ||
+			text.includes("Cloudflare Access")
+		) {
+			throw new Error(
+				`Remote endpoint at ${origin} is protected by Cloudflare Access.\n` +
+					"Please provide Cloudflare Access Service Token credentials:\n" +
+					"  --cf-client-id <id> --cf-client-secret <secret>\n" +
+					"  (or set CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET)\n" +
+					"Or provide an active session cookie:\n" +
+					'  --cookie "CF_Authorization=..." (or set CF_AUTHORIZATION)',
+			);
+		}
+		throw new Error(
+			`[HTTP ${res.status}] Expected JSON from ${origin}/api/auth/session/refresh, but got:\n${text.slice(0, 300)}`,
+		);
+	}
+
+	const body = (await res.json().catch(() => ({}))) as {
+		accessToken?: string;
+		refreshToken?: string;
+		error?: { code?: string; message?: string };
+	};
+
+	if (!res.ok || typeof body.accessToken !== "string" || !body.accessToken) {
+		const code = body.error?.code ?? `HTTP ${res.status}`;
+		if (
+			code === "refresh_reused" ||
+			code === "invalid_refresh" ||
+			code === "session_expired"
+		) {
+			await store.delete(origin);
+		}
+		throw new Error(
+			`Failed to refresh session for ${origin} (${code}).\n` +
+				`Re-authenticate with:\n` +
+				`  cadmus auth login --device --url ${origin}`,
+		);
+	}
+
+	if (typeof body.refreshToken !== "string" || !body.refreshToken) {
+		throw new Error(
+			`Refresh response from ${origin} omitted rotated refreshToken.\n` +
+				`Re-authenticate with:\n` +
+				`  cadmus auth login --device --url ${origin}`,
+		);
+	}
+	await store.set(origin, body.refreshToken);
+
+	cli.token = body.accessToken;
+	return body.accessToken;
+}
+
 async function sendRpc<T>(
 	baseUrl: string,
 	type: string,
 	payload: unknown,
 	cli: CliOptions,
 ): Promise<T> {
+	const token = await resolveBearerToken(baseUrl, cli);
 	const url = new URL("/rpc", baseUrl);
 	const headers: Record<string, string> = {
 		"Content-Type": "application/json",
-		Authorization: `Bearer ${cli.token}`,
+		Authorization: `Bearer ${token}`,
 		"x-account-id": cli.accountId ?? "default-account",
 		"X-Cadmus-Family-Id": cli.familyId ?? "default",
 	};

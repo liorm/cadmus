@@ -176,7 +176,7 @@ cadmus events [--chat K] [--types a,b]
 | `auth logout` / `auth status` | Revoke local session or print the active principal (`auth.whoami`). |
 | `--skill` | Print a contract-generated `SKILL.md`. |
 | `--url` / `CADMUS_URL` | Worker origin (default `http://localhost:8787` from source, `https://cadmus.purelogicstudios.com` in compiled binaries). |
-| `--token` / `CADMUS_TOKEN` | Explicit `cad_at_` bearer token override (not persisted). |
+| `--token` | Explicit `cad_at_` bearer token override (not persisted). |
 | `--account` / `CADMUS_ACCOUNT_ID` | Account ID scope. |
 | `--family` / `CADMUS_FAMILY_ID` | Family ID scope. |
 | `--pretty` | Pretty-print JSON output. |
