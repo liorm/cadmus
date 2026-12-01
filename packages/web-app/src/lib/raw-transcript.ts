@@ -55,7 +55,13 @@ function toolCallsOf(content: unknown): Array<{ name: string; args: string }> {
 			arguments?: unknown;
 			args?: unknown;
 		};
-		if (block.type !== "toolCall" && block.type !== "tool_call") continue;
+		if (
+			block.type !== "toolCall" &&
+			block.type !== "tool_call" &&
+			block.type !== "serverTool"
+		) {
+			continue;
+		}
 		const raw = block.arguments ?? block.args ?? {};
 		const args = typeof raw === "string" ? raw : JSON.stringify(raw, null, 2);
 		calls.push({ name: block.name ?? "tool", args });

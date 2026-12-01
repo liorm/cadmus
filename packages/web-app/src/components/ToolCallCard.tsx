@@ -38,10 +38,49 @@ function toolArgPreview(args: unknown): string | null {
 		const val = record[key];
 		if (typeof val === "string" && val.trim()) return val.trim();
 	}
+	if (Array.isArray(record.queries)) {
+		const queries = record.queries
+			.filter((q): q is string => typeof q === "string" && q.trim().length > 0)
+			.map((q) => q.trim());
+		if (queries.length > 0) return queries.join(", ");
+	}
 	for (const val of Object.values(record)) {
 		if (typeof val === "string" && val.trim()) return val.trim();
 	}
 	return null;
+}
+
+type ServerSource = { title: string; uri: string };
+
+function parseServerSources(
+	content: string | undefined,
+): ServerSource[] | null {
+	if (!content) return null;
+	try {
+		const parsed = JSON.parse(content) as unknown;
+		if (!Array.isArray(parsed) || parsed.length === 0) return null;
+		const sources: ServerSource[] = [];
+		const seen = new Set<string>();
+		for (const item of parsed) {
+			if (!item || typeof item !== "object") return null;
+			const rec = item as { title?: unknown; uri?: unknown };
+			if (typeof rec.uri !== "string" || !/^https?:\/\//i.test(rec.uri)) {
+				return null;
+			}
+			if (seen.has(rec.uri)) continue;
+			seen.add(rec.uri);
+			sources.push({
+				title:
+					typeof rec.title === "string" && rec.title.trim()
+						? rec.title.trim()
+						: rec.uri,
+				uri: rec.uri,
+			});
+		}
+		return sources.length > 0 ? sources : null;
+	} catch {
+		return null;
+	}
 }
 
 function safeStringify(val: unknown): string {
@@ -114,6 +153,12 @@ export function ToolCallCard({
 				<span className="font-mono text-[length:var(--fs-xs)] font-medium text-text">
 					{call.name}
 				</span>
+
+				{call.server ? (
+					<span className="rounded bg-surface-raised px-1.5 py-0.5 text-[10px] font-medium text-text-muted">
+						server
+					</span>
+				) : null}
 
 				{isMessageBot && topic ? (
 					<span className="min-w-0 flex-1 truncate text-[length:var(--fs-xs)] text-text-muted">
@@ -216,20 +261,52 @@ export function ToolCallCard({
 						</div>
 					) : null}
 
-					{call.result?.content ? (
-						<div>
-							<div className="mb-1 font-semibold text-text-muted">Result:</div>
-							<pre
-								className={cn(
-									"max-h-48 overflow-auto rounded bg-bg p-2 font-mono text-[11px] text-text whitespace-pre-wrap",
-									isError &&
-										"border border-status-failed/40 text-status-failed",
-								)}
-							>
-								{safeStringify(call.result.content)}
-							</pre>
-						</div>
-					) : null}
+					{call.result?.content
+						? (() => {
+								const sources = call.server
+									? parseServerSources(call.result.content)
+									: null;
+								if (sources) {
+									return (
+										<div>
+											<div className="mb-1 font-semibold text-text-muted">
+												Sources:
+											</div>
+											<ul className="max-h-48 space-y-1 overflow-auto rounded bg-bg p-2 text-[11px]">
+												{sources.map((src) => (
+													<li key={src.uri}>
+														<a
+															href={src.uri}
+															target="_blank"
+															rel="noreferrer noopener"
+															className="text-accent underline decoration-accent/40 hover:decoration-accent"
+														>
+															{src.title}
+														</a>
+													</li>
+												))}
+											</ul>
+										</div>
+									);
+								}
+								return (
+									<div>
+										<div className="mb-1 font-semibold text-text-muted">
+											Result:
+										</div>
+										<pre
+											className={cn(
+												"max-h-48 overflow-auto rounded bg-bg p-2 font-mono text-[11px] text-text whitespace-pre-wrap",
+												isError &&
+													"border border-status-failed/40 text-status-failed",
+											)}
+										>
+											{safeStringify(call.result.content)}
+										</pre>
+									</div>
+								);
+							})()
+						: null}
 				</div>
 			) : null}
 		</div>

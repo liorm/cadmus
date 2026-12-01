@@ -168,4 +168,38 @@ describe("groupToolRuns", () => {
 		expect(items).toHaveLength(2);
 		expect(items[1]?.type).toBe("assistant");
 	});
+
+	it("preserves server flag and inline result on serverTool calls", () => {
+		const items = groupToolRuns([
+			{
+				id: 1,
+				role: "assistant",
+				text: "Here are the headlines.",
+				toolCalls: [
+					{
+						id: "google:web.search",
+						name: "web.search",
+						arguments: { queries: ["world news today"] },
+						server: true,
+						result: {
+							content: JSON.stringify([
+								{ title: "npr.org", uri: "https://text.npr.org/" },
+							]),
+							isError: false,
+						},
+					},
+				],
+			},
+		]);
+		expect(items).toHaveLength(2);
+		expect(items[0]?.type).toBe("assistant");
+		const tools = items[1];
+		expect(tools?.type).toBe("tools");
+		if (tools?.type === "tools") {
+			expect(tools.calls).toHaveLength(1);
+			expect(tools.calls[0]?.server).toBe(true);
+			expect(tools.calls[0]?.name).toBe("web.search");
+			expect(tools.calls[0]?.result?.content).toContain("npr.org");
+		}
+	});
 });
