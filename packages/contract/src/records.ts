@@ -1292,6 +1292,12 @@ export const TranscriptToolCallViewSchema = Type.Object({
 	arguments: Type.Unknown({
 		description: "Arguments object passed to the tool.",
 	}),
+	server: Type.Optional(
+		Type.Boolean({
+			description:
+				"True when the tool was executed server-side by the model provider.",
+		}),
+	),
 	result: Type.Optional(ToolCallResultSummarySchema),
 });
 export type TranscriptToolCallView = Static<
@@ -1338,6 +1344,28 @@ export const TranscriptContentBlockSchema = Type.Union(
 			{
 				description:
 					"Tool invocation block with optional server-bound result summary.",
+			},
+		),
+		Type.Object(
+			{
+				type: Type.Literal("serverTool"),
+				id: Type.String({ description: "Unique server tool call identifier." }),
+				name: Type.String({ description: "Name of the server-side tool." }),
+				arguments: Type.Unknown({
+					description: "Arguments object passed to the server tool.",
+				}),
+				status: Type.Union([Type.Literal("done"), Type.Literal("error")], {
+					description: "Execution status of the server tool.",
+				}),
+				result: Type.Optional(
+					Type.String({
+						description: "Serialized result or sources from the server tool.",
+					}),
+				),
+			},
+			{
+				description:
+					"Provider-executed server-side tool invocation block (e.g. web.search, code.execute).",
 			},
 		),
 		Type.Object(

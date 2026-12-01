@@ -8245,6 +8245,36 @@
 					},
 					{
 						"type": "object",
+						"required": ["type", "id", "name", "arguments", "status"],
+						"properties": {
+							"type": { "type": "string", "const": "serverTool" },
+							"id": {
+								"type": "string",
+								"description": "Unique server tool call identifier."
+							},
+							"name": {
+								"type": "string",
+								"description": "Name of the server-side tool."
+							},
+							"arguments": {
+								"description": "Arguments object passed to the server tool."
+							},
+							"status": {
+								"anyOf": [
+									{ "type": "string", "const": "done" },
+									{ "type": "string", "const": "error" }
+								],
+								"description": "Execution status of the server tool."
+							},
+							"result": {
+								"type": "string",
+								"description": "Serialized result or sources from the server tool."
+							}
+						},
+						"description": "Provider-executed server-side tool invocation block (e.g. web.search, code.execute)."
+					},
+					{
+						"type": "object",
 						"required": ["type", "mimeType", "data"],
 						"properties": {
 							"type": { "type": "string", "const": "image" },
@@ -8374,6 +8404,10 @@
 					},
 					"arguments": {
 						"description": "Arguments object passed to the tool."
+					},
+					"server": {
+						"type": "boolean",
+						"description": "True when the tool was executed server-side by the model provider."
 					},
 					"result": { "$ref": "#/components/schemas/ToolCallResultSummary" }
 				}

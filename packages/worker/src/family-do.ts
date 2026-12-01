@@ -5399,6 +5399,8 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 							id?: string;
 							name?: string;
 							arguments?: unknown;
+							status?: string;
+							result?: unknown;
 							mimeType?: string;
 							data?: string;
 						};
@@ -5424,6 +5426,34 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 								name: p.name,
 								arguments: p.arguments ?? {},
 								...(boundResult ? { result: boundResult } : {}),
+							});
+						} else if (p.type === "serverTool" && p.id && p.name) {
+							const status: "done" | "error" =
+								p.status === "error" ? "error" : "done";
+							const resultText =
+								typeof p.result === "string"
+									? p.result
+									: p.result !== undefined
+										? JSON.stringify(p.result)
+										: undefined;
+							const callView: TranscriptToolCallView = {
+								id: p.id,
+								name: p.name,
+								arguments: p.arguments ?? {},
+								server: true,
+								result: {
+									content: resultText ?? "",
+									isError: status === "error",
+								},
+							};
+							toolCalls.push(callView);
+							blocks.push({
+								type: "serverTool",
+								id: p.id,
+								name: p.name,
+								arguments: p.arguments ?? {},
+								status,
+								...(resultText !== undefined ? { result: resultText } : {}),
 							});
 						} else if (p.type === "text" && typeof p.text === "string") {
 							blocks.push({
@@ -5719,7 +5749,10 @@ function extractTurnBlocks(messages: readonly Message[]): TurnBlock[] {
 			const p = part as { type: string; name?: string; text?: string };
 			if (p.type === "thinking") {
 				blocks.push({ type: "thinking" });
-			} else if (p.type === "toolCall" && typeof p.name === "string") {
+			} else if (
+				(p.type === "toolCall" || p.type === "serverTool") &&
+				typeof p.name === "string"
+			) {
 				blocks.push({ type: "tool_call", toolName: p.name });
 			} else if (p.type === "text" && typeof p.text === "string") {
 				blocks.push({ type: "text", text: p.text });
