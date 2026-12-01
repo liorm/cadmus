@@ -80,7 +80,16 @@ bun .agents/skills/debug-session/scripts/debug-session.ts list --url https://cad
 ```
 
 #### Authentication & Access Flags
-- `--token <token>`: Bearer token (default: `CADMUS_TOKEN`). There is no default secret.
+- **Device Authentication (Primary)**: Authenticate once per target origin using the CLI device flow, which stores a refresh secret (`cad_rt_`) in the OS keychain (or `~/.config/cadmus/credentials.json`):
+  ```bash
+  # Production:
+  cadmus auth login --device --url https://cadmus.purelogicstudios.com
+  # Preview:
+  cadmus auth login --device --url https://<branch>-cadmus.pure-logic-studios.workers.dev
+  # (Or run via bun: bun packages/cli/src/cli.ts auth login --device --url <url>)
+  ```
+  `debug-session.ts` automatically reads the stored `cad_rt_` for the target origin, refreshes it to a short-lived `cad_at_` access token via `/api/auth/session/refresh`, and rotates the stored `cad_rt_`.
+- `--token <token>`: Optional explicit `cad_at_` bearer token override when not using stored device-auth credentials.
 - `--account <id>`: Account ID header (default: `CADMUS_ACCOUNT_ID` or `default-account`).
 - `--family <id>`: Family ID header (default: `CADMUS_FAMILY_ID` or `default`).
 - **Cloudflare Access**: If the remote domain is behind Cloudflare Access:

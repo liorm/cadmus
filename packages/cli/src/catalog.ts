@@ -175,7 +175,7 @@ Flags override environment variables.
 | Flag | Environment | Meaning |
 | :--- | :--- | :--- |
 | \`--url\` | \`CADMUS_URL\` | Worker origin. Default \`${defaultOrigin()}\`. Source runs use \`http://localhost:8787\`. The compiled binary uses \`https://cadmus.purelogicstudios.com\`. |
-| \`--token\` | \`CADMUS_TOKEN\` | Explicit \`cad_at_\` override. Not written to the keychain. |
+| \`--token\` | — | Explicit \`cad_at_\` override. Not written to the keychain. |
 | \`--account\` | \`CADMUS_ACCOUNT_ID\` | \`x-account-id\`. |
 | \`--family\` | \`CADMUS_FAMILY_ID\` | \`X-Cadmus-Family-Id\` and the \`/ws\` \`familyId\` query. |
 

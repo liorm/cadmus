@@ -154,7 +154,7 @@ async function runAuth(parsed: ParsedArgv): Promise<number> {
 function resolveConnection(parsed: ParsedArgv): Connection {
 	return {
 		url: parsed.url ?? process.env.CADMUS_URL ?? defaultOrigin(),
-		token: parsed.token ?? process.env.CADMUS_TOKEN ?? "",
+		token: parsed.token ?? "",
 		account: parsed.account ?? process.env.CADMUS_ACCOUNT_ID,
 		family: parsed.family ?? process.env.CADMUS_FAMILY_ID,
 		pretty: parsed.pretty,
