@@ -1229,6 +1229,7 @@ export class D1AdminStore implements AdminStore {
 			ipCountry?: string;
 			freshGoogleAt?: number;
 			chooseRole?: boolean;
+			autoRole?: readonly Role[];
 		} = {},
 	): Promise<LoginResult> {
 		await this.initialize();

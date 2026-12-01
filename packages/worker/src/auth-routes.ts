@@ -1,3 +1,4 @@
+import { isRole, type Role } from "@cadmus/contract/grants";
 import { devPasswordState, verifyDevPassword } from "./auth/dev-password.js";
 import {
 	exchangeGoogleCode,
@@ -154,6 +155,64 @@ function txnCookie(value: string, maxAge: number): string {
 	return `${TXN_COOKIE}=${value}; Path=${GOOGLE_CALLBACK_PATH}; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
 
+function parseAutoRoleList(raw: unknown): Role[] | undefined | null {
+	if (raw === undefined) return undefined;
+	if (!Array.isArray(raw) || raw.length === 0) return null;
+	const out: Role[] = [];
+	for (const item of raw) {
+		if (!isRole(item)) return null;
+		if (!out.includes(item)) out.push(item);
+	}
+	return out;
+}
+
+function parseAutoRoleQuery(
+	params: URLSearchParams,
+): Role[] | undefined | null {
+	const rawValues = params.getAll("autoRole");
+	if (rawValues.length === 0) return undefined;
+	const items = rawValues.flatMap((v) => v.split(",").map((s) => s.trim()));
+	if (items.length === 0) return null;
+	return parseAutoRoleList(items);
+}
+
+function parseLoginRoleSelection(
+	chooseRole: boolean,
+	autoRole: Role[] | undefined | null,
+):
+	| { ok: true; chooseRole: boolean; autoRole?: Role[] }
+	| { ok: false; response: Response } {
+	if (autoRole === null) {
+		return {
+			ok: false,
+			response: Response.json(
+				{
+					error: {
+						code: "invalid_command",
+						message: "autoRole must be a non-empty list of valid roles",
+					},
+				},
+				noStore({ status: 400 }),
+			),
+		};
+	}
+	if (chooseRole && autoRole) {
+		return {
+			ok: false,
+			response: Response.json(
+				{
+					error: {
+						code: "invalid_command",
+						message: "chooseRole and autoRole are mutually exclusive",
+					},
+				},
+				noStore({ status: 400 }),
+			),
+		};
+	}
+	return { ok: true, chooseRole, autoRole };
+}
+
 async function handleGoogleLogin(
 	request: Request,
 	env: Env,
@@ -167,33 +226,47 @@ async function handleGoogleLogin(
 		);
 	}
 	let chooseRole = false;
+	let rawAutoRole: Role[] | undefined | null;
 	let returnTo: string | undefined;
 	if (request.method === "POST") {
 		try {
 			const body = (await request.json()) as {
-				payload?: { chooseRole?: unknown; returnTo?: unknown };
+				payload?: {
+					chooseRole?: unknown;
+					autoRole?: unknown;
+					returnTo?: unknown;
+				};
 			};
 			chooseRole = body.payload?.chooseRole === true;
+			rawAutoRole = parseAutoRoleList(body.payload?.autoRole);
 			returnTo =
 				typeof body.payload?.returnTo === "string"
 					? sanitizeGoogleReturnTo(body.payload.returnTo)
 					: undefined;
 		} catch {
 			chooseRole = false;
+			rawAutoRole = undefined;
 			returnTo = undefined;
 		}
 	} else {
 		const url = new URL(request.url);
 		const chooseParam = url.searchParams.get("chooseRole");
 		chooseRole = chooseParam === "1" || chooseParam === "true";
+		rawAutoRole = parseAutoRoleQuery(url.searchParams);
 		returnTo = sanitizeGoogleReturnTo(url.searchParams.get("returnTo"));
 	}
+	const roleSelection = parseLoginRoleSelection(chooseRole, rawAutoRole);
+	if (!roleSelection.ok) return roleSelection.response;
 	const started = await startGoogleLogin(
 		env,
 		config,
 		redirectUriFor(request, env),
 		undefined,
-		{ chooseRole, returnTo },
+		{
+			chooseRole: roleSelection.chooseRole,
+			autoRole: roleSelection.autoRole,
+			returnTo,
+		},
 	);
 	if (request.method === "POST") {
 		return Response.json(
@@ -263,6 +336,7 @@ async function handleGoogleCallback(
 		userAgent: request.headers.get("user-agent") ?? undefined,
 		ipCountry: request.headers.get("cf-ipcountry") ?? undefined,
 		chooseRole: txn.chooseRole === true,
+		autoRole: txn.autoRole,
 	});
 	if (!login.ok) {
 		await lockoutFail(env, "google-callback", googleEmail);
@@ -468,7 +542,12 @@ async function handleDevPassword(
 		);
 	}
 	let body: {
-		payload?: { email?: unknown; password?: unknown; chooseRole?: unknown };
+		payload?: {
+			email?: unknown;
+			password?: unknown;
+			chooseRole?: unknown;
+			autoRole?: unknown;
+		};
 	} = {};
 	try {
 		body = (await request.json()) as typeof body;
@@ -476,6 +555,11 @@ async function handleDevPassword(
 		body = {};
 	}
 	const payload = body.payload ?? {};
+	const roleSelection = parseLoginRoleSelection(
+		payload.chooseRole === true,
+		parseAutoRoleList(payload.autoRole),
+	);
+	if (!roleSelection.ok) return roleSelection.response;
 	const password = typeof payload.password === "string" ? payload.password : "";
 	const email = (
 		typeof payload.email === "string" && payload.email.trim()
@@ -513,7 +597,8 @@ async function handleDevPassword(
 		{
 			bootstrapEmail: env.CADMUS_BOOTSTRAP_SUPER_ADMIN_EMAIL,
 			userAgent: request.headers.get("user-agent") ?? undefined,
-			chooseRole: payload.chooseRole === true,
+			chooseRole: roleSelection.chooseRole,
+			autoRole: roleSelection.autoRole,
 		},
 	);
 	if (login.ok) await lockoutClear(env, "dev-password", email);
@@ -540,8 +625,6 @@ async function handleDevPassword(
 		}),
 	);
 }
-
-const ROLES = new Set(["user", "account-admin", "super-admin"]);
 
 async function handleAssumeRole(
 	request: Request,
@@ -585,7 +668,7 @@ async function handleAssumeRole(
 	}
 	const role = body.payload?.role;
 	const accountId = body.payload?.accountId;
-	if (typeof role !== "string" || !ROLES.has(role)) {
+	if (!isRole(role)) {
 		return Response.json(
 			{ error: { code: "invalid", message: "role is not a role" } },
 			noStore({ status: 400 }),

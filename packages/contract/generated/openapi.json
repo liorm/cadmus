@@ -2421,7 +2421,19 @@
 									"chooseRole": {
 										"type": "boolean",
 										"const": true,
-										"description": "Open a 15-minute session on the lowest role when the user holds more than one, so they can assume a role."
+										"description": "Open a 15-minute session on the lowest role when the user holds more than one, so they can assume a role. Mutually exclusive with autoRole."
+									},
+									"autoRole": {
+										"type": "array",
+										"items": {
+											"anyOf": [
+												{ "type": "string", "const": "user" },
+												{ "type": "string", "const": "account-admin" },
+												{ "type": "string", "const": "super-admin" }
+											]
+										},
+										"minItems": 1,
+										"description": "Priority-ordered list of roles to auto-select at login. Mutually exclusive with chooseRole. Refuses login if the user holds none of the listed roles."
 									},
 									"email": {
 										"type": "string",
@@ -2467,7 +2479,19 @@
 									"chooseRole": {
 										"type": "boolean",
 										"const": true,
-										"description": "Open a 15-minute provisional session on the lowest role when the user holds more than one, so they can choose a role before entering the app."
+										"description": "Open a 15-minute provisional session on the lowest role when the user holds more than one, so they can choose a role before entering the app. Mutually exclusive with autoRole."
+									},
+									"autoRole": {
+										"type": "array",
+										"items": {
+											"anyOf": [
+												{ "type": "string", "const": "user" },
+												{ "type": "string", "const": "account-admin" },
+												{ "type": "string", "const": "super-admin" }
+											]
+										},
+										"minItems": 1,
+										"description": "Priority-ordered list of roles to auto-select at login. Mutually exclusive with chooseRole. Refuses login if the user holds none of the listed roles."
 									},
 									"returnTo": {
 										"type": "string",
