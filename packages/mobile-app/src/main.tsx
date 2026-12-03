@@ -1,0 +1,22 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { RouterProvider } from "@tanstack/react-router";
+import { router } from "@/router";
+import "@/styles/app.css";
+
+const rootEl = document.getElementById("root");
+if (!rootEl) throw new Error("Missing #root");
+
+createRoot(rootEl).render(
+	<StrictMode>
+		<RouterProvider router={router} />
+	</StrictMode>,
+);
+
+if ("serviceWorker" in navigator) {
+	window.addEventListener("load", () => {
+		void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+			/* prototype: ignore SW failures */
+		});
+	});
+}

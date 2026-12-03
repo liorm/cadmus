@@ -1,0 +1,105 @@
+import { useRouterState } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
+import { OfflineBar } from "@/components/OfflineBar";
+import { BotList } from "@/components/BotList";
+import { StreamView } from "@/components/StreamView";
+import { SettingsSheet } from "@/components/SettingsSheet";
+import { usePrototype } from "@/lib/prototype-state";
+import { cn } from "@/lib/cn";
+
+function IdentityChip() {
+	const { role, accountName, openSettings } = usePrototype();
+	const initial = accountName.slice(0, 1);
+	return (
+		<button
+			type="button"
+			onClick={openSettings}
+			className="tap-row flex max-w-[11rem] items-center gap-2 rounded-full border border-border bg-surface-raised/90 py-1 pr-3 pl-1 text-left transition hover:border-accent/40"
+			aria-label="Open settings"
+		>
+			<span className="flex size-8 items-center justify-center rounded-full bg-accent font-display text-sm font-semibold text-on-accent">
+				{initial}
+			</span>
+			<span className="min-w-0">
+				<span className="block truncate text-xs font-semibold text-text">
+					{accountName}
+				</span>
+				<span className="block truncate text-[11px] text-muted">
+					{role === "account-admin" ? "Account admin" : "User"}
+				</span>
+			</span>
+		</button>
+	);
+}
+
+function activeBotFromPath(pathname: string): string | undefined {
+	const match = pathname.match(/(?:^|\/)bots\/([^/]+)\/?$/);
+	return match?.[1];
+}
+
+export function AppShell() {
+	const pathname = useRouterState({ select: (s) => s.location.pathname });
+	const activeBotId = activeBotFromPath(pathname);
+	const onStream = Boolean(activeBotId);
+
+	return (
+		<div className="flex h-dvh flex-col">
+			<OfflineBar />
+
+			<div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1">
+				<aside
+					className={cn(
+						"flex min-h-0 w-full flex-col border-border md:w-[22rem] md:shrink-0 md:border-r lg:w-96",
+						onStream ? "hidden md:flex" : "flex",
+					)}
+				>
+					<header className="flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+						<div>
+							<p className="font-display text-xs font-semibold tracking-[0.16em] text-accent uppercase">
+								Cadmus
+							</p>
+							<h1 className="font-display text-2xl font-semibold tracking-tight">
+								Bots
+							</h1>
+						</div>
+						<div className="flex items-center gap-2">
+							<button
+								type="button"
+								className="flex size-11 items-center justify-center rounded-full border border-border bg-surface-raised text-muted hover:text-text"
+								aria-label="Add bot (prototype)"
+								title="Add bot — stub"
+							>
+								<Plus className="size-5" />
+							</button>
+							<IdentityChip />
+						</div>
+					</header>
+					<BotList activeBotId={activeBotId} />
+				</aside>
+
+				<main
+					className={cn(
+						"min-h-0 min-w-0 flex-1",
+						onStream ? "flex" : "hidden md:flex",
+					)}
+				>
+					{activeBotId ? (
+						<StreamView botId={activeBotId} showBack />
+					) : (
+						<div className="hidden flex-1 flex-col items-center justify-center gap-2 p-8 text-center md:flex">
+							<p className="font-display text-lg font-semibold text-text">
+								Pick a bot
+							</p>
+							<p className="max-w-sm text-sm text-muted">
+								Tablet / wide keeps the list beside a continuous stream — same
+								chrome for user and account-admin.
+							</p>
+						</div>
+					)}
+				</main>
+			</div>
+
+			<SettingsSheet />
+		</div>
+	);
+}
