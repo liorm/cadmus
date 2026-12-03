@@ -182,6 +182,7 @@ export interface AdminStore {
 			ipCountry?: string;
 			freshGoogleAt?: number;
 			chooseRole?: boolean;
+			autoRole?: readonly Role[];
 		},
 	): Promise<LoginResult>;
 	// Sessions (issue #3 phase 3)

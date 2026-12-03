@@ -62,6 +62,8 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
 	method_in_use: "This sign-in method is already linked to another user.",
 	user_disabled: "This user account has been disabled.",
 	account_suspended: "This account is currently suspended.",
+	no_matching_role:
+		"Your account does not have a role permitted for this sign-in.",
 };
 
 export function authErrorMessage(

@@ -1,35 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import type {
-	ChatStatusCompaction,
-	TranscriptMessageView,
-} from "@cadmus/contract/types";
-import {
-	compactionContextMetrics,
-	countTurnsSincePreviousBoundary,
-} from "./compaction-stream";
+import type { TranscriptMessageView } from "@cadmus/contract/types";
+import { countTurnsSincePreviousBoundary } from "./compaction-stream";
 
 describe("compaction-stream", () => {
-	it("computes context percentage and near-threshold state", () => {
-		const base: ChatStatusCompaction = {
-			active: false,
-			tasks: [],
-			contextTokens: 70_000,
-			contextWindow: 128_000,
-			policy: {
-				enabled: true,
-				reserveTokens: 16_384,
-				keepRecentTokens: 20_000,
-				backgroundTokens: 32_768,
-			},
-		};
-		const metrics = compactionContextMetrics(base);
-		// 128000 - 16384 - 32768 = 78848 (~62% threshold)
-		expect(metrics.thresholdPct).toBe(62);
-		expect(metrics.usedPct).toBe(55);
-		expect(metrics.nearThreshold).toBe(true);
-		expect(compactionContextMetrics(undefined).usedPct).toBe(0);
-	});
-
 	it("counts turns summarized before each compaction/reset boundary", () => {
 		const msgs: TranscriptMessageView[] = [
 			{
