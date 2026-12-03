@@ -33,7 +33,7 @@ export function LoginScreen() {
 					chrome either way; only settings changes.
 				</p>
 
-				<div className="mt-8 space-y-3" aria-label="Available roles">
+				<div className="mt-8 space-y-3">
 					{HATS.map((hat) => {
 						const selected = picked === hat.role;
 						const Icon = hat.role === "account-admin" ? Shield : UserRound;
