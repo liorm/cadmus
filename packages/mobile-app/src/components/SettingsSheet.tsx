@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import {
 	Bell,
 	ChevronRight,
@@ -11,9 +12,8 @@ import {
 	Users,
 	X,
 } from "lucide-react";
-import { useNavigate } from "@tanstack/react-router";
-import { usePrototype } from "@/lib/prototype-state";
 import { cn } from "@/lib/cn";
+import { usePrototype } from "@/lib/prototype-state";
 
 function Row({
 	icon: Icon,

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, SendHorizontal, WifiOff } from "lucide-react";
+import { useEffect, useState } from "react";
+import { cn } from "@/lib/cn";
 import { botById, STREAMS, type StreamMessage } from "@/lib/mock-data";
 import { usePrototype } from "@/lib/prototype-state";
-import { cn } from "@/lib/cn";
 
 export function StreamView({
 	botId,
@@ -154,7 +154,9 @@ export function StreamView({
 						rows={1}
 						value={draft}
 						onChange={(e) => setDraft(e.target.value)}
-						placeholder={offline ? "Offline — can’t send" : `Message ${bot.name}`}
+						placeholder={
+							offline ? "Offline — can’t send" : `Message ${bot.name}`
+						}
 						disabled={offline || blockedOffline}
 						className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-border bg-ink-wash px-3.5 py-2.5 text-[15px] text-text outline-none placeholder:text-muted disabled:opacity-60"
 						onKeyDown={(e) => {

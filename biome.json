@@ -11,7 +11,8 @@
 			"**",
 			"!docs",
 			"!packages/web-app/src/styles/app.css",
-			"!packages/login-app/src/styles/login.css"
+			"!packages/login-app/src/styles/login.css",
+			"!packages/mobile-app/src/styles/app.css"
 		]
 	},
 	"formatter": {
@@ -39,7 +40,7 @@
 	},
 	"overrides": [
 		{
-			"includes": ["packages/web-app/**"],
+			"includes": ["packages/web-app/**", "packages/mobile-app/**"],
 			"linter": {
 				"rules": {
 					"style": {

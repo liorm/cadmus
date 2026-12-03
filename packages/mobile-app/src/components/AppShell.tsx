@@ -1,11 +1,11 @@
 import { useRouterState } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { OfflineBar } from "@/components/OfflineBar";
 import { BotList } from "@/components/BotList";
-import { StreamView } from "@/components/StreamView";
+import { OfflineBar } from "@/components/OfflineBar";
 import { SettingsSheet } from "@/components/SettingsSheet";
-import { usePrototype } from "@/lib/prototype-state";
+import { StreamView } from "@/components/StreamView";
 import { cn } from "@/lib/cn";
+import { usePrototype } from "@/lib/prototype-state";
 
 function IdentityChip() {
 	const { role, accountName, openSettings } = usePrototype();

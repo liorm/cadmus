@@ -1,9 +1,9 @@
-import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, Shield, UserRound } from "lucide-react";
+import { useState } from "react";
+import { cn } from "@/lib/cn";
 import { HATS, type Role } from "@/lib/mock-data";
 import { usePrototype } from "@/lib/prototype-state";
-import { cn } from "@/lib/cn";
 
 export function LoginScreen() {
 	const { signInAs } = usePrototype();
@@ -33,59 +33,60 @@ export function LoginScreen() {
 					chrome either way; only settings changes.
 				</p>
 
-				<ul className="mt-8 space-y-3" role="listbox" aria-label="Available roles">
+				<div className="mt-8 space-y-3" aria-label="Available roles">
 					{HATS.map((hat) => {
 						const selected = picked === hat.role;
 						const Icon = hat.role === "account-admin" ? Shield : UserRound;
 						return (
-							<li key={hat.role}>
-								<button
-									type="button"
-									role="option"
-									aria-selected={selected}
-									onClick={() => setPicked(hat.role)}
+							<button
+								key={hat.role}
+								type="button"
+								aria-pressed={selected}
+								onClick={() => setPicked(hat.role)}
+								className={cn(
+									"tap-row flex w-full items-start gap-3 rounded-2xl border px-4 py-4 text-left transition",
+									selected
+										? "border-accent/60 bg-surface-raised shadow-[0_0_0_1px_color-mix(in_oklab,var(--accent)_35%,transparent)]"
+										: "border-border bg-surface/80 hover:border-border hover:bg-surface-raised",
+								)}
+							>
+								<span
 									className={cn(
-										"tap-row flex w-full items-start gap-3 rounded-2xl border px-4 py-4 text-left transition",
+										"mt-0.5 flex size-11 items-center justify-center rounded-xl",
 										selected
-											? "border-accent/60 bg-surface-raised shadow-[0_0_0_1px_color-mix(in_oklab,var(--accent)_35%,transparent)]"
-											: "border-border bg-surface/80 hover:border-border hover:bg-surface-raised",
+											? "bg-accent text-on-accent"
+											: "bg-ink-wash text-muted",
 									)}
 								>
-									<span
-										className={cn(
-											"mt-0.5 flex size-11 items-center justify-center rounded-xl",
-											selected
-												? "bg-accent text-on-accent"
-												: "bg-ink-wash text-muted",
-										)}
-									>
-										<Icon className="size-5" aria-hidden />
-									</span>
-									<span className="min-w-0 flex-1">
-										<span className="flex items-center gap-2">
-											<span className="font-display text-base font-semibold text-text">
-												{hat.label}
+									<Icon className="size-5" aria-hidden />
+								</span>
+								<span className="min-w-0 flex-1">
+									<span className="flex items-center gap-2">
+										<span className="font-display text-base font-semibold text-text">
+											{hat.label}
+										</span>
+										{hat.role === "account-admin" ? (
+											<span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-xs font-medium text-accent">
+												Highest
 											</span>
-											{hat.role === "account-admin" ? (
-												<span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-xs font-medium text-accent">
-													Highest
-												</span>
-											) : null}
-										</span>
-										<span className="mt-1 block text-sm text-muted">
-											{hat.accountName} · {hat.hint}
-										</span>
+										) : null}
 									</span>
-									{selected ? (
-										<Check className="mt-1 size-5 shrink-0 text-accent" aria-hidden />
-									) : (
-										<span className="mt-1 size-5" />
-									)}
-								</button>
-							</li>
+									<span className="mt-1 block text-sm text-muted">
+										{hat.accountName} · {hat.hint}
+									</span>
+								</span>
+								{selected ? (
+									<Check
+										className="mt-1 size-5 shrink-0 text-accent"
+										aria-hidden
+									/>
+								) : (
+									<span className="mt-1 size-5" />
+								)}
+							</button>
 						);
 					})}
-				</ul>
+				</div>
 
 				<button
 					type="button"

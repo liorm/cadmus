@@ -1,10 +1,10 @@
 import {
 	createContext,
+	type ReactNode,
 	useCallback,
 	useContext,
 	useMemo,
 	useState,
-	type ReactNode,
 } from "react";
 import { HATS, type Role } from "@/lib/mock-data";
 

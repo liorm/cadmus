@@ -1,6 +1,6 @@
 import { Eye, Wifi, WifiOff } from "lucide-react";
-import { usePrototype } from "@/lib/prototype-state";
 import { cn } from "@/lib/cn";
+import { usePrototype } from "@/lib/prototype-state";
 
 /** Reviewer-only controls — not product chrome. */
 export function PrototypeDock() {

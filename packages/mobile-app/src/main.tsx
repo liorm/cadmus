@@ -1,6 +1,6 @@
+import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { RouterProvider } from "@tanstack/react-router";
 import { router } from "@/router";
 import "@/styles/app.css";
 
@@ -15,8 +15,10 @@ createRoot(rootEl).render(
 
 if ("serviceWorker" in navigator) {
 	window.addEventListener("load", () => {
-		void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
-			/* prototype: ignore SW failures */
-		});
+		void navigator.serviceWorker
+			.register(`${import.meta.env.BASE_URL}sw.js`)
+			.catch(() => {
+				/* prototype: ignore SW failures */
+			});
 	});
 }

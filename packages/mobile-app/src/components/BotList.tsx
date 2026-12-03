@@ -1,8 +1,8 @@
-import { CloudOff, Search } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { CloudOff, Search } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { BOTS } from "@/lib/mock-data";
 import { usePrototype } from "@/lib/prototype-state";
-import { cn } from "@/lib/cn";
 
 export function BotList({ activeBotId }: { activeBotId?: string }) {
 	const { offline } = usePrototype();
@@ -56,7 +56,9 @@ export function BotList({ activeBotId }: { activeBotId?: string }) {
 										<span className="font-display truncate text-[15px] font-semibold text-text">
 											{bot.name}
 										</span>
-										<span className="shrink-0 text-xs text-muted">{bot.lastAt}</span>
+										<span className="shrink-0 text-xs text-muted">
+											{bot.lastAt}
+										</span>
 									</span>
 									<span className="mt-0.5 flex items-center gap-2">
 										<span
