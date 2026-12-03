@@ -423,10 +423,11 @@ export function BotStreamPage({ botId }: { botId: string }) {
 												!visibleToModel && "opacity-75",
 											)}
 										>
-											<div className="max-w-[min(60ch,80%)] rounded-xl border border-border bg-surface-raised px-3.5 py-2 text-[14px] leading-relaxed text-text">
-												<p className="whitespace-pre-wrap">
-													{item.message.text}
-												</p>
+											<div className="min-w-0 max-w-[min(60ch,80%)] rounded-xl border border-border bg-surface-raised px-3.5 py-2 text-[14px] leading-relaxed text-text">
+												<Markdown
+													source={item.message.text}
+													className="text-[14px]"
+												/>
 											</div>
 										</div>
 									</div>
