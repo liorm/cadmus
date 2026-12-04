@@ -3,15 +3,16 @@ import type { SessionTokens } from "./store/d1-sessions.js";
 import type { Env } from "./types.js";
 
 /**
- * Non-credential presence cookie scoped to `/app`.
+ * Non-credential presence cookie scoped to `/` so both `/app` (member) and
+ * `/admin` (ops) HTML navigations can gate on the same hint without dual cookies.
  *
  * Carries only the literal `"1"` (never a token, user id, or secret) so the
- * edge can 302-redirect unauthenticated `/app*` navigations to `/login` without
- * serving `/app/index.html` or loading the main app bundle, while keeping
+ * edge can 302-redirect unauthenticated SPA navigations to `/login` without
+ * serving SPA HTML or loading the main app bundle, while keeping
  * `__Secure-cadmus_refresh` strictly isolated on `/api/auth/session`.
  */
 export const SESSION_HINT_COOKIE = "__Secure-cadmus_signed_in";
-export const SESSION_HINT_PATH = "/app";
+export const SESSION_HINT_PATH = "/";
 
 /**
  * Content-Security-Policy applied to Worker-served HTML documents (Cloudflare
@@ -34,6 +35,7 @@ export function clearSessionHintCookieHeader(): string {
 }
 
 const SENTINEL_ORIGIN = "https://cadmus.invalid";
+const ALLOWED_NEXT_BASES = ["/app", "/admin"] as const;
 
 function hasUnsafePathChars(raw: string): boolean {
 	for (let i = 0; i < raw.length; i++) {
@@ -43,9 +45,15 @@ function hasUnsafePathChars(raw: string): boolean {
 	return raw.includes("\\");
 }
 
+function isAllowedSpaPath(pathname: string): boolean {
+	return ALLOWED_NEXT_BASES.some(
+		(base) => pathname === base || pathname.startsWith(`${base}/`),
+	);
+}
+
 /**
- * Validates a relative `/app` destination (pathname + optional query string).
- * Rejects scheme-relative (`//`), cross-origin, backslash, and non-`/app` paths.
+ * Validates a relative `/app` or `/admin` destination (pathname + optional query).
+ * Rejects scheme-relative (`//`), cross-origin, backslash, and other paths.
  */
 export function sanitizeAppNextPath(
 	raw: string | null | undefined,
@@ -61,16 +69,14 @@ export function sanitizeAppNextPath(
 		return undefined;
 	}
 	if (parsed.origin !== SENTINEL_ORIGIN) return undefined;
-	if (parsed.pathname !== "/app" && !parsed.pathname.startsWith("/app/")) {
-		return undefined;
-	}
+	if (!isAllowedSpaPath(parsed.pathname)) return undefined;
 	return `${parsed.pathname}${parsed.search}`;
 }
 
 /**
  * Validates a post-login Google OAuth `returnTo` destination stored in the
- * signed OAuth transaction cookie. Only `/app`, `/app/*`, and `/login/device`
- * are accepted.
+ * signed OAuth transaction cookie. Only `/app`, `/app/*`, `/admin`, `/admin/*`,
+ * and `/login/device` are accepted.
  */
 export function sanitizeGoogleReturnTo(
 	raw: string | null | undefined,
@@ -113,10 +119,23 @@ async function serveHtmlAsset(
 	return out;
 }
 
+function unauthenticatedLoginRedirect(
+	pathname: string,
+	search: string,
+): string {
+	const next = sanitizeAppNextPath(`${pathname}${search}`);
+	if (!next) return "/login";
+	const isRoot = ALLOWED_NEXT_BASES.some(
+		(base) => next === base || next === `${base}/`,
+	);
+	if (isRoot) return "/login";
+	return `/login?next=${encodeURIComponent(next)}`;
+}
+
 /**
- * Handles browser document navigations for `/`, `/sign-in*`, `/login*`, and
- * `/app*` (plus fallback passthrough for `/login/assets/*` and `/app/assets/*`).
- * Returns `null` when the request belongs to the API/RPC/WS/auth handlers.
+ * Handles browser document navigations for `/`, `/sign-in*`, `/login*`, `/app*`,
+ * and `/admin*` (plus asset passthrough). Returns `null` when the request belongs
+ * to the API/RPC/WS/auth handlers.
  */
 export async function handleWebRoute(
 	request: Request,
@@ -137,7 +156,8 @@ export async function handleWebRoute(
 
 	if (
 		pathname.startsWith("/login/assets/") ||
-		pathname.startsWith("/app/assets/")
+		pathname.startsWith("/app/assets/") ||
+		pathname.startsWith("/admin/assets/")
 	) {
 		if (!env.ASSETS) {
 			return new Response("Not found", {
@@ -154,14 +174,16 @@ export async function handleWebRoute(
 
 	if (pathname === "/app" || pathname.startsWith("/app/")) {
 		if (readCookie(request, SESSION_HINT_COOKIE) !== "1") {
-			const next = sanitizeAppNextPath(`${pathname}${search}`);
-			const target =
-				next && next !== "/app" && next !== "/app/"
-					? `/login?next=${encodeURIComponent(next)}`
-					: "/login";
-			return redirectResponse(target);
+			return redirectResponse(unauthenticatedLoginRedirect(pathname, search));
 		}
 		return serveHtmlAsset(request, url, env, "/app/index.html");
+	}
+
+	if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+		if (readCookie(request, SESSION_HINT_COOKIE) !== "1") {
+			return redirectResponse(unauthenticatedLoginRedirect(pathname, search));
+		}
+		return serveHtmlAsset(request, url, env, "/admin/index.html");
 	}
 
 	return null;

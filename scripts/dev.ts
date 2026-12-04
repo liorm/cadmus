@@ -78,6 +78,10 @@ const children = [
 		cwd: rootDir,
 		stdio: "inherit",
 	}),
+	spawn(bunBin, ["run", "--cwd", "packages/mobile-app", "dev"], {
+		cwd: rootDir,
+		stdio: "inherit",
+	}),
 	spawn(bunBin, ["run", "--cwd", "packages/login-app", "dev"], {
 		cwd: rootDir,
 		stdio: "inherit",

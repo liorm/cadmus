@@ -8,6 +8,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { LoginScreen } from "@/components/LoginScreen";
 import { PrototypeDock } from "@/components/PrototypeDock";
+import { CadmusStubProvider } from "@/context/CadmusStubContext";
 import { PrototypeProvider } from "@/lib/prototype-state";
 
 const STORAGE_KEY = "cadmus.mobile-proto.v1";
@@ -24,10 +25,12 @@ function isSignedIn(): boolean {
 
 function RootLayout() {
 	return (
-		<PrototypeProvider>
-			<Outlet />
-			<PrototypeDock />
-		</PrototypeProvider>
+		<CadmusStubProvider>
+			<PrototypeProvider>
+				<Outlet />
+				<PrototypeDock />
+			</PrototypeProvider>
+		</CadmusStubProvider>
 	);
 }
 

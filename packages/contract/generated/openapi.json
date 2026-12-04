@@ -2495,7 +2495,7 @@
 									},
 									"returnTo": {
 										"type": "string",
-										"description": "Validated same-origin post-login destination (`/app`, `/app/*`, or `/login/device`). Stored in the signed OAuth transaction cookie."
+										"description": "Validated same-origin post-login destination (`/app`, `/app/*`, `/admin`, `/admin/*`, or `/login/device`). Stored in the signed OAuth transaction cookie."
 									}
 								},
 								"description": "Optional Google sign-in parameters."

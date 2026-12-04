@@ -9,7 +9,7 @@
 	],
 	"scripts": {
 		"build": "bun run web:build",
-		"web:build": "bun run login-app:build && bun run web-app:build && bun scripts/assemble-web.ts",
+		"web:build": "bun run login-app:build && bun run mobile-app:build && bun run web-app:build && bun scripts/assemble-web.ts",
 		"dev": "bun scripts/dev.ts",
 		"dev:setup": "bun scripts/setup-dev.ts",
 		"deploy": "wrangler deploy --keep-vars",

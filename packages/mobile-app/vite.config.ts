@@ -44,6 +44,19 @@ export default defineConfig(({ mode }) => {
 			port: 5176,
 			// Allow MagicDNS / Tailscale hostnames when opening from a phone.
 			...(allowedHosts?.length ? { allowedHosts } : { allowedHosts: true }),
+			proxy: {
+				"^/(health|protocol/schema|ws|events|rpc|api(?:/.*)?|auth(?:/.*)?|tools-env(?:/.*)?)":
+					{
+						target: "http://localhost:8787",
+						ws: true,
+					},
+				"^/(?:login|sign-in)(?:/.*)?$": {
+					target: "http://localhost:5175",
+				},
+				"^/admin(?:/.*)?$": {
+					target: "http://localhost:5174",
+				},
+			},
 		},
 		preview: {
 			host: "0.0.0.0",

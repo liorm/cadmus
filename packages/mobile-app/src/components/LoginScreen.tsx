@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Shield } from "lucide-react";
+import { LogIn, Shield } from "lucide-react";
 import {
 	HATS,
 	MEMBER_APP_AUTO_ROLE,
@@ -9,8 +9,8 @@ import {
 import { usePrototype } from "@/lib/prototype-state";
 
 /**
- * Stub login mirrors real auth.login with `autoRole` (no chooseRole / no hat UI):
- * session boots on the first held role in MEMBER_APP_AUTO_ROLE.
+ * M2 login: primary CTA → shared `/login` with `next=/app` (server `autoRole`).
+ * Secondary keeps the clickable prototype session without a worker.
  */
 export function LoginScreen() {
 	const { signInAs } = usePrototype();
@@ -20,7 +20,12 @@ export function LoginScreen() {
 		pickAutoRole(PROTOTYPE_HELD_ROLES, MEMBER_APP_AUTO_ROLE) ?? "account-admin";
 	const hat = HATS.find((h) => h.role === role) ?? HATS[0];
 
-	const continueIn = () => {
+	const signInWithWorker = () => {
+		const next = encodeURIComponent("/app");
+		window.location.href = `/login?next=${next}`;
+	};
+
+	const continuePrototype = () => {
 		signInAs(role);
 		void navigate({ to: "/" });
 	};
@@ -43,8 +48,11 @@ export function LoginScreen() {
 					<code className="rounded bg-ink-wash px-1.5 py-0.5 text-sm text-text">
 						autoRole
 					</code>{" "}
-					priority — highest matching role first. Same chrome for every hat;
-					only settings changes.
+					priority — highest matching role first (
+					<code className="text-xs text-accent">
+						autoRole: [{MEMBER_APP_AUTO_ROLE.join(", ")}]
+					</code>
+					). Same chrome for every hat; only settings changes.
 				</p>
 
 				<div className="mt-8 rounded-2xl border border-border bg-surface/90 px-4 py-4">
@@ -57,10 +65,8 @@ export function LoginScreen() {
 								{hat.accountName}
 							</p>
 							<p className="mt-1 text-sm text-muted">
-								Starts as <span className="text-text">{hat.label}</span> via{" "}
-								<code className="text-xs text-accent">
-									autoRole: [{MEMBER_APP_AUTO_ROLE.join(", ")}]
-								</code>
+								Boots as <span className="text-text">{hat.label}</span> when
+								your principal holds that role.
 							</p>
 						</div>
 					</div>
@@ -68,15 +74,24 @@ export function LoginScreen() {
 
 				<button
 					type="button"
-					onClick={continueIn}
-					className="tap-row mt-8 flex w-full items-center justify-center rounded-2xl bg-accent px-4 font-semibold text-on-accent transition hover:brightness-105 active:scale-[0.99]"
+					onClick={signInWithWorker}
+					className="tap-row mt-8 flex w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 font-semibold text-on-accent transition hover:brightness-105 active:scale-[0.99]"
 				>
-					Continue
+					<LogIn className="size-5" aria-hidden />
+					Sign in with Cadmus
+				</button>
+				<button
+					type="button"
+					onClick={continuePrototype}
+					className="tap-row mt-3 flex w-full items-center justify-center rounded-2xl border border-border bg-surface/80 px-4 py-3 text-[15px] font-medium text-text transition hover:bg-surface-raised active:scale-[0.99]"
+				>
+					Continue with prototype session
 				</button>
 				<p className="mt-4 text-center text-sm text-muted">
-					Prototype stub — prod <span className="text-text/80">/login</span>{" "}
-					sends the same <code className="text-xs">autoRole</code> (not{" "}
-					<code className="text-xs">chooseRole</code>).
+					Shared login at <span className="text-text/80">/login</span> uses the
+					same <code className="text-xs">autoRole</code> (not{" "}
+					<code className="text-xs">chooseRole</code>). Prototype session works
+					offline for UI review.
 				</p>
 			</div>
 		</div>

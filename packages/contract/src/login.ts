@@ -127,7 +127,7 @@ export const AuthLoginGoogleStartCommandSchema = Type.Object(
 					returnTo: Type.Optional(
 						Type.String({
 							description:
-								"Validated same-origin post-login destination (`/app`, `/app/*`, or `/login/device`). Stored in the signed OAuth transaction cookie.",
+								"Validated same-origin post-login destination (`/app`, `/app/*`, `/admin`, `/admin/*`, or `/login/device`). Stored in the signed OAuth transaction cookie.",
 						}),
 					),
 				},

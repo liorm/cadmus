@@ -6,22 +6,26 @@ export function normalizePersonaRole(role: string | undefined): PersonaRole {
 	return "user";
 }
 
-export function defaultRouteForRole(role: string | undefined): string {
-	const persona = normalizePersonaRole(role);
-	if (persona === "super-admin") return "/system";
-	if (persona === "account-admin") return "/admin";
-	return "/bots";
+/**
+ * Default in-router destination for super-admin ops routes. Non-super-admin
+ * roles should hard-redirect to `/app/` in `PersonaRouteGuard`, not rely on this.
+ */
+export function defaultRouteForRole(_role: string | undefined): string {
+	return "/system";
 }
 
 /**
- * Strips any `/app` basepath prefix so route-guard checks work on raw router
- * pathnames as well as full browser paths.
+ * Strips `/admin` or `/app` basepath prefixes so route-guard checks work on raw
+ * router pathnames as well as full browser paths.
  */
 function normalizePathname(pathname: string): string {
 	let path = pathname.trim() || "/";
-	if (path === "/app") return "/";
-	if (path.startsWith("/app/")) {
-		path = path.slice("/app".length);
+	for (const prefix of ["/admin", "/app"]) {
+		if (path === prefix) return "/";
+		if (path.startsWith(`${prefix}/`)) {
+			path = path.slice(prefix.length);
+			break;
+		}
 	}
 	if (path.length > 1 && path.endsWith("/")) {
 		path = path.slice(0, -1);
@@ -34,20 +38,8 @@ export function isRouteAllowedForRole(
 	role: string | undefined,
 ): boolean {
 	const path = normalizePathname(pathname);
-	if (path === "/") return true;
 	const persona = normalizePersonaRole(role);
-	if (persona === "super-admin") {
-		return path === "/system" || path.startsWith("/system/");
-	}
-	if (persona === "account-admin") {
-		return path === "/admin" || path.startsWith("/admin/");
-	}
-	return (
-		path === "/bots" ||
-		path.startsWith("/bot/") ||
-		path === "/schedules" ||
-		path === "/envs" ||
-		path === "/skills" ||
-		path === "/search"
-	);
+	if (persona !== "super-admin") return false;
+	if (path === "/") return true;
+	return path === "/system" || path.startsWith("/system/");
 }

@@ -68,7 +68,7 @@ export interface LoginTransaction {
 	chooseRole?: boolean;
 	/** Auto-role priority requested. Stays in this cookie, never in the redirect URL. */
 	autoRole?: Role[];
-	/** Validated same-origin destination (`/app`, `/app/*`, or `/login/device`). */
+	/** Validated same-origin destination (`/app`, `/app/*`, `/admin`, `/admin/*`, or `/login/device`). */
 	returnTo?: string;
 	/** Link flow: the callback attaches the verified identity to this user. */
 	linkUserId?: string;

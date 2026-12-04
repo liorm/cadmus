@@ -105,7 +105,7 @@ describe("web routing and login/app split redirects", () => {
 		};
 		expect(provBody.provisional).toBe(true);
 		const provHint = findSetCookie(provCookies, HINT_COOKIE);
-		expect(provHint).toContain(`${HINT_COOKIE}=; Path=/app;`);
+		expect(provHint).toContain(`${HINT_COOKIE}=; Path=/;`);
 		expect(provHint).toContain("Max-Age=0");
 
 		// Refresh while provisional keeps provisional=true and clears hint cookie.
@@ -144,7 +144,7 @@ describe("web routing and login/app split redirects", () => {
 		expect(assumeRes.status).toBe(200);
 		const assumeCookies = setCookieLines(assumeRes);
 		const assumeHint = findSetCookie(assumeCookies, HINT_COOKIE);
-		expect(assumeHint).toContain(`${HINT_COOKIE}=1; Path=/app;`);
+		expect(assumeHint).toContain(`${HINT_COOKIE}=1; Path=/;`);
 		expect(assumeHint).toContain("HttpOnly");
 		expect(assumeHint).toContain("Secure");
 		expect(assumeHint).toContain("SameSite=Lax");
@@ -166,7 +166,7 @@ describe("web routing and login/app split redirects", () => {
 		};
 		expect(fullRefreshBody.provisional).toBeUndefined();
 		expect(findSetCookie(setCookieLines(fullRefresh), HINT_COOKIE)).toContain(
-			`${HINT_COOKIE}=1; Path=/app;`,
+			`${HINT_COOKIE}=1; Path=/;`,
 		);
 
 		// 4. Logout clears both refresh and hint cookies.

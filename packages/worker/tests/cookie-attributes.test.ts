@@ -21,9 +21,9 @@ const SET_COOKIE =
 const CLEAR_COOKIE =
 	"__Secure-cadmus_refresh=; Path=/api/auth/session; HttpOnly; Secure; SameSite=Strict; Max-Age=0";
 const SET_HINT_COOKIE =
-	/^__Secure-cadmus_signed_in=1; Path=\/app; HttpOnly; Secure; SameSite=Lax; Max-Age=(\d+)$/;
+	/^__Secure-cadmus_signed_in=1; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=(\d+)$/;
 const CLEAR_HINT_COOKIE =
-	"__Secure-cadmus_signed_in=; Path=/app; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
+	"__Secure-cadmus_signed_in=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
 
 async function seed() {
 	const s = new D1AdminStore({
@@ -53,7 +53,7 @@ describe("refresh cookie name and attributes (issue #3 phase 8)", () => {
 		expect(REFRESH_COOKIE).toBe("__Secure-cadmus_refresh");
 		expect(REFRESH_PATH).toBe("/api/auth/session");
 		expect(SESSION_HINT_COOKIE).toBe("__Secure-cadmus_signed_in");
-		expect(SESSION_HINT_PATH).toBe("/app");
+		expect(SESSION_HINT_PATH).toBe("/");
 	});
 
 	it("a rotated cookie carries every attribute, once", async () => {

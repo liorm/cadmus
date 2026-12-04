@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { rememberDeviceCode } from "@/lib/device-login";
-import { buildGoogleStartUrl } from "@/lib/login-flow";
+import { autoRoleForNext, buildGoogleStartUrl } from "@/lib/login-flow";
 import { clearSelectedAccount } from "@/lib/session";
 
 export interface DevLoginSuccess {
@@ -53,7 +53,11 @@ export function SignInCard({
 					payload: {
 						password,
 						...(email.trim() ? { email: email.trim() } : {}),
-						...(chooseRole ? { chooseRole: true } : {}),
+						...(chooseRole
+							? { chooseRole: true }
+							: {
+									autoRole: [...(autoRoleForNext(next, false) ?? [])],
+								}),
 					},
 				}),
 			});

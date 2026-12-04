@@ -1,5 +1,7 @@
-/* Cadmus mobile-app prototype service worker — demo offline shell + last stream. */
-const CACHE = "cadmus-mobile-proto-v1";
+/* Cadmus mobile-app service worker — shell precache + structured offline payloads. */
+const CACHE = "cadmus-mobile-v1";
+const OFFLINE_BOTS_URL = "/app/__offline/recent-bots.json";
+const OFFLINE_STREAM_URL = "/app/__offline/last-stream.json";
 const PRECACHE = [
 	"/app/",
 	"/app/index.html",
@@ -29,6 +31,30 @@ self.addEventListener("activate", (event) => {
 	);
 });
 
+self.addEventListener("message", (event) => {
+	const data = event.data;
+	if (data?.type !== "CACHE_OFFLINE_DATA") return;
+
+	void caches.open(CACHE).then(async (cache) => {
+		if (data.bots) {
+			await cache.put(
+				OFFLINE_BOTS_URL,
+				new Response(JSON.stringify(data.bots), {
+					headers: { "Content-Type": "application/json" },
+				}),
+			);
+		}
+		if (data.lastStream) {
+			await cache.put(
+				OFFLINE_STREAM_URL,
+				new Response(JSON.stringify(data.lastStream), {
+					headers: { "Content-Type": "application/json" },
+				}),
+			);
+		}
+	});
+});
+
 self.addEventListener("fetch", (event) => {
 	const { request } = event;
 	if (request.method !== "GET") return;
@@ -42,7 +68,7 @@ self.addEventListener("fetch", (event) => {
 				.then((response) => {
 					if (response.ok) {
 						const clone = response.clone();
-						void caches.open(CACHE).then((cache) => cache.put(request, clone));
+						void caches.open(CACHE).then((c) => c.put(request, clone));
 					}
 					return response;
 				})

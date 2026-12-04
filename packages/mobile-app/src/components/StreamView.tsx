@@ -10,6 +10,11 @@ import { useEffect, useState } from "react";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
 import { cn } from "@/lib/cn";
 import { botById, STREAMS, type StreamMessage } from "@/lib/mock-data";
+import {
+	cacheLastStream,
+	postOfflineSnapshotToSw,
+	readCachedStream,
+} from "@/lib/offline-cache";
 import { usePrototype } from "@/lib/prototype-state";
 
 export function StreamView({
@@ -28,17 +33,33 @@ export function StreamView({
 	const bot = botById(botId);
 	const draft = botDraft(botId);
 	const [draftMsg, setDraftMsg] = useState("");
-	const [messages, setMessages] = useState<StreamMessage[]>(
-		() => STREAMS[botId] ?? [],
-	);
+	const [messages, setMessages] = useState<StreamMessage[]>(() => {
+		if (offline) {
+			return readCachedStream(botId) ?? STREAMS[botId] ?? [];
+		}
+		return STREAMS[botId] ?? [];
+	});
 	const [phoneBotSettingsOpen, setPhoneBotSettingsOpen] = useState(false);
 
 	useEffect(() => {
-		setMessages(STREAMS[botId] ?? []);
+		const seeded = offline
+			? (readCachedStream(botId) ?? STREAMS[botId] ?? [])
+			: (STREAMS[botId] ?? []);
+		setMessages(seeded);
 		setDraftMsg("");
 		setPhoneBotSettingsOpen(false);
 		setLastOpenedBotId(botId);
-	}, [botId, setLastOpenedBotId]);
+		if (!offline) {
+			cacheLastStream(botId, seeded);
+			postOfflineSnapshotToSw();
+		}
+	}, [botId, offline, setLastOpenedBotId]);
+
+	useEffect(() => {
+		if (offline) return;
+		cacheLastStream(botId, messages);
+		postOfflineSnapshotToSw();
+	}, [botId, messages, offline]);
 
 	if (!bot) {
 		return (

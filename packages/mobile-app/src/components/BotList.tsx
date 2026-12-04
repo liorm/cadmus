@@ -1,12 +1,31 @@
 import { Link } from "@tanstack/react-router";
 import { CloudOff, Search } from "lucide-react";
+import { useEffect } from "react";
 import { cn } from "@/lib/cn";
 import { BOTS } from "@/lib/mock-data";
+import {
+	cacheRecentBots,
+	postOfflineSnapshotToSw,
+	readCachedBots,
+} from "@/lib/offline-cache";
 import { usePrototype } from "@/lib/prototype-state";
 
 export function BotList({ activeBotId }: { activeBotId?: string }) {
 	const { offline, botDraft } = usePrototype();
-	const bots = offline ? BOTS.filter((b) => b.cachedOffline) : BOTS;
+
+	useEffect(() => {
+		if (!offline) {
+			cacheRecentBots(BOTS);
+			postOfflineSnapshotToSw();
+		}
+	}, [offline]);
+
+	const cachedBots = readCachedBots();
+	const bots = offline
+		? cachedBots.length > 0
+			? cachedBots
+			: BOTS.filter((b) => b.cachedOffline)
+		: BOTS;
 
 	return (
 		<div className="flex h-full min-h-0 flex-col">

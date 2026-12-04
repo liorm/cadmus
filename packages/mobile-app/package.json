@@ -3,7 +3,7 @@
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
-	"description": "UI prototype for Cadmus member + account-admin app (#52). Not a product scaffold.",
+	"description": "Cadmus member + account-admin PWA scaffold (#52) — prototype UI on M2 wiring.",
 	"scripts": {
 		"dev": "vite",
 		"build": "vite build",
@@ -11,6 +11,7 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
+		"@cadmus/contract": "workspace:*",
 		"@tanstack/react-router": "^1.132.0",
 		"clsx": "^2.1.1",
 		"lucide-react": "^0.544.0",

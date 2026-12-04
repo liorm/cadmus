@@ -12,6 +12,7 @@ import {
 	Users,
 	X,
 } from "lucide-react";
+import { useCadmusStub } from "@/context/CadmusStubContext";
 import { cn } from "@/lib/cn";
 import { usePrototype } from "@/lib/prototype-state";
 
@@ -54,6 +55,7 @@ function Row({
 export function SettingsSheet() {
 	const { settingsOpen, closeSettings, role, accountName, signOut } =
 		usePrototype();
+	const { healthStatus } = useCadmusStub();
 	const navigate = useNavigate();
 
 	if (!settingsOpen) return null;
@@ -174,6 +176,10 @@ export function SettingsSheet() {
 							<span className="text-[15px] font-medium">Sign out</span>
 						</button>
 					</div>
+
+					<p className="px-5 pt-6 pb-4 text-center text-xs text-muted">
+						M2 scaffold — CadmusClient stub · {healthStatus}
+					</p>
 				</div>
 			</section>
 		</div>

@@ -6,7 +6,8 @@ import {
 	useMemo,
 	useState,
 } from "react";
-import { botById, HATS, type Role } from "@/lib/mock-data";
+import { botById, HATS, type Role, STREAMS } from "@/lib/mock-data";
+import { cacheLastStream, postOfflineSnapshotToSw } from "@/lib/offline-cache";
 
 export type BotDraft = {
 	name: string;
@@ -138,8 +139,12 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
 		(id: string | null) => {
 			setLastOpenedBotIdState(id);
 			persist({ lastOpenedBotId: id });
+			if (id && !offline) {
+				cacheLastStream(id, STREAMS[id] ?? []);
+				postOfflineSnapshotToSw();
+			}
 		},
-		[persist],
+		[offline, persist],
 	);
 
 	const botDraft = useCallback(
