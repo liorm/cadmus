@@ -47,9 +47,7 @@ function buildTestRouter(initialPath: string) {
 describe("mobile-app unknown /app route fallback", () => {
 	it("matches legacy /app/bot/:id on the catch-all and redirects to /", async () => {
 		const router = buildTestRouter("/app/bot/team-leader");
-		const [, , leaf] = router.getMatchedRoutes(
-			router.state.location.pathname,
-		);
+		const [, , leaf] = router.getMatchedRoutes(router.state.location.pathname);
 		expect(leaf?.fullPath).toBe("/$");
 		expect(leaf?.id).toBe("/app/$");
 
@@ -71,17 +69,13 @@ describe("mobile-app unknown /app route fallback", () => {
 
 	it("still matches known /app/bots/:id routes", () => {
 		const router = buildTestRouter("/app/bots/atlas");
-		const [, , leaf] = router.getMatchedRoutes(
-			router.state.location.pathname,
-		);
+		const [, , leaf] = router.getMatchedRoutes(router.state.location.pathname);
 		expect(leaf?.fullPath).toBe("/bots/$botId");
 	});
 
 	it("still matches /app home", () => {
 		const router = buildTestRouter("/app/");
-		const [, , leaf] = router.getMatchedRoutes(
-			router.state.location.pathname,
-		);
+		const [, , leaf] = router.getMatchedRoutes(router.state.location.pathname);
 		expect(leaf?.fullPath).toBe("/");
 	});
 });
