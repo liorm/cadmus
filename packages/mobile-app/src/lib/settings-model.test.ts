@@ -1,0 +1,65 @@
+import { describe, expect, it } from "bun:test";
+import {
+	ADMIN_SETTINGS_TABS,
+	cloneDraft,
+	defaultTabForRole,
+	draftsEqual,
+	isTabForRole,
+	type SettingsDraftBundle,
+	settingsTabsForRole,
+	USER_SETTINGS_TABS,
+} from "./settings-model";
+
+function sampleDraft(
+	patch?: Partial<SettingsDraftBundle>,
+): SettingsDraftBundle {
+	return {
+		member: {
+			mentions: true,
+			scheduleAlerts: false,
+			theme: "dark",
+			displayName: "Ada",
+		},
+		profile: { name: "Northwind", timezone: "UTC" },
+		elevation: { armed: false },
+		inviteEmail: "",
+		...patch,
+	};
+}
+
+describe("settingsTabsForRole", () => {
+	it("returns governance tabs for account-admin", () => {
+		const tabs = settingsTabsForRole("account-admin");
+		expect(tabs.map((t) => t.id)).toEqual(ADMIN_SETTINGS_TABS.map((t) => t.id));
+		expect(tabs.some((t) => t.id === "members")).toBe(true);
+		expect(tabs.some((t) => t.id === "notifications")).toBe(false);
+	});
+
+	it("returns preference tabs for user", () => {
+		const tabs = settingsTabsForRole("user");
+		expect(tabs.map((t) => t.id)).toEqual(USER_SETTINGS_TABS.map((t) => t.id));
+		expect(tabs.some((t) => t.id === "theme")).toBe(true);
+		expect(tabs.some((t) => t.id === "elevation")).toBe(false);
+	});
+});
+
+describe("defaultTabForRole / isTabForRole", () => {
+	it("defaults and validates per role", () => {
+		expect(defaultTabForRole("account-admin")).toBe("members");
+		expect(defaultTabForRole("user")).toBe("notifications");
+		expect(isTabForRole("account-admin", "providers")).toBe(true);
+		expect(isTabForRole("user", "providers")).toBe(false);
+		expect(isTabForRole("user", "display-name")).toBe(true);
+	});
+});
+
+describe("draft helpers", () => {
+	it("clones and compares drafts", () => {
+		const a = sampleDraft();
+		const b = cloneDraft(a);
+		expect(draftsEqual(a, b)).toBe(true);
+		b.member.theme = "light";
+		expect(draftsEqual(a, b)).toBe(false);
+		expect(a.member.theme).toBe("dark");
+	});
+});
