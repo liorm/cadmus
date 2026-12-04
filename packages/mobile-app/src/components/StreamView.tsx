@@ -5,10 +5,9 @@ import {
 	SendHorizontal,
 	SlidersHorizontal,
 	WifiOff,
-	X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BotSettingsPanel } from "@/components/BotSettingsPanel";
+import { BotSettingsSheet } from "@/components/BotSettingsSheet";
 import { Markdown } from "@/components/Markdown";
 import { WorkingStatus } from "@/components/WorkingStatus";
 import { useConnectionStatus } from "@/context/ConnectionStatusContext";
@@ -413,29 +412,10 @@ export function StreamView({
 			</div>
 
 			{phoneBotSettingsOpen ? (
-				<div className="fixed inset-0 z-30 flex flex-col md:hidden">
-					<button
-						type="button"
-						aria-label="Close bot settings"
-						className="absolute inset-0 bg-black/55"
-						onClick={() => setPhoneBotSettingsOpen(false)}
-					/>
-					<section className="anim-slide-up relative mt-auto flex max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl border border-border bg-surface shadow-2xl">
-						<div className="flex justify-end px-3 pt-3">
-							<button
-								type="button"
-								onClick={() => setPhoneBotSettingsOpen(false)}
-								className="flex size-10 items-center justify-center rounded-full bg-ink-wash text-muted"
-								aria-label="Close"
-							>
-								<X className="size-5" />
-							</button>
-						</div>
-						<div className="min-h-0 flex-1 overflow-hidden pb-[env(safe-area-inset-bottom)]">
-							<BotSettingsPanel botId={botId} />
-						</div>
-					</section>
-				</div>
+				<BotSettingsSheet
+					botId={botId}
+					onClose={() => setPhoneBotSettingsOpen(false)}
+				/>
 			) : null}
 		</div>
 	);
