@@ -22,9 +22,9 @@ describe("install-hint", () => {
 		dismissInstallHint(1_000);
 		expect(readInstallHintDismissedAt()).toBe(1_000);
 		expect(isInstallHintCoolingDown(1_000 + 1_000)).toBe(true);
-		expect(
-			isInstallHintCoolingDown(1_000 + INSTALL_HINT_COOLDOWN_MS + 1),
-		).toBe(false);
+		expect(isInstallHintCoolingDown(1_000 + INSTALL_HINT_COOLDOWN_MS + 1)).toBe(
+			false,
+		);
 	});
 
 	it("detects standalone display modes", () => {
