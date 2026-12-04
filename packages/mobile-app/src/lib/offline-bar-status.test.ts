@@ -3,6 +3,7 @@ import {
 	BACK_ONLINE_FLASH_MS,
 	DISCONNECT_UI_DELAY_MS,
 	type DisconnectUiPhase,
+	isDocumentActive,
 	reduceDisconnectUi,
 } from "./offline-bar-status";
 
@@ -62,5 +63,31 @@ describe("reduceDisconnectUi", () => {
 		expect(phase).toBe("back-online");
 		phase = reduceDisconnectUi(phase, { type: "flash_elapsed" });
 		expect(phase).toBe("idle");
+	});
+
+	it("restarts debounce from lost/pending on PWA resume (no immediate lost)", () => {
+		expect(reduceDisconnectUi("lost", { type: "restart_debounce" })).toBe(
+			"pending",
+		);
+		expect(reduceDisconnectUi("pending", { type: "restart_debounce" })).toBe(
+			"pending",
+		);
+		expect(reduceDisconnectUi("idle", { type: "restart_debounce" })).toBe(
+			"pending",
+		);
+		// Resume → pending → delay_elapsed only after a fresh 30s window
+		let phase: DisconnectUiPhase = "lost";
+		phase = reduceDisconnectUi(phase, { type: "restart_debounce" });
+		expect(phase).toBe("pending");
+		phase = reduceDisconnectUi(phase, { type: "delay_elapsed" });
+		expect(phase).toBe("lost");
+	});
+});
+
+describe("isDocumentActive", () => {
+	it("is active only when visibilityState is visible", () => {
+		expect(isDocumentActive({ visibilityState: "visible" })).toBe(true);
+		expect(isDocumentActive({ visibilityState: "hidden" })).toBe(false);
+		expect(isDocumentActive({ visibilityState: "prerender" })).toBe(false);
 	});
 });
