@@ -42,7 +42,6 @@
 			// Mobile PWA shell (keep in sync with APP_STATIC_ASSET_PATHS in web-routes.ts)
 			"!/app/manifest.webmanifest",
 			"!/app/sw.js",
-			"!/app/icon.svg",
 			"!/app/icon-192.png",
 			"!/app/icon-512.png",
 			"!/app/icon-512-maskable.png",
