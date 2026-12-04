@@ -2,7 +2,9 @@ import {
 	createRootRoute,
 	createRoute,
 	createRouter,
+	Navigate,
 	Outlet,
+	redirect,
 	useNavigate,
 	useRouterState,
 } from "@tanstack/react-router";
@@ -121,18 +123,29 @@ const systemAuditRoute = createRoute({
 	component: SystemAuditPage,
 });
 
+/** Unknown `/admin/*` client paths → ops home (PersonaRouteGuard sends `/` → `/system`). */
+const unknownAdminRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/$",
+	beforeLoad: () => {
+		throw redirect({ to: "/", replace: true });
+	},
+});
+
 const routeTree = rootRoute.addChildren([
 	indexRoute,
 	systemRoute,
 	systemTenantsRoute,
 	systemTenantDetailRoute,
 	systemAuditRoute,
+	unknownAdminRoute,
 ]);
 
 export const router = createRouter({
 	routeTree,
 	basepath: "/admin",
 	defaultPreload: "intent",
+	defaultNotFoundComponent: () => <Navigate to="/" replace />,
 });
 
 declare module "@tanstack/react-router" {
