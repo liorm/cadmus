@@ -1,9 +1,8 @@
-import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { BotList } from "@/components/BotList";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
-import { BotSettingsSheet } from "@/components/BotSettingsSheet";
 import { InstallHint } from "@/components/InstallHint";
 import { OfflineBar } from "@/components/OfflineBar";
 import { SettingsSheet } from "@/components/SettingsSheet";
@@ -50,35 +49,12 @@ function activeBotFromPath(pathname: string): string | undefined {
 	return match?.[1];
 }
 
-function isWideLayout(): boolean {
-	return (
-		typeof window !== "undefined" &&
-		window.matchMedia("(min-width: 768px)").matches
-	);
-}
-
 export function AppShell() {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
-	const navigate = useNavigate();
 	const activeBotId = activeBotFromPath(pathname);
 	const onBot = Boolean(activeBotId);
 	const [hiddenBotPanelId, setHiddenBotPanelId] = useState<string | null>(null);
-	const [listSettingsBotId, setListSettingsBotId] = useState<string | null>(
-		null,
-	);
 	const botPanelOpen = Boolean(activeBotId) && hiddenBotPanelId !== activeBotId;
-
-	function onEditBot(botId: string) {
-		if (isWideLayout()) {
-			setHiddenBotPanelId(null);
-			setListSettingsBotId(null);
-			if (activeBotId !== botId) {
-				void navigate({ to: "/bots/$botId", params: { botId } });
-			}
-			return;
-		}
-		setListSettingsBotId(botId);
-	}
 
 	return (
 		<div className="flex h-dvh flex-col">
@@ -112,7 +88,7 @@ export function AppShell() {
 							<IdentityChip />
 						</div>
 					</header>
-					<BotList activeBotId={activeBotId} onEditBot={onEditBot} />
+					<BotList activeBotId={activeBotId} />
 				</aside>
 
 				<main
@@ -151,13 +127,6 @@ export function AppShell() {
 					</aside>
 				) : null}
 			</div>
-
-			{listSettingsBotId ? (
-				<BotSettingsSheet
-					botId={listSettingsBotId}
-					onClose={() => setListSettingsBotId(null)}
-				/>
-			) : null}
 
 			<SettingsSheet />
 			<InstallHint />
