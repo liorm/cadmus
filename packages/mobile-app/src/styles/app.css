@@ -39,6 +39,38 @@
 	--tap: 48px;
 }
 
+[data-theme="light"] {
+	--bg: #f4f4f2;
+	--surface: #ffffff;
+	--surface-raised: #f0f0ec;
+	--ink-wash: #ecece6;
+	--border: #e0e0d8;
+	--text: #1a1a1c;
+	--text-muted: #6b7280;
+	--accent: #c4891f;
+	--on-accent: #fff8e8;
+	--danger: #c62828;
+	--ok: #2e7d4f;
+	--stream: #f7f7f3;
+	--glow: color-mix(in oklab, var(--accent) 14%, transparent);
+}
+
+[data-theme="sepia"] {
+	--bg: #f3ead8;
+	--surface: #faf4e6;
+	--surface-raised: #f0e6d0;
+	--ink-wash: #ebe1cb;
+	--border: #e0d4bc;
+	--text: #3b2f1f;
+	--text-muted: #7a6a52;
+	--accent: #8b5a2b;
+	--on-accent: #fff6e8;
+	--danger: #a33b2c;
+	--ok: #3f6b45;
+	--stream: #f6efdf;
+	--glow: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+
 * {
 	box-sizing: border-box;
 }
