@@ -1,32 +1,43 @@
 import { RefreshCw, Wifi, WifiOff } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
+import {
+	BACK_ONLINE_FLASH_MS,
+	DISCONNECT_UI_DELAY_MS,
+	reduceDisconnectUi,
+} from "@/lib/offline-bar-status";
 import { useEffectiveOffline } from "@/lib/prototype-state";
 
 /**
  * Light offline / reconnect affordance while cached bots & streams are shown.
+ * Disconnect UI is debounced so brief connecting blips (reload) stay silent.
  */
 export function OfflineBar() {
 	const { client, connectionStatus, refreshDirectory } = useMemberWorkspace();
 	const offline = useEffectiveOffline(connectionStatus !== "connected");
-	const [wasOffline, setWasOffline] = useState(false);
-	const [reconnectedFlash, setReconnectedFlash] = useState(false);
+	const [phase, dispatch] = useReducer(reduceDisconnectUi, "idle");
 	const [retrying, setRetrying] = useState(false);
 
+	// Drive pending/lost from connectivity; clear the 30s timer on early reconnect.
 	useEffect(() => {
 		if (offline) {
-			setWasOffline(true);
-			setReconnectedFlash(false);
-			return;
+			dispatch({ type: "offline" });
+			const t = setTimeout(() => {
+				dispatch({ type: "delay_elapsed" });
+			}, DISCONNECT_UI_DELAY_MS);
+			return () => clearTimeout(t);
 		}
-		if (!wasOffline) return;
-		setReconnectedFlash(true);
+		dispatch({ type: "online" });
+	}, [offline]);
+
+	// “Back online” flash only after a shown lost state.
+	useEffect(() => {
+		if (phase !== "back-online") return;
 		const t = setTimeout(() => {
-			setReconnectedFlash(false);
-			setWasOffline(false);
-		}, 2_400);
+			dispatch({ type: "flash_elapsed" });
+		}, BACK_ONLINE_FLASH_MS);
 		return () => clearTimeout(t);
-	}, [offline, wasOffline]);
+	}, [phase]);
 
 	const retry = () => {
 		if (retrying) return;
@@ -39,7 +50,7 @@ export function OfflineBar() {
 		}
 	};
 
-	if (reconnectedFlash && !offline) {
+	if (phase === "back-online") {
 		return (
 			<div
 				className="anim-bar-in sticky top-0 z-30 flex items-center justify-center gap-2 border-b border-[color-mix(in_oklab,var(--ok)_35%,transparent)] bg-[color-mix(in_oklab,var(--ok)_14%,#0b0c0e)] px-3 py-2 text-sm text-[color-mix(in_oklab,var(--ok)_85%,white)]"
@@ -51,7 +62,7 @@ export function OfflineBar() {
 		);
 	}
 
-	if (!offline) return null;
+	if (phase !== "lost") return null;
 
 	const reconnecting =
 		connectionStatus === "connecting" || connectionStatus === "disconnected";

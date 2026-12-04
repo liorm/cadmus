@@ -53,7 +53,7 @@ bun run --cwd packages/mobile-app dev
 - Manifest at `/app/manifest.webmanifest` — `name`/`short_name` Cadmus, `display: standalone`, `start_url`/`scope` `/app/`, theme/background `#0b0c0e`, any + maskable icons.
 - Soft `InstallHint`: Chromium `beforeinstallprompt`, iOS Safari Share → Add to Home Screen; dismissible with 30-day cooldown.
 - SW (`public/sw.js`) registers only in a secure context with scope `/app/`; shell + icons precached.
-- `OfflineBar` shows cached-read copy + Retry, and a brief “Back online” flash on reconnect.
+- `OfflineBar` shows cached-read copy + Retry after 30s still disconnected (clears silently on earlier reconnect); brief “Back online” flash only after that shown lost state.
 
 ## Gaps (later)
 
