@@ -46,10 +46,10 @@ export function AppShell() {
 		<div className="flex h-dvh flex-col">
 			<OfflineBar />
 
-			<div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1">
+			<div className="flex min-h-0 w-full flex-1">
 				<aside
 					className={cn(
-						"flex min-h-0 w-full flex-col border-border md:w-[22rem] md:shrink-0 md:border-r lg:w-96",
+						"flex min-h-0 w-full flex-col border-border md:w-[22rem] md:shrink-0 md:border-r lg:w-[26rem]",
 						onStream ? "hidden md:flex" : "flex",
 					)}
 				>
@@ -79,7 +79,7 @@ export function AppShell() {
 
 				<main
 					className={cn(
-						"min-h-0 min-w-0 flex-1",
+						"flex min-h-0 min-w-0 flex-1",
 						onStream ? "flex" : "hidden md:flex",
 					)}
 				>

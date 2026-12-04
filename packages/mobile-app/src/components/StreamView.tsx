@@ -101,7 +101,7 @@ export function StreamView({
 					This bot isn’t in the offline cache. Reconnect to open the stream.
 				</div>
 			) : (
-				<div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
+				<div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 md:px-6 lg:px-8">
 					{messages.map((msg) => {
 						if (msg.role === "system") {
 							return (
@@ -120,7 +120,7 @@ export function StreamView({
 							>
 								<div
 									className={cn(
-										"max-w-[min(100%,34rem)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap",
+										"max-w-[min(100%,34rem)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap md:max-w-[min(100%,48rem)] lg:max-w-[min(100%,56rem)]",
 										mine
 											? "rounded-br-md bg-accent text-on-accent"
 											: "rounded-bl-md border border-border bg-surface-raised text-text",
