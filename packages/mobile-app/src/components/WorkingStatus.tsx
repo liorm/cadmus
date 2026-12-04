@@ -49,10 +49,7 @@ export function WorkingStatus({
 					<span />
 					<span />
 				</span>
-				<span
-					key={phrase}
-					className="working-phrase font-medium text-text/90"
-				>
+				<span key={phrase} className="working-phrase font-medium text-text/90">
 					{phrase}
 				</span>
 			</div>
