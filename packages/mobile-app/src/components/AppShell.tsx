@@ -92,8 +92,12 @@ export function AppShell() {
 						<StreamView
 							botId={activeBotId}
 							showBack
-							botPanelHidden={!botPanelOpen}
-							onShowBotPanel={() => setHiddenBotPanelId(null)}
+							botPanelOpen={botPanelOpen}
+							onToggleBotPanel={() =>
+								setHiddenBotPanelId((prev) =>
+									prev === activeBotId ? null : activeBotId,
+								)
+							}
 						/>
 					) : (
 						<div className="hidden w-full flex-1 flex-col items-center justify-center gap-2 p-8 text-center md:flex">
@@ -108,13 +112,10 @@ export function AppShell() {
 					)}
 				</main>
 
-				{/* Bot settings on the right of the stream (wide); Hide dismisses it. */}
+				{/* Bot settings on the right of the stream (wide); toggled from stream header. */}
 				{activeBotId && botPanelOpen ? (
 					<aside className="hidden min-h-0 w-[18rem] shrink-0 border-l border-border md:flex lg:w-[20rem]">
-						<BotSettingsPanel
-							botId={activeBotId}
-							onHide={() => setHiddenBotPanelId(activeBotId)}
-						/>
+						<BotSettingsPanel botId={activeBotId} />
 					</aside>
 				) : null}
 			</div>

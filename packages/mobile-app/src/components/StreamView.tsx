@@ -15,14 +15,14 @@ import { usePrototype } from "@/lib/prototype-state";
 export function StreamView({
 	botId,
 	showBack,
-	botPanelHidden = false,
-	onShowBotPanel,
+	botPanelOpen = false,
+	onToggleBotPanel,
 }: {
 	botId: string;
 	showBack: boolean;
-	/** When the tablet right panel is hidden, show a control to reopen it. */
-	botPanelHidden?: boolean;
-	onShowBotPanel?: () => void;
+	/** Tablet: whether the right bot settings panel is open. */
+	botPanelOpen?: boolean;
+	onToggleBotPanel?: () => void;
 }) {
 	const { offline, setLastOpenedBotId, botDraft } = usePrototype();
 	const bot = botById(botId);
@@ -107,13 +107,21 @@ export function StreamView({
 				>
 					<SlidersHorizontal className="size-5" />
 				</button>
-				{botPanelHidden && onShowBotPanel ? (
+				{onToggleBotPanel ? (
 					<button
 						type="button"
-						onClick={onShowBotPanel}
-						className="mr-1 hidden size-11 items-center justify-center rounded-full text-muted hover:bg-surface-raised hover:text-text md:flex"
-						aria-label="Show bot settings"
-						title="Show bot settings"
+						onClick={onToggleBotPanel}
+						aria-pressed={botPanelOpen}
+						className={cn(
+							"mr-1 hidden size-11 items-center justify-center rounded-full hover:bg-surface-raised md:flex",
+							botPanelOpen
+								? "bg-accent/15 text-accent"
+								: "text-muted hover:text-text",
+						)}
+						aria-label={
+							botPanelOpen ? "Hide bot settings" : "Show bot settings"
+						}
+						title={botPanelOpen ? "Hide bot settings" : "Show bot settings"}
 					>
 						<SlidersHorizontal className="size-5" />
 					</button>

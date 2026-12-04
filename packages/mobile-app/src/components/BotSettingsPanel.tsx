@@ -1,18 +1,11 @@
-import { Boxes, CalendarClock, Pencil, Sparkles, X } from "lucide-react";
+import { Boxes, CalendarClock, Pencil, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { BotEditSheet } from "@/components/BotEditSheet";
 import { botById } from "@/lib/mock-data";
 import { usePrototype } from "@/lib/prototype-state";
 
 /** Readonly bot summary skeleton — edits go through the Edit sheet. */
-export function BotSettingsPanel({
-	botId,
-	onHide,
-}: {
-	botId: string;
-	/** Tablet: dismiss the side panel (mobile sheet uses its own close). */
-	onHide?: () => void;
-}) {
+export function BotSettingsPanel({ botId }: { botId: string }) {
 	const { botDraft } = usePrototype();
 	const bot = botById(botId);
 	const draft = botDraft(botId);
@@ -30,22 +23,9 @@ export function BotSettingsPanel({
 		<>
 			<div className="flex h-full min-h-0 w-full flex-col">
 				<header className="border-b border-border px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:pt-4">
-					<div className="flex items-start justify-between gap-2">
-						<p className="text-xs font-medium tracking-wide text-muted uppercase">
-							Bot
-						</p>
-						{onHide ? (
-							<button
-								type="button"
-								onClick={onHide}
-								className="hidden items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-muted hover:bg-ink-wash hover:text-text md:inline-flex"
-								aria-label="Hide bot settings"
-							>
-								Hide
-								<X className="size-3.5" aria-hidden />
-							</button>
-						) : null}
-					</div>
+					<p className="text-xs font-medium tracking-wide text-muted uppercase">
+						Bot
+					</p>
 					<div className="mt-2 flex items-center gap-3">
 						<span
 							className="flex size-12 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-semibold text-[#0b0c0e]"
