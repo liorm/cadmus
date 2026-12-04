@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import {
+	ArrowDown,
 	ArrowLeft,
 	SendHorizontal,
 	SlidersHorizontal,
 	WifiOff,
 	X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
 import { Markdown } from "@/components/Markdown";
 import { WorkingStatus } from "@/components/WorkingStatus";
@@ -21,6 +22,7 @@ import {
 	transcriptToOffline,
 } from "@/lib/offline-cache";
 import { useEffectiveOffline, usePrototypeUi } from "@/lib/prototype-state";
+import { useStreamScroll } from "@/lib/use-stream-scroll";
 
 export function StreamView({
 	botId,
@@ -57,6 +59,11 @@ export function StreamView({
 
 	const [draftMsg, setDraftMsg] = useState("");
 	const [phoneBotSettingsOpen, setPhoneBotSettingsOpen] = useState(false);
+	const [stickToken, setStickToken] = useState(0);
+	const [showNewMessage, setShowNewMessage] = useState(false);
+	const { scrollRef, isAtBottomRef, handleScroll, scrollToBottom } =
+		useStreamScroll<HTMLDivElement>({ chatKey, stickToken });
+	const contentSigRef = useRef("");
 
 	const cachedMessages = useMemo(
 		() => (offline ? (readCachedStream(botId) ?? []) : []),
@@ -136,6 +143,7 @@ export function StreamView({
 	useEffect(() => {
 		setDraftMsg("");
 		setPhoneBotSettingsOpen(false);
+		setShowNewMessage(false);
 		setLastBotId(botId);
 		if (offline) return;
 		void loadBotChat(chatKey);
@@ -147,6 +155,38 @@ export function StreamView({
 		cacheLastStream(botId, offlineMsgs);
 		postOfflineSnapshotToSw();
 	}, [activeChat, botId, chatKey, offline]);
+
+	const showWorking = !offline && Boolean(state?.busy);
+	const streamText = showWorking ? (state?.streamText ?? "") : "";
+	const toolCallCount = showWorking ? (state?.toolCallCount ?? 0) : 0;
+	const lastToolName = showWorking ? state?.lastToolName : undefined;
+
+	const contentSig = useMemo(() => {
+		const last = visibleMessages.at(-1);
+		return [
+			chatKey,
+			visibleMessages.length,
+			last?.id ?? "",
+			last?.body.length ?? 0,
+			showWorking ? 1 : 0,
+			streamText.length,
+		].join("|");
+	}, [chatKey, showWorking, streamText.length, visibleMessages]);
+
+	useLayoutEffect(() => {
+		if (contentSig === contentSigRef.current) return;
+		const prev = contentSigRef.current;
+		contentSigRef.current = contentSig;
+		if (isAtBottomRef.current) {
+			setShowNewMessage(false);
+			return;
+		}
+		const sameChat =
+			prev.startsWith(`${chatKey}|`) && contentSig.startsWith(`${chatKey}|`);
+		if (sameChat && prev !== "") {
+			setShowNewMessage(true);
+		}
+	}, [chatKey, contentSig, isAtBottomRef]);
 
 	if (!bot && !offline) {
 		return (
@@ -166,12 +206,19 @@ export function StreamView({
 		noteUserText(chatKey, text);
 		queueTurn({ chatKey, text, clientMsgId });
 		setDraftMsg("");
+		setShowNewMessage(false);
+		setStickToken((n) => n + 1);
 	};
 
-	const showWorking = !offline && Boolean(state?.busy);
-	const streamText = showWorking ? (state?.streamText ?? "") : "";
-	const toolCallCount = showWorking ? (state?.toolCallCount ?? 0) : 0;
-	const lastToolName = showWorking ? state?.lastToolName : undefined;
+	const jumpToLatest = () => {
+		scrollToBottom();
+		setShowNewMessage(false);
+	};
+
+	const onStreamScroll = (event: { currentTarget: HTMLDivElement }) => {
+		handleScroll(event);
+		if (isAtBottomRef.current) setShowNewMessage(false);
+	};
 
 	return (
 		<div className="anim-push-in relative flex h-full w-full min-w-0 flex-1 flex-col bg-stream/40">
@@ -235,65 +282,81 @@ export function StreamView({
 					This bot isn’t in the offline cache. Reconnect to open the stream.
 				</div>
 			) : (
-				<div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 md:px-6 lg:px-8">
-					{visibleMessages.map((msg) => {
-						const mine = msg.role === "user";
-						return (
-							<div
-								key={msg.id}
-								className={cn("flex", mine ? "justify-end" : "justify-start")}
-							>
+				<div className="relative min-h-0 flex-1">
+					<div
+						ref={scrollRef}
+						onScroll={onStreamScroll}
+						className="no-scrollbar h-full space-y-3 overflow-y-auto px-4 py-4 md:px-6 lg:px-8"
+					>
+						{visibleMessages.map((msg) => {
+							const mine = msg.role === "user";
+							return (
 								<div
-									className={cn(
-										"min-w-0 max-w-[min(100%,42rem)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed md:max-w-[min(92%,52rem)]",
-										mine
-											? "rounded-br-md bg-accent text-on-accent"
-											: "rounded-bl-md border border-border bg-surface-raised text-text",
-									)}
+									key={msg.id}
+									className={cn("flex", mine ? "justify-end" : "justify-start")}
 								>
-									{msg.body.trim() ? (
-										<Markdown
-											source={msg.body}
-											variant={mine ? "onAccent" : "default"}
-											className="text-[15px]"
-										/>
-									) : null}
-									{msg.images.length > 0 ? (
-										<div className="cadmus-md-media">
-											{msg.images.map((image) => (
-												<img
-													key={image.src}
-													src={image.src}
-													alt={image.alt ?? ""}
-													className="cadmus-md-img"
-													loading="lazy"
-													decoding="async"
-												/>
-											))}
-										</div>
-									) : null}
-									{msg.at ? (
-										<div
-											className={cn(
-												"mt-1 text-[11px]",
-												mine ? "text-on-accent/70" : "text-muted",
-											)}
-										>
-											{msg.at}
-										</div>
-									) : null}
+									<div
+										className={cn(
+											"stream-bubble min-w-0 max-w-[min(100%,42rem)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed md:max-w-[min(92%,52rem)]",
+											mine
+												? "stream-bubble--user rounded-br-md bg-accent text-on-accent"
+												: "stream-bubble--assistant rounded-bl-md border border-border bg-surface-raised text-text",
+										)}
+									>
+										{msg.body.trim() ? (
+											<Markdown
+												source={msg.body}
+												variant={mine ? "onAccent" : "default"}
+												className="text-[15px]"
+											/>
+										) : null}
+										{msg.images.length > 0 ? (
+											<div className="cadmus-md-media">
+												{msg.images.map((image) => (
+													<img
+														key={image.src}
+														src={image.src}
+														alt={image.alt ?? ""}
+														className="cadmus-md-img"
+														loading="lazy"
+														decoding="async"
+													/>
+												))}
+											</div>
+										) : null}
+										{msg.at ? (
+											<div
+												className={cn(
+													"mt-1 text-[11px]",
+													mine ? "text-on-accent/70" : "text-muted",
+												)}
+											>
+												{msg.at}
+											</div>
+										) : null}
+									</div>
 								</div>
+							);
+						})}
+						{showWorking ? (
+							<div className="flex justify-start">
+								<WorkingStatus
+									streamText={streamText}
+									toolCallCount={toolCallCount}
+									lastToolName={lastToolName}
+								/>
 							</div>
-						);
-					})}
-					{showWorking ? (
-						<div className="flex justify-start">
-							<WorkingStatus
-								streamText={streamText}
-								toolCallCount={toolCallCount}
-								lastToolName={lastToolName}
-							/>
-						</div>
+						) : null}
+					</div>
+					{showNewMessage ? (
+						<button
+							type="button"
+							onClick={jumpToLatest}
+							className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 py-2 text-sm font-medium text-text shadow-lg shadow-black/25 hover:bg-surface-raised"
+						>
+							New message
+							<ArrowDown className="size-4 text-accent" aria-hidden />
+						</button>
 					) : null}
 				</div>
 			)}

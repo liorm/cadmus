@@ -254,6 +254,45 @@ textarea {
 	scrollbar-width: none;
 }
 
+/* Stream bubbles — light side inset + speech-tail for direction at narrow widths. */
+.stream-bubble {
+	position: relative;
+}
+
+.stream-bubble--assistant {
+	margin-inline-start: 0.4rem;
+	margin-inline-end: 2.5rem;
+}
+
+.stream-bubble--user {
+	margin-inline-start: 2.5rem;
+	margin-inline-end: 0.4rem;
+}
+
+.stream-bubble--assistant::before,
+.stream-bubble--user::before {
+	content: "";
+	position: absolute;
+	bottom: 0.7rem;
+	width: 0.55rem;
+	height: 0.55rem;
+	transform: rotate(45deg);
+	border-radius: 1px;
+	pointer-events: none;
+}
+
+.stream-bubble--assistant::before {
+	left: -0.28rem;
+	background: var(--surface-raised);
+	border-left: 1px solid var(--border);
+	border-bottom: 1px solid var(--border);
+}
+
+.stream-bubble--user::before {
+	right: -0.28rem;
+	background: var(--accent);
+}
+
 /* Stream markdown — aligned with web-app cadmus-md (#51-era patterns). */
 .cadmus-md {
 	--md-code-bg: color-mix(in oklab, var(--ink-wash) 88%, black);
