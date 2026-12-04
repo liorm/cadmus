@@ -28,13 +28,7 @@ function toOfflineRow(
 	};
 }
 
-export function BotList({
-	activeBotId,
-	onEditBot,
-}: {
-	activeBotId?: string;
-	onEditBot?: (botId: string) => void;
-}) {
+export function BotList({ activeBotId }: { activeBotId?: string }) {
 	const { bots, chatStates, directoryReady } = useMemberWorkspace();
 	const { botDraft } = usePrototypeUi();
 	const { offline, rawOffline } = useConnectionStatus();
@@ -97,55 +91,41 @@ export function BotList({
 					const draft = botDraft(bot.id, fallback);
 					return (
 						<li key={bot.id}>
-							<div
+							<Link
+								to="/bots/$botId"
+								params={{ botId: bot.id }}
 								className={cn(
-									"flex w-full items-center gap-1 rounded-2xl transition",
+									"tap-row flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 transition",
 									active
 										? "bg-accent/12"
 										: "hover:bg-surface-raised/80 active:bg-surface-raised",
 								)}
 							>
-								<Link
-									to="/bots/$botId"
-									params={{ botId: bot.id }}
-									className="tap-row flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5"
+								<span
+									className="flex size-12 shrink-0 items-center justify-center rounded-2xl font-display text-base font-semibold text-[#0b0c0e]"
+									style={{ background: draft.hue }}
+									aria-hidden
 								>
-									<span
-										className="flex size-12 shrink-0 items-center justify-center rounded-2xl font-display text-base font-semibold text-[#0b0c0e]"
-										style={{ background: draft.hue }}
-										aria-hidden
-									>
-										{draft.name.slice(0, 1)}
-									</span>
-									<span className="min-w-0 flex-1">
-										<span className="flex items-baseline justify-between gap-2">
-											<span className="font-display truncate text-[15px] font-semibold text-text">
-												{draft.name}
-											</span>
-											{bot.lastAt ? (
-												<span className="shrink-0 text-xs text-muted">
-													{bot.lastAt}
-												</span>
-											) : null}
+									{draft.name.slice(0, 1)}
+								</span>
+								<span className="min-w-0 flex-1">
+									<span className="flex items-baseline justify-between gap-2">
+										<span className="font-display truncate text-[15px] font-semibold text-text">
+											{draft.name}
 										</span>
-										<span className="mt-0.5 flex items-center gap-2">
-											<span className="truncate text-sm text-muted">
-												{bot.lastPreview ?? "…"}
+										{bot.lastAt ? (
+											<span className="shrink-0 text-xs text-muted">
+												{bot.lastAt}
 											</span>
+										) : null}
+									</span>
+									<span className="mt-0.5 flex items-center gap-2">
+										<span className="truncate text-sm text-muted">
+											{bot.lastPreview ?? "…"}
 										</span>
 									</span>
-								</Link>
-								{onEditBot ? (
-									<button
-										type="button"
-										onClick={() => onEditBot(bot.id)}
-										className="tap-row mr-2 shrink-0 rounded-xl px-2.5 py-2 text-sm font-medium text-accent hover:bg-accent/10"
-										aria-label={`Edit ${draft.name}`}
-									>
-										Edit
-									</button>
-								) : null}
-							</div>
+								</span>
+							</Link>
 						</li>
 					);
 				})}

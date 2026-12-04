@@ -26,9 +26,20 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 		<>
 			<div className="flex h-full min-h-0 w-full flex-col">
 				<header className="border-b border-border px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:pt-4">
-					<p className="text-xs font-medium tracking-wide text-muted uppercase">
-						Bot
-					</p>
+					<div className="flex items-center justify-between gap-2">
+						<p className="text-xs font-medium tracking-wide text-muted uppercase">
+							Bot
+						</p>
+						<button
+							type="button"
+							onClick={() => setEditOpen(true)}
+							className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-raised hover:text-text"
+							aria-label="Edit"
+							title="Edit"
+						>
+							<Pencil className="size-4" aria-hidden />
+						</button>
+					</div>
 					<div className="mt-2 flex items-center gap-3">
 						<span
 							className="flex size-12 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-semibold text-[#0b0c0e]"
@@ -79,19 +90,6 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 						</div>
 					</section>
 
-					{import.meta.env.DEV ? (
-						<section>
-							<button
-								type="button"
-								onClick={() => setEditOpen(true)}
-								className="tap-row flex w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 font-semibold text-on-accent transition hover:brightness-105"
-							>
-								<Pencil className="size-4" aria-hidden />
-								Edit (DEV preview)
-							</button>
-						</section>
-					) : null}
-
 					<section className="space-y-1 border-t border-border pt-4">
 						<p className="text-xs font-medium tracking-wide text-muted uppercase">
 							Later
@@ -114,7 +112,7 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 				</div>
 			</div>
 
-			{import.meta.env.DEV && editOpen ? (
+			{editOpen ? (
 				<BotEditSheet botId={botId} onClose={() => setEditOpen(false)} />
 			) : null}
 		</>
