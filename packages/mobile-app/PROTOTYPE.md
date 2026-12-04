@@ -48,12 +48,18 @@ bun run --cwd packages/mobile-app dev
 - Assemble smoke covered by `tests/conformance/web-artifacts.test.ts` (login + app + admin).
 - Playwright member suite migration **not** in this PR (parked web-app flows still target legacy paths) — leftover.
 
+## PWA
+
+- Manifest at `/app/manifest.webmanifest` — `name`/`short_name` Cadmus, `display: standalone`, `start_url`/`scope` `/app/`, theme/background `#0b0c0e`, any + maskable icons.
+- Soft `InstallHint`: Chromium `beforeinstallprompt`, iOS Safari Share → Add to Home Screen; dismissible with 30-day cooldown.
+- SW (`public/sw.js`) registers only in a secure context with scope `/app/`; shell + icons precached.
+- `OfflineBar` shows cached-read copy + Retry, and a brief “Back online” flash on reconnect.
+
 ## Gaps (later)
 
-- Tool cards, markdown rendering, compaction UI, family CRUD, bot create/edit against worker.
+- Tool cards, compaction UI, family CRUD, bot create/edit against worker.
 - Unread badges / last-seen (currently preview text only).
 - Playwright member smoke under `packages/mobile-app/tests`.
-- Richer PWA install teach-in.
 
 ## Boundaries
 

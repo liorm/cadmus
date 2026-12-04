@@ -3,6 +3,7 @@ import {
 	type ReactNode,
 	useCallback,
 	useContext,
+	useEffect,
 	useMemo,
 	useState,
 } from "react";
@@ -132,12 +133,33 @@ export function usePrototypeUi() {
 	return ctx;
 }
 
+/** Subscribe to browser online/offline so UI can react when the network returns. */
+export function useBrowserOnline(): boolean {
+	const [online, setOnline] = useState(
+		() => typeof navigator === "undefined" || navigator.onLine,
+	);
+
+	useEffect(() => {
+		const on = () => setOnline(true);
+		const off = () => setOnline(false);
+		window.addEventListener("online", on);
+		window.addEventListener("offline", off);
+		setOnline(navigator.onLine);
+		return () => {
+			window.removeEventListener("online", on);
+			window.removeEventListener("offline", off);
+		};
+	}, []);
+
+	return online;
+}
+
 /** Effective offline: browser offline, disconnected workspace, or DEV simulation. */
 export function useEffectiveOffline(connectionDisconnected: boolean): boolean {
 	const { offlineSim } = usePrototypeUi();
-	const browserOffline = typeof navigator !== "undefined" && !navigator.onLine;
+	const browserOnline = useBrowserOnline();
 	return (
-		browserOffline ||
+		!browserOnline ||
 		connectionDisconnected ||
 		(import.meta.env.DEV && offlineSim)
 	);
