@@ -84,10 +84,14 @@ export const USER_SETTINGS_TABS: ReadonlyArray<SettingsTabDef> = [
 	},
 ];
 
+/** Account-admin gets every member preference tab plus governance tabs. */
 export function settingsTabsForRole(
 	role: DisplayRole,
 ): ReadonlyArray<SettingsTabDef> {
-	return role === "account-admin" ? ADMIN_SETTINGS_TABS : USER_SETTINGS_TABS;
+	if (role === "account-admin") {
+		return [...USER_SETTINGS_TABS, ...ADMIN_SETTINGS_TABS];
+	}
+	return USER_SETTINGS_TABS;
 }
 
 export function defaultTabForRole(role: DisplayRole): SettingsTabId {
@@ -96,6 +100,14 @@ export function defaultTabForRole(role: DisplayRole): SettingsTabId {
 
 export function isTabForRole(role: DisplayRole, tab: SettingsTabId): boolean {
 	return settingsTabsForRole(role).some((t) => t.id === tab);
+}
+
+export function isAdminOnlyTab(tab: SettingsTabId): boolean {
+	return ADMIN_SETTINGS_TABS.some((t) => t.id === tab);
+}
+
+export function isUserPrefTab(tab: SettingsTabId): boolean {
+	return USER_SETTINGS_TABS.some((t) => t.id === tab);
 }
 
 export type ThemePreference = "dark" | "light" | "sepia";

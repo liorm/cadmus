@@ -28,11 +28,16 @@ function sampleDraft(
 }
 
 describe("settingsTabsForRole", () => {
-	it("returns governance tabs for account-admin", () => {
+	it("returns preference + governance tabs for account-admin", () => {
 		const tabs = settingsTabsForRole("account-admin");
-		expect(tabs.map((t) => t.id)).toEqual(ADMIN_SETTINGS_TABS.map((t) => t.id));
+		expect(tabs.map((t) => t.id)).toEqual([
+			...USER_SETTINGS_TABS.map((t) => t.id),
+			...ADMIN_SETTINGS_TABS.map((t) => t.id),
+		]);
 		expect(tabs.some((t) => t.id === "members")).toBe(true);
-		expect(tabs.some((t) => t.id === "notifications")).toBe(false);
+		expect(tabs.some((t) => t.id === "notifications")).toBe(true);
+		expect(tabs.some((t) => t.id === "theme")).toBe(true);
+		expect(tabs.some((t) => t.id === "display-name")).toBe(true);
 	});
 
 	it("returns preference tabs for user", () => {
@@ -48,6 +53,7 @@ describe("defaultTabForRole / isTabForRole", () => {
 		expect(defaultTabForRole("account-admin")).toBe("members");
 		expect(defaultTabForRole("user")).toBe("notifications");
 		expect(isTabForRole("account-admin", "providers")).toBe(true);
+		expect(isTabForRole("account-admin", "notifications")).toBe(true);
 		expect(isTabForRole("user", "providers")).toBe(false);
 		expect(isTabForRole("user", "display-name")).toBe(true);
 	});
