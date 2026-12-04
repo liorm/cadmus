@@ -33,6 +33,10 @@
 	--danger: #e5484d;
 	--ok: #3d9a5f;
 	--stream: #10131a;
+	--bubble-in: #1d212b;
+	--bubble-in-shadow:
+		inset 0 0 0 1px rgb(255 255 255 / 0.045), 0 1px 2px rgb(0 0 0 / 0.3);
+	--bubble-out-text: var(--on-accent);
 	--glow: color-mix(in oklab, var(--accent) 18%, transparent);
 	--safe-top: env(safe-area-inset-top, 0px);
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -52,6 +56,11 @@
 	--danger: #c62828;
 	--ok: #2e7d4f;
 	--stream: #f7f7f3;
+	--bubble-in: #ffffff;
+	--bubble-in-shadow:
+		inset 0 0 0 1px rgb(0 0 0 / 0.045), 0 1px 1.5px rgb(0 0 0 / 0.07);
+	/* --on-accent here is ~2.8:1 on the amber fill; message text needs AA. */
+	--bubble-out-text: #1f1708;
 	--glow: color-mix(in oklab, var(--accent) 14%, transparent);
 }
 
@@ -68,6 +77,10 @@
 	--danger: #a33b2c;
 	--ok: #3f6b45;
 	--stream: #f6efdf;
+	--bubble-in: #fffaf0;
+	--bubble-in-shadow:
+		inset 0 0 0 1px rgb(59 47 31 / 0.06), 0 1px 1.5px rgb(59 47 31 / 0.08);
+	--bubble-out-text: var(--on-accent);
 	--glow: color-mix(in oklab, var(--accent) 12%, transparent);
 }
 
@@ -254,43 +267,53 @@ textarea {
 	scrollbar-width: none;
 }
 
-/* Stream bubbles — light side inset + speech-tail for direction at narrow widths. */
+/*
+ * Stream bubbles: direction comes from alignment, a capped width that leaves
+ * open space on the far side, and a squared "mouth" corner on the sender side.
+ * Bubbles in a same-sender run also square the top sender-side corner so the
+ * run reads as one stack.
+ */
 .stream-bubble {
-	position: relative;
+	--bubble-radius: 1.25rem;
+	--bubble-mouth: 0.3125rem;
+	min-width: 0;
+	padding: 0.5rem 0.875rem;
+	border-radius: var(--bubble-radius);
+	font-size: 15px;
+	line-height: 1.45;
 }
 
 .stream-bubble--assistant {
-	margin-inline-start: 0.4rem;
-	margin-inline-end: 2.5rem;
+	max-width: min(86%, 52rem);
+	border-end-start-radius: var(--bubble-mouth);
+	background: var(--bubble-in);
+	box-shadow: var(--bubble-in-shadow);
+	color: var(--text);
 }
 
 .stream-bubble--user {
-	margin-inline-start: 2.5rem;
-	margin-inline-end: 0.4rem;
-}
-
-.stream-bubble--assistant::before,
-.stream-bubble--user::before {
-	content: "";
-	position: absolute;
-	bottom: 0.7rem;
-	width: 0.55rem;
-	height: 0.55rem;
-	transform: rotate(45deg);
-	border-radius: 1px;
-	pointer-events: none;
-}
-
-.stream-bubble--assistant::before {
-	left: -0.28rem;
-	background: var(--surface-raised);
-	border-left: 1px solid var(--border);
-	border-bottom: 1px solid var(--border);
-}
-
-.stream-bubble--user::before {
-	right: -0.28rem;
+	--on-accent: var(--bubble-out-text);
+	max-width: min(78%, 36rem);
+	border-end-end-radius: var(--bubble-mouth);
 	background: var(--accent);
+	color: var(--bubble-out-text);
+}
+
+.stream-bubble--assistant.stream-bubble--grouped {
+	border-start-start-radius: var(--bubble-mouth);
+}
+
+.stream-bubble--user.stream-bubble--grouped {
+	border-start-end-radius: var(--bubble-mouth);
+}
+
+.stream-bubble-time {
+	margin-top: 0.125rem;
+	text-align: end;
+	font-size: 11px;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+	color: color-mix(in oklab, currentColor 62%, transparent);
 }
 
 /* Stream markdown — aligned with web-app cadmus-md (#51-era patterns). */
@@ -339,6 +362,19 @@ textarea {
 	display: flex;
 	flex-direction: column;
 	gap: 0.2em;
+}
+
+/* Tailwind preflight strips list markers. */
+.cadmus-md-ul {
+	list-style: disc;
+}
+
+.cadmus-md-ol {
+	list-style: decimal;
+}
+
+.cadmus-md-li::marker {
+	color: color-mix(in oklab, currentColor 60%, transparent);
 }
 
 .cadmus-md-quote {

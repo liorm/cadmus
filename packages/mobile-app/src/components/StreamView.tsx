@@ -22,6 +22,11 @@ import {
 	transcriptToOffline,
 } from "@/lib/offline-cache";
 import { useEffectiveOffline, usePrototypeUi } from "@/lib/prototype-state";
+import {
+	layoutBubbles,
+	streamBubbleClass,
+	streamRowGapClass,
+} from "@/lib/stream-bubbles";
 import { useStreamScroll } from "@/lib/use-stream-scroll";
 
 export function StreamView({
@@ -156,7 +161,13 @@ export function StreamView({
 		postOfflineSnapshotToSw();
 	}, [activeChat, botId, chatKey, offline]);
 
+	const bubbleLayout = useMemo(
+		() => layoutBubbles(visibleMessages),
+		[visibleMessages],
+	);
+
 	const showWorking = !offline && Boolean(state?.busy);
+	const workingGrouped = visibleMessages.at(-1)?.role === "assistant";
 	const streamText = showWorking ? (state?.streamText ?? "") : "";
 	const toolCallCount = showWorking ? (state?.toolCallCount ?? 0) : 0;
 	const lastToolName = showWorking ? state?.lastToolName : undefined;
@@ -286,28 +297,28 @@ export function StreamView({
 					<div
 						ref={scrollRef}
 						onScroll={onStreamScroll}
-						className="no-scrollbar h-full space-y-3 overflow-y-auto px-4 py-4 md:px-6 lg:px-8"
+						className="no-scrollbar h-full overflow-y-auto px-3 py-4 md:px-6 lg:px-8"
 					>
-						{visibleMessages.map((msg) => {
+						{visibleMessages.map((msg, index) => {
 							const mine = msg.role === "user";
+							const { grouped, showTime } = bubbleLayout[index] ?? {
+								grouped: false,
+								showTime: Boolean(msg.at),
+							};
 							return (
 								<div
 									key={msg.id}
-									className={cn("flex", mine ? "justify-end" : "justify-start")}
+									className={cn(
+										"flex",
+										mine ? "justify-end" : "justify-start",
+										streamRowGapClass(index, grouped),
+									)}
 								>
-									<div
-										className={cn(
-											"stream-bubble min-w-0 max-w-[min(100%,42rem)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed md:max-w-[min(92%,52rem)]",
-											mine
-												? "stream-bubble--user rounded-br-md bg-accent text-on-accent"
-												: "stream-bubble--assistant rounded-bl-md border border-border bg-surface-raised text-text",
-										)}
-									>
+									<div className={streamBubbleClass(msg.role, grouped)}>
 										{msg.body.trim() ? (
 											<Markdown
 												source={msg.body}
 												variant={mine ? "onAccent" : "default"}
-												className="text-[15px]"
 											/>
 										) : null}
 										{msg.images.length > 0 ? (
@@ -324,26 +335,25 @@ export function StreamView({
 												))}
 											</div>
 										) : null}
-										{msg.at ? (
-											<div
-												className={cn(
-													"mt-1 text-[11px]",
-													mine ? "text-on-accent/70" : "text-muted",
-												)}
-											>
-												{msg.at}
-											</div>
+										{showTime ? (
+											<div className="stream-bubble-time">{msg.at}</div>
 										) : null}
 									</div>
 								</div>
 							);
 						})}
 						{showWorking ? (
-							<div className="flex justify-start">
+							<div
+								className={cn(
+									"flex justify-start",
+									streamRowGapClass(visibleMessages.length, workingGrouped),
+								)}
+							>
 								<WorkingStatus
 									streamText={streamText}
 									toolCallCount={toolCallCount}
 									lastToolName={lastToolName}
+									grouped={workingGrouped}
 								/>
 							</div>
 						) : null}
