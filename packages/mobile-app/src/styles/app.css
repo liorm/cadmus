@@ -254,7 +254,7 @@ textarea {
 	scrollbar-width: none;
 }
 
-/* Stream bubbles — light side inset + speech-tail for direction at narrow widths. */
+/* Stream bubbles — side inset + corner speech-tails (flush bottom-left / bottom-right). */
 .stream-bubble {
 	position: relative;
 }
@@ -269,27 +269,33 @@ textarea {
 	margin-inline-end: 0.4rem;
 }
 
+/*
+ * Tail is a rotated square anchored at the bubble's bottom corner.
+ * Translate outward/down from that corner so the tip sits flush with
+ * rounded-bl-md / rounded-br-md (not floating mid-side above the corner).
+ */
 .stream-bubble--assistant::before,
 .stream-bubble--user::before {
 	content: "";
 	position: absolute;
-	bottom: 0.7rem;
-	width: 0.55rem;
-	height: 0.55rem;
-	transform: rotate(45deg);
+	bottom: 0;
+	width: 0.5rem;
+	height: 0.5rem;
 	border-radius: 1px;
 	pointer-events: none;
 }
 
 .stream-bubble--assistant::before {
-	left: -0.28rem;
+	left: 0;
+	transform: translate(-45%, 28%) rotate(45deg);
 	background: var(--surface-raised);
 	border-left: 1px solid var(--border);
 	border-bottom: 1px solid var(--border);
 }
 
 .stream-bubble--user::before {
-	right: -0.28rem;
+	right: 0;
+	transform: translate(45%, 28%) rotate(45deg);
 	background: var(--accent);
 }
 
