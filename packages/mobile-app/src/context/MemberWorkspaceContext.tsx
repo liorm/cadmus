@@ -25,12 +25,23 @@ import {
 const CHAT_PREVIEW_LIMIT = 20;
 const CHAT_PAGE_LIMIT = 50;
 
+export type PendingUserMessage = {
+	id: string;
+	text: string;
+	at: number;
+};
+
 export type ChatLiveState = {
 	busy?: boolean;
 	streamText?: string;
 	lastBotText?: string;
 	lastBotAt?: number;
 	lastUserText?: string;
+	/** Optimistic outbound user bubble until transcript reloads. */
+	pendingUser?: PendingUserMessage;
+	/** Tool calls observed on the live turn (for in-progress feedback). */
+	toolCallCount?: number;
+	lastToolName?: string;
 };
 
 export type ActiveChatState = {
@@ -201,6 +212,23 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 
 	const queueTurn = useCallback(
 		(turn: OutboundTurn) => {
+			const at = Date.now();
+			setChatStates((prev) => ({
+				...prev,
+				[turn.chatKey]: {
+					...prev[turn.chatKey],
+					busy: true,
+					streamText: "",
+					toolCallCount: 0,
+					lastToolName: undefined,
+					lastUserText: turn.text,
+					pendingUser: {
+						id: turn.clientMsgId,
+						text: turn.text,
+						at,
+					},
+				},
+			}));
 			if (client.getStatus() === "connected") {
 				deliverTurn(turn);
 				return;
@@ -378,6 +406,9 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 							...current,
 							busy,
 							streamText: busy ? current?.streamText : "",
+							toolCallCount: busy ? current?.toolCallCount : 0,
+							lastToolName: busy ? current?.lastToolName : undefined,
+							pendingUser: busy ? current?.pendingUser : undefined,
 						},
 					};
 				});
@@ -400,6 +431,21 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 				});
 				return;
 			}
+			if (event.type === "turn.tool_call") {
+				setChatStates((prev) => {
+					const current = prev[event.payload.chatKey];
+					return {
+						...prev,
+						[event.payload.chatKey]: {
+							...current,
+							busy: true,
+							toolCallCount: (current?.toolCallCount ?? 0) + 1,
+							lastToolName: event.payload.toolName,
+						},
+					};
+				});
+				return;
+			}
 			if (event.type === "turn.completed") {
 				const at = Date.now();
 				setChatStates((prev) => {
@@ -411,6 +457,9 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 							...current,
 							busy: false,
 							streamText: "",
+							toolCallCount: 0,
+							lastToolName: undefined,
+							pendingUser: undefined,
 							lastBotText: failed
 								? current?.lastBotText
 								: (event.payload.text ?? current?.lastBotText),

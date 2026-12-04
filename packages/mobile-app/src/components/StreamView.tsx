@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
+import { WorkingStatus } from "@/components/WorkingStatus";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
 import { botHue, formatMessageTime } from "@/lib/bot-colors";
 import { cn } from "@/lib/cn";
@@ -78,7 +79,18 @@ export function StreamView({
 					at: m.at ?? "",
 				}));
 		}
-		if (activeChat.chatKey !== chatKey) return [];
+		if (activeChat.chatKey !== chatKey) {
+			const pending = state?.pendingUser;
+			if (!pending) return [];
+			return [
+				{
+					id: pending.id,
+					role: "user",
+					body: pending.text,
+					at: formatMessageTime(pending.at),
+				},
+			];
+		}
 		const rows: Bubble[] = [];
 		for (const m of activeChat.messages) {
 			if (!m.visibleToUser || !m.text.trim()) continue;
@@ -90,8 +102,27 @@ export function StreamView({
 				at: formatMessageTime(m.timestamp),
 			});
 		}
+		const pending = state?.pendingUser;
+		if (pending) {
+			const already =
+				rows.some((r) => r.id === pending.id) ||
+				rows.some(
+					(r) =>
+						r.role === "user" &&
+						r.body === pending.text &&
+						r === rows[rows.length - 1],
+				);
+			if (!already) {
+				rows.push({
+					id: pending.id,
+					role: "user",
+					body: pending.text,
+					at: formatMessageTime(pending.at),
+				});
+			}
+		}
 		return rows;
-	}, [activeChat, cachedMessages, chatKey, offline]);
+	}, [activeChat, cachedMessages, chatKey, offline, state?.pendingUser]);
 
 	useEffect(() => {
 		setDraftMsg("");
@@ -121,14 +152,17 @@ export function StreamView({
 
 	const send = () => {
 		const text = draftMsg.trim();
-		if (!text || offline || !bot) return;
+		if (!text || offline || !bot || state?.busy) return;
 		const clientMsgId = crypto.randomUUID();
 		noteUserText(chatKey, text);
 		queueTurn({ chatKey, text, clientMsgId });
 		setDraftMsg("");
 	};
 
-	const streamText = !offline && state?.busy ? state.streamText : "";
+	const showWorking = !offline && Boolean(state?.busy);
+	const streamText = showWorking ? (state?.streamText ?? "") : "";
+	const toolCallCount = showWorking ? (state?.toolCallCount ?? 0) : 0;
+	const lastToolName = showWorking ? state?.lastToolName : undefined;
 
 	return (
 		<div className="anim-push-in relative flex h-full w-full min-w-0 flex-1 flex-col bg-stream/40">
@@ -223,14 +257,13 @@ export function StreamView({
 							</div>
 						);
 					})}
-					{streamText ? (
+					{showWorking ? (
 						<div className="flex justify-start">
-							<div className="max-w-[min(100%,42rem)] rounded-2xl rounded-bl-md border border-border bg-surface-raised px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-text md:max-w-[min(92%,52rem)]">
-								{streamText}
-								<span className="ml-1 inline-block animate-pulse text-muted">
-									▍
-								</span>
-							</div>
+							<WorkingStatus
+								streamText={streamText}
+								toolCallCount={toolCallCount}
+								lastToolName={lastToolName}
+							/>
 						</div>
 					) : null}
 				</div>
@@ -263,7 +296,12 @@ export function StreamView({
 					<button
 						type="button"
 						onClick={send}
-						disabled={offline || blockedOffline || !draftMsg.trim()}
+						disabled={
+							offline ||
+							blockedOffline ||
+							!draftMsg.trim() ||
+							Boolean(state?.busy)
+						}
 						className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent transition enabled:hover:brightness-105 disabled:opacity-40"
 						aria-label="Send"
 					>
