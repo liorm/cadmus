@@ -1,27 +1,25 @@
 import { RefreshCw, Wifi, WifiOff } from "lucide-react";
 import { useState } from "react";
 import { useConnectionStatus } from "@/context/ConnectionStatusContext";
-import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
 
 /**
  * Light offline / reconnect affordance while cached bots & streams are shown.
  * Phase comes from the shared ConnectionStatusProvider (30s debounce).
  */
 export function OfflineBar() {
-	const { client, refreshDirectory } = useMemberWorkspace();
-	const { connectionStatus, browserOnline, showLost, showBackOnline } =
-		useConnectionStatus();
+	const {
+		connectionStatus,
+		browserOnline,
+		showLost,
+		showBackOnline,
+		reconnect,
+	} = useConnectionStatus();
 	const [retrying, setRetrying] = useState(false);
 
 	const retry = () => {
 		if (retrying) return;
 		setRetrying(true);
-		try {
-			client.connectWebSocket();
-			void refreshDirectory().finally(() => setRetrying(false));
-		} catch {
-			setRetrying(false);
-		}
+		void reconnect().finally(() => setRetrying(false));
 	};
 
 	if (showBackOnline) {
