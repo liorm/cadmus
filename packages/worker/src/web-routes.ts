@@ -18,9 +18,13 @@ export const SESSION_HINT_PATH = "/";
  * Content-Security-Policy applied to Worker-served HTML documents (Cloudflare
  * Static Assets `_headers` is not applied to `env.ASSETS.fetch()` responses).
  * Kept in lockstep with `packages/web-app/public/_headers` (enforced by test).
+ *
+ * `manifest-src 'self'` is required: with `default-src 'none'`, Chrome blocks
+ * `<link rel="manifest">` fetches and fails PWA installability
+ * (`manifest-parsing-or-network-error` / `no-manifest`).
  */
 export const WEB_HTML_CSP =
-	"default-src 'none'; script-src 'self' 'sha256-ju9Bcp5J4voBN4+1tq2r4ccodPkoNuEjg3kxpbPAfVs=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+	"default-src 'none'; script-src 'self' 'sha256-ju9Bcp5J4voBN4+1tq2r4ccodPkoNuEjg3kxpbPAfVs=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 
 export function sessionHintCookieHeader(tokens: SessionTokens): string {
 	const maxAge = Math.max(

@@ -93,6 +93,9 @@ describe("public/_headers (static assets, not applied to Worker responses)", () 
 
 	test("the other fetch directives stay narrow", () => {
 		expect(directive("connect-src")).toBe("connect-src 'self'");
+		// Chrome installability fetches /app/manifest.webmanifest; without
+		// manifest-src, default-src 'none' blocks it (manifest-parsing-or-network-error).
+		expect(directive("manifest-src")).toBe("manifest-src 'self'");
 		expect(directive("form-action")).toBe("form-action 'self'");
 		expect(directive("font-src")).toBe("font-src 'self'");
 		expect(directive("style-src")).toBe("style-src 'self' 'unsafe-inline'");
