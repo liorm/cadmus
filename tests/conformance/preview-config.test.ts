@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { APP_STATIC_ASSET_PATHS } from "../../packages/worker/src/web-routes";
 
 const repoRoot = resolve(__dirname, "../..");
 const PRODUCTION_D1_ID = "6149a8ca-f5f8-4040-bca9-c8f03a6fc402";
@@ -78,6 +79,15 @@ describe("wrangler preview config", () => {
 			readFileSync(resolve(repoRoot, "package.json"), "utf8"),
 		);
 		expect(pkg.scripts["deploy:preview"]).toBe("wrangler preview");
+	});
+
+	it("excludes mobile PWA shell files from run_worker_first so Static Assets serve them", () => {
+		const runWorkerFirst = config.assets.run_worker_first as string[];
+		expect(runWorkerFirst).toContain("/app/*");
+		expect(runWorkerFirst).toContain("!/app/assets/*");
+		for (const path of APP_STATIC_ASSET_PATHS) {
+			expect(runWorkerFirst, path).toContain(`!${path}`);
+		}
 	});
 
 	it("ensures KV namespace bindings (if defined) have isolated preview namespaces", () => {

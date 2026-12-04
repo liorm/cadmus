@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { Env } from "../../src/types.js";
 import {
+	APP_STATIC_ASSET_PATHS,
 	clearSessionHintCookieHeader,
 	handleWebRoute,
 	SESSION_HINT_COOKIE,
@@ -21,7 +22,26 @@ function mockAssetsEnv(): {
 				const req =
 					input instanceof Request ? input : new Request(String(input));
 				fetched.push({ method: req.method, url: req.url });
-				return new Response(`<html>${new URL(req.url).pathname}</html>`, {
+				const pathname = new URL(req.url).pathname;
+				if (pathname.endsWith(".webmanifest")) {
+					return new Response('{"name":"Cadmus"}', {
+						status: 200,
+						headers: { "content-type": "application/manifest+json" },
+					});
+				}
+				if (pathname.endsWith(".js")) {
+					return new Response("/* sw */", {
+						status: 200,
+						headers: { "content-type": "application/javascript" },
+					});
+				}
+				if (pathname.endsWith(".png") || pathname.endsWith(".svg")) {
+					return new Response("icon", {
+						status: 200,
+						headers: { "content-type": "image/png" },
+					});
+				}
+				return new Response(`<html>${pathname}</html>`, {
 					status: 200,
 					headers: { "content-type": "text/html; charset=utf-8" },
 				});
@@ -137,6 +157,39 @@ describe("handleWebRoute", () => {
 		expect(res?.status).toBe(200);
 		expect(fetched).toEqual([
 			{ method: "GET", url: "https://example.com/login/assets/login-abc.js" },
+		]);
+	});
+
+	it("serves mobile PWA shell assets from ASSETS without session cookie or SPA HTML", async () => {
+		const { env, fetched } = mockAssetsEnv();
+		expect(APP_STATIC_ASSET_PATHS.size).toBeGreaterThan(0);
+		for (const path of APP_STATIC_ASSET_PATHS) {
+			fetched.length = 0;
+			const url = new URL(`https://example.com${path}`);
+			const res = await handleWebRoute(new Request(url), url, env);
+			expect(res?.status, path).toBe(200);
+			expect(res?.headers.get("content-type"), path).not.toContain("text/html");
+			expect(await res?.text(), path).not.toContain("<html>");
+			expect(fetched, path).toEqual([
+				{ method: "GET", url: `https://example.com${path}` },
+			]);
+		}
+	});
+
+	it("still SPA-serves unknown /app routes as HTML when signed in", async () => {
+		const { env, fetched } = mockAssetsEnv();
+		const url = new URL("https://example.com/app/bots/demo");
+		const res = await handleWebRoute(
+			new Request(url, {
+				headers: { cookie: `${SESSION_HINT_COOKIE}=1` },
+			}),
+			url,
+			env,
+		);
+		expect(res?.status).toBe(200);
+		expect(await res?.text()).toBe("<html>/app/index.html</html>");
+		expect(fetched).toEqual([
+			{ method: "GET", url: "https://example.com/app/index.html" },
 		]);
 	});
 

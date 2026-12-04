@@ -97,6 +97,46 @@ function redirectResponse(location: string): Response {
 	});
 }
 
+/**
+ * Public `/app` shell files from `@cadmus/mobile-app/public` (manifest, SW,
+ * icons). These must be served as real static assets — never SPA HTML and
+ * never gated behind `SESSION_HINT_COOKIE` — or Chrome installability fails
+ * (invalid manifest MIME, SW script is HTML, icons 404/HTML).
+ *
+ * Keep in sync with `assets.run_worker_first` negations in `wrangler.jsonc`.
+ */
+export const APP_STATIC_ASSET_PATHS: ReadonlySet<string> = new Set([
+	"/app/manifest.webmanifest",
+	"/app/sw.js",
+	"/app/icon.svg",
+	"/app/icon-192.png",
+	"/app/icon-512.png",
+	"/app/icon-512-maskable.png",
+	"/app/apple-touch-icon.png",
+]);
+
+function isStaticWebAssetPath(pathname: string): boolean {
+	return (
+		pathname.startsWith("/login/assets/") ||
+		pathname.startsWith("/app/assets/") ||
+		pathname.startsWith("/admin/assets/") ||
+		APP_STATIC_ASSET_PATHS.has(pathname)
+	);
+}
+
+async function serveStaticAsset(
+	request: Request,
+	env: Env,
+): Promise<Response> {
+	if (!env.ASSETS) {
+		return new Response("Not found", {
+			status: 404,
+			headers: { "cache-control": "no-store" },
+		});
+	}
+	return env.ASSETS.fetch(request);
+}
+
 async function serveHtmlAsset(
 	request: Request,
 	url: URL,
@@ -154,18 +194,8 @@ export async function handleWebRoute(
 		return redirectResponse(`/login${suffix}${search}`);
 	}
 
-	if (
-		pathname.startsWith("/login/assets/") ||
-		pathname.startsWith("/app/assets/") ||
-		pathname.startsWith("/admin/assets/")
-	) {
-		if (!env.ASSETS) {
-			return new Response("Not found", {
-				status: 404,
-				headers: { "cache-control": "no-store" },
-			});
-		}
-		return env.ASSETS.fetch(request);
+	if (isStaticWebAssetPath(pathname)) {
+		return serveStaticAsset(request, env);
 	}
 
 	if (pathname === "/login" || pathname.startsWith("/login/")) {
