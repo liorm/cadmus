@@ -2,7 +2,9 @@ import {
 	createRootRoute,
 	createRoute,
 	createRouter,
+	Navigate,
 	Outlet,
+	redirect,
 } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { PrototypeDock } from "@/components/PrototypeDock";
@@ -36,14 +38,28 @@ const botStreamRoute = createRoute({
 	path: "/bots/$botId",
 });
 
+/**
+ * Catch-all under `/app`: unknown client paths (e.g. legacy `/app/bot/:id`)
+ * replace-navigate to the member home instead of TanStack's "Not Found".
+ * Worker already SPA-serves `/app/index.html` for these URLs.
+ */
+const unknownAppRoute = createRoute({
+	getParentRoute: () => appRoute,
+	path: "/$",
+	beforeLoad: () => {
+		throw redirect({ to: "/", replace: true });
+	},
+});
+
 const routeTree = rootRoute.addChildren([
-	appRoute.addChildren([botsIndexRoute, botStreamRoute]),
+	appRoute.addChildren([botsIndexRoute, botStreamRoute, unknownAppRoute]),
 ]);
 
 export const router = createRouter({
 	routeTree,
 	basepath: "/app",
 	defaultPreload: "intent",
+	defaultNotFoundComponent: () => <Navigate to="/" replace />,
 });
 
 declare module "@tanstack/react-router" {
