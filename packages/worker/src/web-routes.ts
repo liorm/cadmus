@@ -124,10 +124,7 @@ function isStaticWebAssetPath(pathname: string): boolean {
 	);
 }
 
-async function serveStaticAsset(
-	request: Request,
-	env: Env,
-): Promise<Response> {
+async function serveStaticAsset(request: Request, env: Env): Promise<Response> {
 	if (!env.ASSETS) {
 		return new Response("Not found", {
 			status: 404,
