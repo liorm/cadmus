@@ -39,7 +39,7 @@ export function WorkingStatus({
 			aria-live="polite"
 			aria-label={toolsLabel ? `${phrase}. ${toolsLabel}` : phrase}
 			className={cn(
-				"max-w-[min(100%,42rem)] rounded-2xl rounded-bl-md border border-border bg-surface-raised px-3.5 py-2.5 text-[15px] leading-relaxed text-text md:max-w-[min(92%,52rem)]",
+				"stream-bubble stream-bubble--assistant max-w-[min(100%,42rem)] rounded-2xl rounded-bl-md border border-border bg-surface-raised px-3.5 py-2.5 text-[15px] leading-relaxed text-text md:max-w-[min(92%,52rem)]",
 				className,
 			)}
 		>
