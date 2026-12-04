@@ -1,6 +1,6 @@
 import { useRouterState } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BotList } from "@/components/BotList";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
 import { OfflineBar } from "@/components/OfflineBar";
@@ -43,11 +43,9 @@ export function AppShell() {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
 	const activeBotId = activeBotFromPath(pathname);
 	const onBot = Boolean(activeBotId);
-	const [botPanelOpen, setBotPanelOpen] = useState(true);
-
-	useEffect(() => {
-		setBotPanelOpen(true);
-	}, [activeBotId]);
+	/** When set to the active bot id, the tablet right panel is hidden. */
+	const [hiddenBotPanelId, setHiddenBotPanelId] = useState<string | null>(null);
+	const botPanelOpen = Boolean(activeBotId) && hiddenBotPanelId !== activeBotId;
 
 	return (
 		<div className="flex h-dvh flex-col">
@@ -95,7 +93,7 @@ export function AppShell() {
 							botId={activeBotId}
 							showBack
 							botPanelHidden={!botPanelOpen}
-							onShowBotPanel={() => setBotPanelOpen(true)}
+							onShowBotPanel={() => setHiddenBotPanelId(null)}
 						/>
 					) : (
 						<div className="hidden w-full flex-1 flex-col items-center justify-center gap-2 p-8 text-center md:flex">
@@ -115,7 +113,7 @@ export function AppShell() {
 					<aside className="hidden min-h-0 w-[18rem] shrink-0 border-l border-border md:flex lg:w-[20rem]">
 						<BotSettingsPanel
 							botId={activeBotId}
-							onHide={() => setBotPanelOpen(false)}
+							onHide={() => setHiddenBotPanelId(activeBotId)}
 						/>
 					</aside>
 				) : null}
