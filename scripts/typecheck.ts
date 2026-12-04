@@ -25,6 +25,11 @@ const projects: Project[] = [
 		weight: 70,
 	},
 	{
+		name: "mobile-app",
+		cmd: ["bun", "run", "--cwd", "packages/mobile-app", "typecheck"],
+		weight: 40,
+	},
+	{
 		name: "login-app",
 		cmd: ["bun", "run", "--cwd", "packages/login-app", "typecheck"],
 		weight: 20,

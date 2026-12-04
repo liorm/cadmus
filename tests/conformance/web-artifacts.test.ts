@@ -34,7 +34,7 @@ describe("split web artifacts conformance (issue #107)", () => {
 		expect(WEB_HTML_CSP).toBe(headersCsp());
 	});
 
-	it("covers inline script hashes for both login-app and web-app in CSP", () => {
+	it("covers inline script hashes for login-app and web-app in CSP", () => {
 		const csp = headersCsp();
 		for (const file of [
 			"packages/login-app/index.html",
@@ -46,6 +46,10 @@ describe("split web artifacts conformance (issue #107)", () => {
 				expect(csp, `${file} ${hash}`).toContain(hash);
 			}
 		}
+		// mobile-app has no inline scripts today; still assert the source exists.
+		expect(
+			existsSync(resolve(repoRoot, "packages/mobile-app/index.html")),
+		).toBe(true);
 	});
 
 	it("keeps @cadmus/login-app free of main-app dependencies", () => {
@@ -75,22 +79,33 @@ describe("split web artifacts conformance (issue #107)", () => {
 
 	const assembledLogin = resolve(repoRoot, "dist/web/login/index.html");
 	const assembledApp = resolve(repoRoot, "dist/web/app/index.html");
+	const assembledAdmin = resolve(repoRoot, "dist/web/admin/index.html");
 
-	it.skipIf(!existsSync(assembledLogin) || !existsSync(assembledApp))(
-		"keeps assembled login and app artifacts strictly isolated",
-		() => {
-			const loginHtml = read("dist/web/login/index.html");
-			const appHtml = read("dist/web/app/index.html");
-			expect(loginHtml).toContain("/login/assets/");
-			expect(loginHtml).not.toContain("/app/assets/");
-			expect(appHtml).toContain("/app/assets/");
-			expect(appHtml).not.toContain("/login/assets/");
-			for (const hash of inlineScriptHashes(loginHtml)) {
-				expect(WEB_HTML_CSP).toContain(hash);
-			}
-			for (const hash of inlineScriptHashes(appHtml)) {
-				expect(WEB_HTML_CSP).toContain(hash);
-			}
-		},
-	);
+	it.skipIf(
+		!existsSync(assembledLogin) ||
+			!existsSync(assembledApp) ||
+			!existsSync(assembledAdmin),
+	)("keeps assembled login, app, and admin artifacts strictly isolated", () => {
+		const loginHtml = read("dist/web/login/index.html");
+		const appHtml = read("dist/web/app/index.html");
+		const adminHtml = read("dist/web/admin/index.html");
+		expect(loginHtml).toContain("/login/assets/");
+		expect(loginHtml).not.toContain("/app/assets/");
+		expect(loginHtml).not.toContain("/admin/assets/");
+		expect(appHtml).toContain("/app/assets/");
+		expect(appHtml).not.toContain("/login/assets/");
+		expect(appHtml).not.toContain("/admin/assets/");
+		expect(adminHtml).toContain("/admin/assets/");
+		expect(adminHtml).not.toContain("/login/assets/");
+		expect(adminHtml).not.toContain("/app/assets/");
+		for (const hash of inlineScriptHashes(loginHtml)) {
+			expect(WEB_HTML_CSP).toContain(hash);
+		}
+		for (const hash of inlineScriptHashes(appHtml)) {
+			expect(WEB_HTML_CSP).toContain(hash);
+		}
+		for (const hash of inlineScriptHashes(adminHtml)) {
+			expect(WEB_HTML_CSP).toContain(hash);
+		}
+	});
 });

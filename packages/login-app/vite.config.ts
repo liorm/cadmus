@@ -31,6 +31,9 @@ export default defineConfig(({ mode }) => {
 						ws: true,
 					},
 				"^/app(?:/.*)?$": {
+					target: "http://localhost:5176",
+				},
+				"^/admin(?:/.*)?$": {
 					target: "http://localhost:5174",
 				},
 			},

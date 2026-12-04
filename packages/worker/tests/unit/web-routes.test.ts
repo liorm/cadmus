@@ -32,13 +32,16 @@ function mockAssetsEnv(): {
 }
 
 describe("web-routes helpers", () => {
-	it("sanitizes /app next paths and rejects external or non-app paths", () => {
+	it("sanitizes /app and /admin next paths and rejects external paths", () => {
 		expect(sanitizeAppNextPath("/app")).toBe("/app");
 		expect(sanitizeAppNextPath("/app/")).toBe("/app/");
 		expect(sanitizeAppNextPath("/app/chat/abc?view=raw")).toBe(
 			"/app/chat/abc?view=raw",
 		);
+		expect(sanitizeAppNextPath("/admin")).toBe("/admin");
+		expect(sanitizeAppNextPath("/admin/system")).toBe("/admin/system");
 		expect(sanitizeAppNextPath("/app-evil")).toBeUndefined();
+		expect(sanitizeAppNextPath("/admin-evil")).toBeUndefined();
 		expect(sanitizeAppNextPath("/login")).toBeUndefined();
 		expect(sanitizeAppNextPath("//evil.example/app")).toBeUndefined();
 		expect(sanitizeAppNextPath("https://evil.example/app")).toBeUndefined();
@@ -48,9 +51,10 @@ describe("web-routes helpers", () => {
 		expect(sanitizeAppNextPath(null)).toBeUndefined();
 	});
 
-	it("sanitizes Google returnTo to /app/* or /login/device only", () => {
+	it("sanitizes Google returnTo to /app/*, /admin/*, or /login/device only", () => {
 		expect(sanitizeGoogleReturnTo("/login/device")).toBe("/login/device");
 		expect(sanitizeGoogleReturnTo("/app/settings")).toBe("/app/settings");
+		expect(sanitizeGoogleReturnTo("/admin/system")).toBe("/admin/system");
 		expect(sanitizeGoogleReturnTo("/login/device?code=1")).toBeUndefined();
 		expect(sanitizeGoogleReturnTo("/login")).toBeUndefined();
 		expect(sanitizeGoogleReturnTo("https://evil.example")).toBeUndefined();
@@ -64,10 +68,10 @@ describe("web-routes helpers", () => {
 			accessExpiresAt: Date.now() + 60_000,
 			refreshExpiresAt: Date.now() + 3600_000,
 		});
-		expect(header).toContain(`${SESSION_HINT_COOKIE}=1; Path=/app;`);
+		expect(header).toContain(`${SESSION_HINT_COOKIE}=1; Path=/;`);
 		expect(header).toContain("HttpOnly; Secure; SameSite=Lax;");
 		expect(clearSessionHintCookieHeader()).toBe(
-			`${SESSION_HINT_COOKIE}=; Path=/app; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+			`${SESSION_HINT_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
 		);
 	});
 });
@@ -108,7 +112,25 @@ describe("handleWebRoute", () => {
 		]);
 	});
 
-	it("passes /login/assets/* and /app/assets/* through to env.ASSETS", async () => {
+	it("serves /admin/index.html with CSP when SESSION_HINT_COOKIE=1 is present", async () => {
+		const { env, fetched } = mockAssetsEnv();
+		const url = new URL("https://example.com/admin/system");
+		const res = await handleWebRoute(
+			new Request(url, {
+				headers: { cookie: `${SESSION_HINT_COOKIE}=1` },
+			}),
+			url,
+			env,
+		);
+		expect(res?.status).toBe(200);
+		expect(res?.headers.get("content-security-policy")).toBe(WEB_HTML_CSP);
+		expect(await res?.text()).toBe("<html>/admin/index.html</html>");
+		expect(fetched).toEqual([
+			{ method: "GET", url: "https://example.com/admin/index.html" },
+		]);
+	});
+
+	it("passes /login/assets/*, /app/assets/*, and /admin/assets/* through to env.ASSETS", async () => {
 		const { env, fetched } = mockAssetsEnv();
 		const url = new URL("https://example.com/login/assets/login-abc.js");
 		const res = await handleWebRoute(new Request(url), url, env);

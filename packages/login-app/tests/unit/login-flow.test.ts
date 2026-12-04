@@ -8,14 +8,18 @@ import {
 } from "../../src/lib/login-flow";
 
 describe("sanitizeNextPath", () => {
-	it("accepts /app paths with search and hash", () => {
+	it("accepts /app and /admin paths with search and hash", () => {
 		expect(sanitizeNextPath("/app")).toBe("/app");
 		expect(sanitizeNextPath("/app/chat/abc?view=raw#bottom")).toBe(
 			"/app/chat/abc?view=raw#bottom",
 		);
+		expect(sanitizeNextPath("/admin")).toBe("/admin");
+		expect(sanitizeNextPath("/admin/system/tenants")).toBe(
+			"/admin/system/tenants",
+		);
 	});
 
-	it("rejects open-redirect and non-/app targets", () => {
+	it("rejects open-redirect and non-SPA targets", () => {
 		for (const bad of [
 			null,
 			undefined,
@@ -23,6 +27,7 @@ describe("sanitizeNextPath", () => {
 			"/",
 			"/login",
 			"/app-evil",
+			"/admin-evil",
 			"//evil.example/app",
 			"https://evil.example/app",
 			"javascript:alert(1)",
@@ -61,14 +66,26 @@ describe("hatChoices", () => {
 });
 
 describe("buildGoogleStartUrl", () => {
-	it("omits query params for plain default login", () => {
+	it("sends member autoRole for plain default /app login", () => {
 		expect(
 			buildGoogleStartUrl({
 				chooseRole: false,
 				deviceCode: null,
 				next: "/app",
 			}),
-		).toBe("/api/auth/login/google/start");
+		).toBe("/api/auth/login/google/start?autoRole=account-admin&autoRole=user");
+	});
+
+	it("sends ops autoRole and returnTo for /admin", () => {
+		expect(
+			buildGoogleStartUrl({
+				chooseRole: false,
+				deviceCode: null,
+				next: "/admin",
+			}),
+		).toBe(
+			"/api/auth/login/google/start?autoRole=super-admin&returnTo=%2Fadmin",
+		);
 	});
 
 	it("includes chooseRole=1 and deep /app returnTo when requested", () => {

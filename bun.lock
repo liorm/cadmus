@@ -73,6 +73,27 @@
         "vite": "^6.2.0",
       },
     },
+    "packages/mobile-app": {
+      "name": "@cadmus/mobile-app",
+      "version": "0.1.0",
+      "dependencies": {
+        "@cadmus/contract": "workspace:*",
+        "@tanstack/react-router": "^1.132.0",
+        "clsx": "^2.1.1",
+        "lucide-react": "^0.544.0",
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0",
+      },
+      "devDependencies": {
+        "@tailwindcss/vite": "^4.1.14",
+        "@types/react": "^19.0.0",
+        "@types/react-dom": "^19.0.0",
+        "@vitejs/plugin-react": "^4.3.4",
+        "tailwindcss": "^4.1.14",
+        "typescript": "^5.9.3",
+        "vite": "^6.2.0",
+      },
+    },
     "packages/web-app": {
       "name": "@cadmus/web-app",
       "version": "0.1.0",
@@ -245,6 +266,8 @@
     "@cadmus/daemon": ["@cadmus/daemon@workspace:packages/daemon"],
 
     "@cadmus/login-app": ["@cadmus/login-app@workspace:packages/login-app"],
+
+    "@cadmus/mobile-app": ["@cadmus/mobile-app@workspace:packages/mobile-app"],
 
     "@cadmus/web-app": ["@cadmus/web-app@workspace:packages/web-app"],
 
@@ -1427,6 +1450,8 @@
     "@babel/code-frame/js-tokens": ["js-tokens@4.0.0", "", {}, "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ=="],
 
     "@cadmus/login-app/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
+
+    "@cadmus/mobile-app/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 
     "@cadmus/web-app/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 

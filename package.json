@@ -9,7 +9,7 @@
 	],
 	"scripts": {
 		"build": "bun run web:build",
-		"web:build": "bun run login-app:build && bun run web-app:build && bun scripts/assemble-web.ts",
+		"web:build": "bun run login-app:build && bun run mobile-app:build && bun run web-app:build && bun scripts/assemble-web.ts",
 		"dev": "bun scripts/dev.ts",
 		"dev:setup": "bun scripts/setup-dev.ts",
 		"deploy": "wrangler deploy --keep-vars",
@@ -30,6 +30,9 @@
 		"login-app:test": "bun run --cwd packages/login-app test",
 		"web-app:dev": "bun run --cwd packages/web-app dev",
 		"web-app:build": "bun run --cwd packages/web-app build",
+		"mobile-app:dev": "bun run --cwd packages/mobile-app dev",
+		"mobile-app:build": "bun run --cwd packages/mobile-app build",
+		"mobile-app:preview": "bun run --cwd packages/mobile-app preview",
 		"test:ui": "bun run --cwd packages/web-app test:ui",
 		"web-app:screens": "bun run --cwd packages/web-app screens",
 		"coverage:web-app": "CADMUS_COVERAGE=1 bun run test:ui",

@@ -1,0 +1,60 @@
+# `@cadmus/mobile-app` — member PWA (#52)
+
+Member + account-admin PWA at `/app`. **Assemble** owns the dev proxy; this package is the Vite app.
+
+## Run
+
+From repo root (after `bun install`):
+
+```bash
+bun run mobile-app:dev
+```
+
+Open **http://localhost:5176/app/** (Vite redirects `/` → `/app/`).
+
+With assemble + worker + login-app up, API routes proxy to the worker, `/login` to login-app, `/admin` to web-app.
+
+```bash
+bun run --cwd packages/mobile-app dev
+```
+
+## M3 — SessionBoot (live auth)
+
+- `src/lib/session.ts` — refresh cookie exchange, `buildLoginRedirectUrl` for `/app` paths, in-memory `onSessionTokens` + `refreshSession`.
+- `src/context/SessionContext.tsx` — `SessionBoot` + `useSession`; unauthenticated or provisional sessions redirect to shared `/login?next=…` before the router mounts.
+- `main.tsx` wraps the router in `SessionBoot` → `MemberWorkspaceProvider`.
+- No in-app prototype sign-in in production. `/app/login` route removed; use shared login only.
+- **DEV:** `PrototypeDock` can simulate offline and override displayed hat for settings comparison.
+
+## M4 — Member workspace (live bots + stream)
+
+- `src/context/MemberWorkspaceContext.tsx` — lean `CadmusClient` (`useTickets: true`), `bot.list` / `chat.get` / `turn.submit`, WebSocket `turn.delta` / `turn.completed` / `chat.state`, token refresh loop → `client.setToken`.
+- **BotList** — live `BotRecord` rows + chat previews from `chatStates`; offline reads `offline-cache`.
+- **StreamView** — `loadBotChat`, plain-text bubbles, live `streamText`, `queueTurn` send; caches transcript when online.
+- **Identity / settings** — real `principal` from session; sign-out calls `/api/auth/session/logout` then `/login?next=/app`.
+
+## Flows
+
+1. Open `/app/` → SessionBoot refresh + whoami → bots list.
+2. Tap bot → stream loads `chat.get`; send submits `turn.submit`; deltas stream in the header state.
+3. Sign out from settings → shared login.
+4. Offline (browser offline, disconnected socket, or DEV dock) → cached bots/last stream.
+
+## M5 — Scaffold hardening
+
+- Google Fonts removed; CSS uses system stacks so Worker CSP `font-src 'self'` stays intact.
+- Super-admin sessions redirect to `/admin/` from SessionBoot.
+- Offline cache stores live bot rows + transcript messages; SW still receives `CACHE_OFFLINE_DATA`.
+- Assemble smoke covered by `tests/conformance/web-artifacts.test.ts` (login + app + admin).
+- Playwright member suite migration **not** in this PR (parked web-app flows still target legacy paths) — leftover.
+
+## Gaps (later)
+
+- Tool cards, markdown rendering, compaction UI, family CRUD, bot create/edit against worker.
+- Unread badges / last-seen (currently preview text only).
+- Playwright member smoke under `packages/mobile-app/tests`.
+- Richer PWA install teach-in.
+
+## Boundaries
+
+`mobile-app` imports only `@cadmus/contract/{types,routes,tools,client}` plus local session/UI helpers (mirrors login-app patterns).

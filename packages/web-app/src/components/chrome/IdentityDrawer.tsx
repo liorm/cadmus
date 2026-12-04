@@ -22,6 +22,7 @@ import {
 	Users,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { EnvsPanel } from "@/components/chrome/EnvsPanel";
 import { PersonaBadge } from "@/components/chrome/PersonaBadge";
 import {
 	SettingsDialog,
@@ -47,7 +48,6 @@ import {
 import { selectAccount, signOut } from "@/lib/session";
 import { orderSessions } from "@/lib/session-order";
 import { cn } from "@/lib/utils";
-import { EnvsPanel } from "@/surfaces/user/EnvsPage";
 import { getTheme, setTheme, THEMES, type ThemeName } from "@/theme/theme";
 
 type SettingsTabId =

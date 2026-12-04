@@ -13,16 +13,16 @@ export default defineConfig(({ mode }) => {
 		.filter(Boolean);
 
 	return {
-		base: "/app/",
+		base: "/admin/",
 		plugins: [
 			{
-				name: "redirect-root-to-app",
+				name: "redirect-root-to-admin",
 				configureServer(server) {
 					server.middlewares.use((req, res, next) => {
 						if (req.url === "/" || req.url?.startsWith("/?")) {
 							const query = req.url.slice(1);
 							res.statusCode = 302;
-							res.setHeader("Location", `/app/${query}`);
+							res.setHeader("Location", `/admin/${query}`);
 							res.end();
 							return;
 						}
@@ -67,6 +67,9 @@ export default defineConfig(({ mode }) => {
 					},
 				"^/(?:login|sign-in)(?:/.*)?$": {
 					target: "http://localhost:5175",
+				},
+				"^/app(?:/.*)?$": {
+					target: "http://localhost:5176",
 				},
 			},
 		},

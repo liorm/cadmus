@@ -556,7 +556,7 @@ describe("Google sign-in (issue #3 phase 3b, mocked Google)", () => {
 		expect(prov.location).toBe("/login?next=%2Fapp%2Fchat%2Fabc%3Fview%3Draw");
 		expect(
 			prov.setCookies.some((c) =>
-				c.includes("__Secure-cadmus_signed_in=; Path=/app"),
+				c.includes("__Secure-cadmus_signed_in=; Path=/"),
 			),
 		).toBe(true);
 
@@ -579,7 +579,7 @@ describe("Google sign-in (issue #3 phase 3b, mocked Google)", () => {
 		expect(fullDev.location).toBe("/login/device");
 		expect(
 			fullDev.setCookies.some((c) =>
-				c.includes("__Secure-cadmus_signed_in=1; Path=/app"),
+				c.includes("__Secure-cadmus_signed_in=1; Path=/"),
 			),
 		).toBe(true);
 

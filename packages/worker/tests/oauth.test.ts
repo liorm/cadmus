@@ -329,7 +329,7 @@ describe("Generic OAuth Protocol & xAI Device Code Flow", () => {
 			return originalFetch(input, init);
 		};
 
-		const redirectUri = "https://cadmus.example/app/admin/providers";
+		const redirectUri = "https://cadmus.example/app/oauth/callback";
 		const startRes = await sendRpc<{ flow: OAuthFlowRecord }>(
 			"account.credentials.oauth.start",
 			{ providerId: "openrouter", redirectUri },

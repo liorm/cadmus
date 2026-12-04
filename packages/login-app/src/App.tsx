@@ -158,9 +158,15 @@ export function App() {
 
 	useEffect(() => {
 		if (stage === "redirect-app") {
-			window.location.replace(next);
+			// Ops hat with no explicit deep link lands on `/admin`; member stays `/app`.
+			const dest =
+				session.principal?.role === "super-admin" &&
+				(next === "/app" || next === "/app/")
+					? "/admin/"
+					: next;
+			window.location.replace(dest);
 		}
-	}, [stage, next]);
+	}, [stage, next, session.principal?.role]);
 
 	if (stage === "loading" || stage === "redirect-app") {
 		return null;

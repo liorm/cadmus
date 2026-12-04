@@ -53,8 +53,8 @@ describe("cookie reads are confined (issue #3 phase 8, L159)", () => {
 		// The only Cookie-header read is readCookie in auth.ts. auth-routes.ts
 		// calls it for the two OAuth state cookies and the refresh cookie.
 		// auth.ts also calls it once, for the retired cadmus_session credential.
-		// web-routes.ts calls it once for the non-credential SESSION_HINT_COOKIE
-		// on GET/HEAD /app* HTML navigations (strictly for 302 -> /login gating).
+		// web-routes.ts calls it for the non-credential SESSION_HINT_COOKIE on
+		// GET/HEAD /app* and /admin* HTML navigations (302 -> /login gating).
 		expect(readers).toEqual({ "auth.ts": 1 });
 		const callers: Record<string, number> = {};
 		for (const [file, text] of Object.entries(sources)) {
@@ -64,7 +64,7 @@ describe("cookie reads are confined (issue #3 phase 8, L159)", () => {
 		expect(callers).toEqual({
 			"auth.ts": 2,
 			"auth-routes.ts": 3,
-			"web-routes.ts": 1,
+			"web-routes.ts": 2,
 		});
 		expect(Object.keys(sources).length).toBeGreaterThan(10);
 	});

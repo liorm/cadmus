@@ -1,0 +1,302 @@
+import { Link } from "@tanstack/react-router";
+import {
+	ArrowLeft,
+	SendHorizontal,
+	SlidersHorizontal,
+	WifiOff,
+	X,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BotSettingsPanel } from "@/components/BotSettingsPanel";
+import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
+import { botHue, formatMessageTime } from "@/lib/bot-colors";
+import { cn } from "@/lib/cn";
+import {
+	cacheLastStream,
+	postOfflineSnapshotToSw,
+	readCachedStream,
+	transcriptToOffline,
+} from "@/lib/offline-cache";
+import { useEffectiveOffline, usePrototypeUi } from "@/lib/prototype-state";
+
+export function StreamView({
+	botId,
+	showBack,
+	botPanelOpen = false,
+	onToggleBotPanel,
+}: {
+	botId: string;
+	showBack: boolean;
+	botPanelOpen?: boolean;
+	onToggleBotPanel?: () => void;
+}) {
+	const {
+		botById,
+		loadBotChat,
+		activeChat,
+		chatStates,
+		queueTurn,
+		noteUserText,
+		setLastBotId,
+		connectionStatus,
+	} = useMemberWorkspace();
+	const { botDraft } = usePrototypeUi();
+	const offline = useEffectiveOffline(connectionStatus !== "connected");
+
+	const bot = botById(botId);
+	const chatKey = bot?.primaryChatKey ?? `bot:${botId}`;
+	const state = chatStates[chatKey];
+	const fallback = {
+		name: bot?.name ?? "Bot",
+		hue: bot ? botHue(bot) : "#e5a93c",
+	};
+	const draft = botDraft(botId, fallback);
+
+	const [draftMsg, setDraftMsg] = useState("");
+	const [phoneBotSettingsOpen, setPhoneBotSettingsOpen] = useState(false);
+
+	const cachedMessages = useMemo(
+		() => (offline ? (readCachedStream(botId) ?? []) : []),
+		[botId, offline],
+	);
+
+	type Bubble = {
+		id: string;
+		role: "user" | "assistant";
+		body: string;
+		at: string;
+	};
+
+	const visibleMessages = useMemo((): Bubble[] => {
+		if (offline) {
+			return cachedMessages
+				.filter((m) => m.role === "user" || m.role === "assistant")
+				.map((m) => ({
+					id: m.id,
+					role: m.role as "user" | "assistant",
+					body: m.body,
+					at: m.at ?? "",
+				}));
+		}
+		if (activeChat.chatKey !== chatKey) return [];
+		const rows: Bubble[] = [];
+		for (const m of activeChat.messages) {
+			if (!m.visibleToUser || !m.text.trim()) continue;
+			if (m.role !== "user" && m.role !== "assistant") continue;
+			rows.push({
+				id: String(m.id),
+				role: m.role,
+				body: m.text,
+				at: formatMessageTime(m.timestamp),
+			});
+		}
+		return rows;
+	}, [activeChat, cachedMessages, chatKey, offline]);
+
+	useEffect(() => {
+		setDraftMsg("");
+		setPhoneBotSettingsOpen(false);
+		setLastBotId(botId);
+		if (offline) return;
+		void loadBotChat(chatKey);
+	}, [botId, chatKey, loadBotChat, offline, setLastBotId]);
+
+	useEffect(() => {
+		if (offline || activeChat.chatKey !== chatKey) return;
+		const offlineMsgs = transcriptToOffline(activeChat.messages);
+		cacheLastStream(botId, offlineMsgs);
+		postOfflineSnapshotToSw();
+	}, [activeChat, botId, chatKey, offline]);
+
+	if (!bot && !offline) {
+		return (
+			<div className="flex h-full w-full min-w-0 flex-1 items-center justify-center text-muted">
+				Bot not found
+			</div>
+		);
+	}
+
+	const hasCache = offline && cachedMessages.length > 0;
+	const blockedOffline = offline && !hasCache && !bot;
+
+	const send = () => {
+		const text = draftMsg.trim();
+		if (!text || offline || !bot) return;
+		const clientMsgId = crypto.randomUUID();
+		noteUserText(chatKey, text);
+		queueTurn({ chatKey, text, clientMsgId });
+		setDraftMsg("");
+	};
+
+	const streamText = !offline && state?.busy ? state.streamText : "";
+
+	return (
+		<div className="anim-push-in relative flex h-full w-full min-w-0 flex-1 flex-col bg-stream/40">
+			<header className="flex w-full items-center gap-2 border-b border-border/80 px-2 py-2 md:px-3">
+				{showBack ? (
+					<Link
+						to="/"
+						className="flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface-raised hover:text-text"
+						aria-label="Back to bots"
+					>
+						<ArrowLeft className="size-5" />
+					</Link>
+				) : (
+					<span className="w-2" />
+				)}
+				<span
+					className="flex size-10 items-center justify-center rounded-xl font-display text-sm font-semibold text-[#0b0c0e]"
+					style={{ background: draft.hue }}
+					aria-hidden
+				>
+					{draft.name.slice(0, 1)}
+				</span>
+				<div className="min-w-0 flex-1">
+					<h2 className="font-display truncate text-base font-semibold">
+						{draft.name}
+					</h2>
+					<p className="truncate text-sm text-muted">
+						{bot?.model ?? "Cached stream"}
+					</p>
+				</div>
+				<button
+					type="button"
+					onClick={() => setPhoneBotSettingsOpen(true)}
+					className="mr-1 flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface-raised hover:text-text md:hidden"
+					aria-label="Bot settings"
+				>
+					<SlidersHorizontal className="size-5" />
+				</button>
+				{onToggleBotPanel ? (
+					<button
+						type="button"
+						onClick={onToggleBotPanel}
+						aria-pressed={botPanelOpen}
+						className={cn(
+							"mr-1 hidden size-11 items-center justify-center rounded-full hover:bg-surface-raised md:flex",
+							botPanelOpen
+								? "bg-accent/15 text-accent"
+								: "text-muted hover:text-text",
+						)}
+						aria-label={
+							botPanelOpen ? "Hide bot settings" : "Show bot settings"
+						}
+					>
+						<SlidersHorizontal className="size-5" />
+					</button>
+				) : null}
+			</header>
+
+			{blockedOffline ? (
+				<div className="m-4 rounded-2xl border border-border bg-surface p-4 text-sm text-muted">
+					This bot isn’t in the offline cache. Reconnect to open the stream.
+				</div>
+			) : (
+				<div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 md:px-6 lg:px-8">
+					{visibleMessages.map((msg) => {
+						const mine = msg.role === "user";
+						return (
+							<div
+								key={msg.id}
+								className={cn("flex", mine ? "justify-end" : "justify-start")}
+							>
+								<div
+									className={cn(
+										"max-w-[min(100%,42rem)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap md:max-w-[min(92%,52rem)]",
+										mine
+											? "rounded-br-md bg-accent text-on-accent"
+											: "rounded-bl-md border border-border bg-surface-raised text-text",
+									)}
+								>
+									{msg.body}
+									{msg.at ? (
+										<div
+											className={cn(
+												"mt-1 text-[11px]",
+												mine ? "text-on-accent/70" : "text-muted",
+											)}
+										>
+											{msg.at}
+										</div>
+									) : null}
+								</div>
+							</div>
+						);
+					})}
+					{streamText ? (
+						<div className="flex justify-start">
+							<div className="max-w-[min(100%,42rem)] rounded-2xl rounded-bl-md border border-border bg-surface-raised px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-text md:max-w-[min(92%,52rem)]">
+								{streamText}
+								<span className="ml-1 inline-block animate-pulse text-muted">
+									▍
+								</span>
+							</div>
+						</div>
+					) : null}
+				</div>
+			)}
+
+			<div className="w-full border-t border-border/80 bg-surface/90 px-3 pt-2 pb-[max(3.5rem,calc(env(safe-area-inset-bottom)+2.75rem))] backdrop-blur-md md:px-6 md:pb-3 lg:px-8">
+				{offline ? (
+					<p className="mb-2 flex items-center gap-1.5 px-1 text-xs text-accent">
+						<WifiOff className="size-3.5" aria-hidden />
+						Send needs a connection — reading cached stream only
+					</p>
+				) : null}
+				<div className="flex items-end gap-2">
+					<textarea
+						rows={1}
+						value={draftMsg}
+						onChange={(e) => setDraftMsg(e.target.value)}
+						placeholder={
+							offline ? "Offline — can’t send" : `Message ${draft.name}`
+						}
+						disabled={offline || blockedOffline}
+						className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-border bg-ink-wash px-3.5 py-2.5 text-[15px] text-text outline-none placeholder:text-muted disabled:opacity-60"
+						onKeyDown={(e) => {
+							if (e.key === "Enter" && !e.shiftKey) {
+								e.preventDefault();
+								send();
+							}
+						}}
+					/>
+					<button
+						type="button"
+						onClick={send}
+						disabled={offline || blockedOffline || !draftMsg.trim()}
+						className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent transition enabled:hover:brightness-105 disabled:opacity-40"
+						aria-label="Send"
+					>
+						<SendHorizontal className="size-5" />
+					</button>
+				</div>
+			</div>
+
+			{phoneBotSettingsOpen ? (
+				<div className="fixed inset-0 z-30 flex flex-col md:hidden">
+					<button
+						type="button"
+						aria-label="Close bot settings"
+						className="absolute inset-0 bg-black/55"
+						onClick={() => setPhoneBotSettingsOpen(false)}
+					/>
+					<section className="anim-slide-up relative mt-auto flex max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl border border-border bg-surface shadow-2xl">
+						<div className="flex justify-end px-3 pt-3">
+							<button
+								type="button"
+								onClick={() => setPhoneBotSettingsOpen(false)}
+								className="flex size-10 items-center justify-center rounded-full bg-ink-wash text-muted"
+								aria-label="Close"
+							>
+								<X className="size-5" />
+							</button>
+						</div>
+						<div className="min-h-0 flex-1 overflow-hidden pb-[env(safe-area-inset-bottom)]">
+							<BotSettingsPanel botId={botId} />
+						</div>
+					</section>
+				</div>
+			) : null}
+		</div>
+	);
+}

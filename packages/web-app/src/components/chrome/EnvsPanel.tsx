@@ -13,7 +13,6 @@ import { AddEntityDialog } from "@/components/chrome/AddEntityDialog";
 import { LoadGate } from "@/components/Skeleton";
 import { useCadmus } from "@/context/CadmusContext";
 import { useScopedResource } from "@/hooks/useScopedResource";
-import { UserShell } from "@/surfaces/user/UserShell";
 
 type ConfinementPolicy = "required" | "preferred" | "disabled";
 
@@ -57,14 +56,6 @@ function isEditDirty(env: ToolsEnvRecord, draft: EnvEditDraft): boolean {
 		return true;
 	}
 	return false;
-}
-
-export function EnvsPage() {
-	return (
-		<UserShell activeTab="envs" mobileTitle="Tools Environments">
-			<EnvsPanel />
-		</UserShell>
-	);
 }
 
 export function EnvsPanel({ embedded = false }: { embedded?: boolean }) {

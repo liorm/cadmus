@@ -27,6 +27,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const clientRoots = [
 	"packages/cli/src",
 	"packages/web-app/src",
+	"packages/mobile-app/src",
 	"packages/login-app/src",
 ];
 const cliSchemaAllow = ["@cadmus/contract/schemas"];

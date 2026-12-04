@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+@theme {
+	/* System stack — Worker HTML CSP is font-src 'self' (no Google Fonts). */
+	--font-display: ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+	--font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+	--color-bg: var(--bg);
+	--color-surface: var(--surface);
+	--color-surface-raised: var(--surface-raised);
+	--color-ink-wash: var(--ink-wash);
+	--color-border: var(--border);
+	--color-text: var(--text);
+	--color-muted: var(--text-muted);
+	--color-accent: var(--accent);
+	--color-on-accent: var(--on-accent);
+	--color-danger: var(--danger);
+	--color-ok: var(--ok);
+	--color-stream: var(--stream);
+}
+
+:root,
+[data-theme="dark"] {
+	--bg: #0b0c0e;
+	--surface: #12141a;
+	--surface-raised: #1a1d25;
+	--ink-wash: #151820;
+	--border: #2a2f3a;
+	--text: #f0f2f6;
+	--text-muted: #8b93a3;
+	--accent: #e5a93c;
+	--on-accent: #12100a;
+	--danger: #e5484d;
+	--ok: #3d9a5f;
+	--stream: #10131a;
+	--glow: color-mix(in oklab, var(--accent) 18%, transparent);
+	--safe-top: env(safe-area-inset-top, 0px);
+	--safe-bottom: env(safe-area-inset-bottom, 0px);
+	--tap: 48px;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+	height: 100%;
+}
+
+body {
+	margin: 0;
+	font-family: var(--font-sans);
+	background:
+		radial-gradient(120% 80% at 100% -10%, var(--glow), transparent 55%),
+		radial-gradient(90% 60% at 0% 100%, color-mix(in oklab, #3d6ea8 14%, transparent), transparent 50%),
+		var(--bg);
+	color: var(--text);
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+textarea {
+	font: inherit;
+}
+
+:focus-visible {
+	outline: 2px solid color-mix(in oklab, var(--accent) 70%, white);
+	outline-offset: 2px;
+}
+
+.font-display {
+	font-family: var(--font-display);
+}
+
+@keyframes slide-up {
+	from {
+		transform: translateY(12%);
+		opacity: 0;
+	}
+	to {
+		transform: translateY(0);
+		opacity: 1;
+	}
+}
+
+@keyframes push-in {
+	from {
+		transform: translateX(8%);
+		opacity: 0.4;
+	}
+	to {
+		transform: translateX(0);
+		opacity: 1;
+	}
+}
+
+@keyframes bar-in {
+	from {
+		transform: translateY(-100%);
+		opacity: 0;
+	}
+	to {
+		transform: translateY(0);
+		opacity: 1;
+	}
+}
+
+.anim-slide-up {
+	animation: slide-up 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.anim-push-in {
+	animation: push-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.anim-bar-in {
+	animation: bar-in 220ms ease-out;
+}
+
+.tap-row {
+	min-height: var(--tap);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+	display: none;
+}
+.no-scrollbar {
+	scrollbar-width: none;
+}

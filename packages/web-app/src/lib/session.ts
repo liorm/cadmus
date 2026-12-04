@@ -13,18 +13,30 @@ export interface SessionTokens {
 	provisional?: boolean;
 }
 
+/** App bases that should round-trip through `/login?next=`. */
+const LOGIN_NEXT_BASES = ["/app", "/admin"] as const;
+
+function isAppRootPath(pathname: string): boolean {
+	return LOGIN_NEXT_BASES.some(
+		(base) => pathname === base || pathname === `${base}/`,
+	);
+}
+
+function isAppPrefixedPath(pathname: string): boolean {
+	return LOGIN_NEXT_BASES.some(
+		(base) => pathname === base || pathname.startsWith(`${base}/`),
+	);
+}
+
 /**
- * Builds the `/login` redirect target from the current `/app` location.
+ * Builds the `/login` redirect target from the current app location (`/admin` or `/app`).
  */
 export function buildLoginRedirectUrl(pathname: string, search = ""): string {
 	const target = `${pathname}${search}`;
-	if (
-		(pathname === "/app" || pathname === "/app/") &&
-		search.trim().length === 0
-	) {
+	if (isAppRootPath(pathname) && search.trim().length === 0) {
 		return "/login";
 	}
-	if (pathname === "/app" || pathname.startsWith("/app/")) {
+	if (isAppPrefixedPath(pathname)) {
 		return `/login?next=${encodeURIComponent(target)}`;
 	}
 	return "/login";

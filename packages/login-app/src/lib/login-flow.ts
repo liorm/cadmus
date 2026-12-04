@@ -27,8 +27,17 @@ function hasUnsafePathChars(raw: string): boolean {
 	return raw.includes("\\");
 }
 
+const ALLOWED_NEXT_BASES = ["/app", "/admin"] as const;
+
+function isAllowedNextPath(pathname: string): boolean {
+	return ALLOWED_NEXT_BASES.some(
+		(base) => pathname === base || pathname.startsWith(`${base}/`),
+	);
+}
+
 /**
- * Validates a `?next=` redirect target so post-login navigation stays inside `/app`.
+ * Validates a `?next=` redirect target so post-login navigation stays inside
+ * `/app` (member) or `/admin` (ops).
  */
 export function sanitizeNextPath(raw: string | null | undefined): string {
 	if (!raw) return "/app";
@@ -38,9 +47,7 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
 	try {
 		const parsed = new URL(trimmed, SENTINEL_ORIGIN);
 		if (parsed.origin !== SENTINEL_ORIGIN) return "/app";
-		if (parsed.pathname !== "/app" && !parsed.pathname.startsWith("/app/")) {
-			return "/app";
-		}
+		if (!isAllowedNextPath(parsed.pathname)) return "/app";
 		return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 	} catch {
 		return "/app";
@@ -94,10 +101,32 @@ export function hatChoices(memberships: SessionMembership[]): HatChoice[] {
 	});
 }
 
+/** Member-app default: admin hat before user (plan #52). */
+export const MEMBER_AUTO_ROLE = ["account-admin", "user"] as const;
+/** Ops-app default when `next` targets `/admin`. */
+export const OPS_AUTO_ROLE = ["super-admin"] as const;
+
+/**
+ * Picks login `autoRole` from the sanitized `next` path. Mutually exclusive
+ * with `chooseRole` — returns undefined when the user asked to pick a hat.
+ */
+export function autoRoleForNext(
+	next: string,
+	chooseRole: boolean,
+): readonly string[] | undefined {
+	if (chooseRole) return undefined;
+	const safe = sanitizeNextPath(next);
+	if (safe === "/admin" || safe.startsWith("/admin/")) {
+		return OPS_AUTO_ROLE;
+	}
+	return MEMBER_AUTO_ROLE;
+}
+
 /**
  * Builds the `/api/auth/login/google/start` navigation URL, forwarding
- * `chooseRole=1` when checked and a validated `returnTo` (`/login/device` for
- * device approval, or the deep `/app/...` path when present).
+ * `chooseRole=1` or repeated `autoRole` params, plus a validated `returnTo`
+ * (`/login/device` for device approval, or a deep `/app/...` / `/admin/...`
+ * path when present).
  */
 export function buildGoogleStartUrl(options: {
 	chooseRole: boolean;
@@ -106,11 +135,16 @@ export function buildGoogleStartUrl(options: {
 }): string {
 	const params = new URLSearchParams();
 	if (options.chooseRole) params.set("chooseRole", "1");
+	const autoRole = autoRoleForNext(options.next, options.chooseRole);
+	if (autoRole) {
+		for (const role of autoRole) params.append("autoRole", role);
+	}
 	if (options.deviceCode) {
 		params.set("returnTo", "/login/device");
 	} else {
 		const safeNext = sanitizeNextPath(options.next);
-		if (safeNext !== "/app" && safeNext !== "/app/") {
+		const isDefaultMemberRoot = safeNext === "/app" || safeNext === "/app/";
+		if (!isDefaultMemberRoot) {
 			params.set("returnTo", safeNext);
 		}
 	}
