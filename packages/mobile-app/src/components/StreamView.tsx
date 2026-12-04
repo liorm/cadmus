@@ -1,6 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, SendHorizontal, WifiOff } from "lucide-react";
+import {
+	ArrowLeft,
+	SendHorizontal,
+	SlidersHorizontal,
+	WifiOff,
+	X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
+import { BotSettingsPanel } from "@/components/BotSettingsPanel";
 import { cn } from "@/lib/cn";
 import { botById, STREAMS, type StreamMessage } from "@/lib/mock-data";
 import { usePrototype } from "@/lib/prototype-state";
@@ -12,17 +19,19 @@ export function StreamView({
 	botId: string;
 	showBack: boolean;
 }) {
-	const { offline, setLastOpenedBotId, openSettings, accountName } =
-		usePrototype();
+	const { offline, setLastOpenedBotId, botDraft } = usePrototype();
 	const bot = botById(botId);
-	const [draft, setDraft] = useState("");
+	const draft = botDraft(botId);
+	const [draftMsg, setDraftMsg] = useState("");
 	const [messages, setMessages] = useState<StreamMessage[]>(
 		() => STREAMS[botId] ?? [],
 	);
+	const [phoneBotSettingsOpen, setPhoneBotSettingsOpen] = useState(false);
 
 	useEffect(() => {
 		setMessages(STREAMS[botId] ?? []);
-		setDraft("");
+		setDraftMsg("");
+		setPhoneBotSettingsOpen(false);
 		setLastOpenedBotId(botId);
 	}, [botId, setLastOpenedBotId]);
 
@@ -38,7 +47,7 @@ export function StreamView({
 	const blockedOffline = offline && !cached;
 
 	const send = () => {
-		const text = draft.trim();
+		const text = draftMsg.trim();
 		if (!text || offline) return;
 		setMessages((prev) => [
 			...prev,
@@ -55,11 +64,11 @@ export function StreamView({
 				at: "Now",
 			},
 		]);
-		setDraft("");
+		setDraftMsg("");
 	};
 
 	return (
-		<div className="anim-push-in flex h-full w-full min-w-0 flex-1 flex-col bg-stream/40">
+		<div className="anim-push-in relative flex h-full w-full min-w-0 flex-1 flex-col bg-stream/40">
 			<header className="flex w-full items-center gap-2 border-b border-border/80 px-2 py-2 md:px-3">
 				{showBack ? (
 					<Link
@@ -74,25 +83,24 @@ export function StreamView({
 				)}
 				<span
 					className="flex size-10 items-center justify-center rounded-xl font-display text-sm font-semibold text-[#0b0c0e]"
-					style={{ background: bot.hue }}
+					style={{ background: draft.hue }}
 					aria-hidden
 				>
-					{bot.name.slice(0, 1)}
+					{draft.name.slice(0, 1)}
 				</span>
 				<div className="min-w-0 flex-1">
 					<h2 className="font-display truncate text-base font-semibold">
-						{bot.name}
+						{draft.name}
 					</h2>
 					<p className="truncate text-sm text-muted">{bot.tagline}</p>
 				</div>
 				<button
 					type="button"
-					onClick={openSettings}
-					className="mr-1 flex size-10 items-center justify-center rounded-full bg-accent font-display text-sm font-semibold text-on-accent md:hidden"
-					aria-label="Open settings"
-					title={accountName}
+					onClick={() => setPhoneBotSettingsOpen(true)}
+					className="mr-1 flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface-raised hover:text-text md:hidden"
+					aria-label="Bot settings"
 				>
-					{accountName.slice(0, 1)}
+					<SlidersHorizontal className="size-5" />
 				</button>
 			</header>
 
@@ -120,7 +128,6 @@ export function StreamView({
 							>
 								<div
 									className={cn(
-										// Bubbles stay readable; the stream column itself is full-width.
 										"max-w-[min(100%,42rem)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap md:max-w-[min(92%,52rem)]",
 										mine
 											? "rounded-br-md bg-accent text-on-accent"
@@ -153,10 +160,10 @@ export function StreamView({
 				<div className="flex items-end gap-2">
 					<textarea
 						rows={1}
-						value={draft}
-						onChange={(e) => setDraft(e.target.value)}
+						value={draftMsg}
+						onChange={(e) => setDraftMsg(e.target.value)}
 						placeholder={
-							offline ? "Offline — can’t send" : `Message ${bot.name}`
+							offline ? "Offline — can’t send" : `Message ${draft.name}`
 						}
 						disabled={offline || blockedOffline}
 						className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-border bg-ink-wash px-3.5 py-2.5 text-[15px] text-text outline-none placeholder:text-muted disabled:opacity-60"
@@ -170,7 +177,7 @@ export function StreamView({
 					<button
 						type="button"
 						onClick={send}
-						disabled={offline || blockedOffline || !draft.trim()}
+						disabled={offline || blockedOffline || !draftMsg.trim()}
 						className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent transition enabled:hover:brightness-105 disabled:opacity-40"
 						aria-label="Send"
 					>
@@ -178,6 +185,32 @@ export function StreamView({
 					</button>
 				</div>
 			</div>
+
+			{phoneBotSettingsOpen ? (
+				<div className="fixed inset-0 z-30 flex flex-col md:hidden">
+					<button
+						type="button"
+						aria-label="Close bot settings"
+						className="absolute inset-0 bg-black/55"
+						onClick={() => setPhoneBotSettingsOpen(false)}
+					/>
+					<section className="anim-slide-up relative mt-auto flex max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl border border-border bg-surface shadow-2xl">
+						<div className="flex justify-end px-3 pt-3">
+							<button
+								type="button"
+								onClick={() => setPhoneBotSettingsOpen(false)}
+								className="flex size-10 items-center justify-center rounded-full bg-ink-wash text-muted"
+								aria-label="Close"
+							>
+								<X className="size-5" />
+							</button>
+						</div>
+						<div className="min-h-0 flex-1 overflow-hidden pb-[env(safe-area-inset-bottom)]">
+							<BotSettingsPanel botId={botId} />
+						</div>
+					</section>
+				</div>
+			) : null}
 		</div>
 	);
 }

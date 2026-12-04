@@ -6,7 +6,12 @@ import {
 	useMemo,
 	useState,
 } from "react";
-import { HATS, type Role } from "@/lib/mock-data";
+import { botById, HATS, type Role } from "@/lib/mock-data";
+
+export type BotDraft = {
+	name: string;
+	hue: string;
+};
 
 type PrototypeState = {
 	signedIn: boolean;
@@ -22,6 +27,8 @@ type PrototypeState = {
 	setLastOpenedBotId: (id: string | null) => void;
 	openSettings: () => void;
 	closeSettings: () => void;
+	botDraft: (botId: string) => BotDraft;
+	setBotDraft: (botId: string, patch: Partial<BotDraft>) => void;
 };
 
 const Ctx = createContext<PrototypeState | null>(null);
@@ -33,6 +40,7 @@ type Persisted = {
 	role: Role;
 	offline: boolean;
 	lastOpenedBotId: string | null;
+	botDrafts?: Record<string, BotDraft>;
 };
 
 function load(): Persisted {
@@ -44,6 +52,7 @@ function load(): Persisted {
 				role: "account-admin",
 				offline: false,
 				lastOpenedBotId: "bot_atlas",
+				botDrafts: {},
 			};
 		}
 		return JSON.parse(raw) as Persisted;
@@ -53,6 +62,7 @@ function load(): Persisted {
 			role: "account-admin",
 			offline: false,
 			lastOpenedBotId: "bot_atlas",
+			botDrafts: {},
 		};
 	}
 }
@@ -74,6 +84,9 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
 		initial.lastOpenedBotId,
 	);
 	const [settingsOpen, setSettingsOpen] = useState(false);
+	const [botDrafts, setBotDrafts] = useState<Record<string, BotDraft>>(
+		() => initial.botDrafts ?? {},
+	);
 
 	const persist = useCallback(
 		(patch: Partial<Persisted>) => {
@@ -82,11 +95,12 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
 				role,
 				offline,
 				lastOpenedBotId,
+				botDrafts,
 				...patch,
 			};
 			save(next);
 		},
-		[lastOpenedBotId, offline, role, signedIn],
+		[botDrafts, lastOpenedBotId, offline, role, signedIn],
 	);
 
 	const signInAs = useCallback(
@@ -128,6 +142,37 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
 		[persist],
 	);
 
+	const botDraft = useCallback(
+		(botId: string): BotDraft => {
+			const base = botById(botId);
+			const override = botDrafts[botId];
+			return {
+				name: override?.name ?? base?.name ?? "Bot",
+				hue: override?.hue ?? base?.hue ?? "#e5a93c",
+			};
+		},
+		[botDrafts],
+	);
+
+	const setBotDraft = useCallback(
+		(botId: string, patch: Partial<BotDraft>) => {
+			setBotDrafts((prev) => {
+				const base = botById(botId);
+				const current = prev[botId] ?? {
+					name: base?.name ?? "Bot",
+					hue: base?.hue ?? "#e5a93c",
+				};
+				const nextDrafts = {
+					...prev,
+					[botId]: { ...current, ...patch },
+				};
+				persist({ botDrafts: nextDrafts });
+				return nextDrafts;
+			});
+		},
+		[persist],
+	);
+
 	const accountName =
 		HATS.find((h) => h.role === role)?.accountName ?? "Northwind Labs";
 
@@ -146,12 +191,16 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
 			setLastOpenedBotId,
 			openSettings: () => setSettingsOpen(true),
 			closeSettings: () => setSettingsOpen(false),
+			botDraft,
+			setBotDraft,
 		}),
 		[
 			accountName,
+			botDraft,
 			lastOpenedBotId,
 			offline,
 			role,
+			setBotDraft,
 			setLastOpenedBotId,
 			setOffline,
 			setRole,

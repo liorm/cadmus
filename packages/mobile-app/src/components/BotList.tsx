@@ -5,7 +5,7 @@ import { BOTS } from "@/lib/mock-data";
 import { usePrototype } from "@/lib/prototype-state";
 
 export function BotList({ activeBotId }: { activeBotId?: string }) {
-	const { offline } = usePrototype();
+	const { offline, botDraft } = usePrototype();
 	const bots = offline ? BOTS.filter((b) => b.cachedOffline) : BOTS;
 
 	return (
@@ -32,6 +32,7 @@ export function BotList({ activeBotId }: { activeBotId?: string }) {
 			<ul className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-2 pb-28 md:pb-4">
 				{bots.map((bot) => {
 					const active = activeBotId === bot.id;
+					const draft = botDraft(bot.id);
 					return (
 						<li key={bot.id}>
 							<Link
@@ -46,15 +47,15 @@ export function BotList({ activeBotId }: { activeBotId?: string }) {
 							>
 								<span
 									className="flex size-12 shrink-0 items-center justify-center rounded-2xl font-display text-base font-semibold text-[#0b0c0e]"
-									style={{ background: bot.hue }}
+									style={{ background: draft.hue }}
 									aria-hidden
 								>
-									{bot.name.slice(0, 1)}
+									{draft.name.slice(0, 1)}
 								</span>
 								<span className="min-w-0 flex-1">
 									<span className="flex items-baseline justify-between gap-2">
 										<span className="font-display truncate text-[15px] font-semibold text-text">
-											{bot.name}
+											{draft.name}
 										</span>
 										<span className="shrink-0 text-xs text-muted">
 											{bot.lastAt}

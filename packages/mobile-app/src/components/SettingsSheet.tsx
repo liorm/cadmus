@@ -85,10 +85,6 @@ export function SettingsSheet() {
 						>
 							{accountName}
 						</h2>
-						<p className="mt-1 text-sm text-muted">
-							Active hat: {isAdmin ? "account-admin" : "user"} · same shell
-							elsewhere
-						</p>
 					</div>
 					<button
 						type="button"

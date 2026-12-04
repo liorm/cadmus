@@ -1,6 +1,8 @@
 import { useRouterState } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
+import { BotEditScreen } from "@/components/BotEditScreen";
 import { BotList } from "@/components/BotList";
+import { BotSettingsPanel } from "@/components/BotSettingsPanel";
 import { OfflineBar } from "@/components/OfflineBar";
 import { SettingsSheet } from "@/components/SettingsSheet";
 import { StreamView } from "@/components/StreamView";
@@ -32,15 +34,21 @@ function IdentityChip() {
 	);
 }
 
-function activeBotFromPath(pathname: string): string | undefined {
-	const match = pathname.match(/(?:^|\/)bots\/([^/]+)\/?$/);
-	return match?.[1];
+function parseBotPath(pathname: string): {
+	botId?: string;
+	editing: boolean;
+} {
+	const edit = pathname.match(/(?:^|\/)bots\/([^/]+)\/edit\/?$/);
+	if (edit?.[1]) return { botId: edit[1], editing: true };
+	const stream = pathname.match(/(?:^|\/)bots\/([^/]+)\/?$/);
+	if (stream?.[1]) return { botId: stream[1], editing: false };
+	return { editing: false };
 }
 
 export function AppShell() {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
-	const activeBotId = activeBotFromPath(pathname);
-	const onStream = Boolean(activeBotId);
+	const { botId: activeBotId, editing } = parseBotPath(pathname);
+	const onBot = Boolean(activeBotId);
 
 	return (
 		<div className="flex h-dvh flex-col">
@@ -49,8 +57,8 @@ export function AppShell() {
 			<div className="flex min-h-0 w-full flex-1">
 				<aside
 					className={cn(
-						"flex min-h-0 w-full flex-col border-border md:w-[22rem] md:shrink-0 md:border-r lg:w-[26rem]",
-						onStream ? "hidden md:flex" : "flex",
+						"flex min-h-0 w-full flex-col border-border md:w-[20rem] md:shrink-0 md:border-r lg:w-[22rem]",
+						onBot ? "hidden md:flex" : "flex",
 					)}
 				>
 					<header className="flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
@@ -77,13 +85,23 @@ export function AppShell() {
 					<BotList activeBotId={activeBotId} />
 				</aside>
 
+				{/* Next panel after selecting a bot — skeleton (name, color, Edit). Wide only;
+				    phone opens the same panel from the stream header. */}
+				{activeBotId && !editing ? (
+					<aside className="hidden min-h-0 w-[18rem] shrink-0 border-r border-border md:flex lg:w-[20rem]">
+						<BotSettingsPanel botId={activeBotId} />
+					</aside>
+				) : null}
+
 				<main
 					className={cn(
 						"flex min-h-0 min-w-0 flex-1 flex-col",
-						onStream ? "flex" : "hidden md:flex",
+						onBot ? "flex" : "hidden md:flex",
 					)}
 				>
-					{activeBotId ? (
+					{editing && activeBotId ? (
+						<BotEditScreen />
+					) : activeBotId ? (
 						<StreamView botId={activeBotId} showBack />
 					) : (
 						<div className="hidden w-full flex-1 flex-col items-center justify-center gap-2 p-8 text-center md:flex">
@@ -91,8 +109,8 @@ export function AppShell() {
 								Pick a bot
 							</p>
 							<p className="max-w-sm text-sm text-muted">
-								Tablet / wide keeps the list beside a continuous stream — same
-								chrome for user and account-admin.
+								Tablet / wide keeps the list beside bot settings and a
+								continuous stream.
 							</p>
 						</div>
 					)}
