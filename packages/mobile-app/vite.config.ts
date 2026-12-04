@@ -40,10 +40,13 @@ export default defineConfig(({ mode }) => {
 			emptyOutDir: true,
 		},
 		server: {
+			host: "0.0.0.0",
 			port: 5176,
+			// Allow MagicDNS / Tailscale hostnames when opening from a phone.
 			...(allowedHosts?.length ? { allowedHosts } : { allowedHosts: true }),
 		},
 		preview: {
+			host: "0.0.0.0",
 			port: 4176,
 		},
 	};
