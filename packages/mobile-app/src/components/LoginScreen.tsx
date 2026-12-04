@@ -1,17 +1,27 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Shield, UserRound } from "lucide-react";
-import { useState } from "react";
-import { cn } from "@/lib/cn";
-import { HATS, type Role } from "@/lib/mock-data";
+import { Shield } from "lucide-react";
+import {
+	HATS,
+	MEMBER_APP_AUTO_ROLE,
+	PROTOTYPE_HELD_ROLES,
+	pickAutoRole,
+} from "@/lib/mock-data";
 import { usePrototype } from "@/lib/prototype-state";
 
+/**
+ * Stub login mirrors real auth.login with `autoRole` (no chooseRole / no hat UI):
+ * session boots on the first held role in MEMBER_APP_AUTO_ROLE.
+ */
 export function LoginScreen() {
 	const { signInAs } = usePrototype();
 	const navigate = useNavigate();
-	const [picked, setPicked] = useState<Role>("account-admin");
 
-	const continueAs = () => {
-		signInAs(picked);
+	const role =
+		pickAutoRole(PROTOTYPE_HELD_ROLES, MEMBER_APP_AUTO_ROLE) ?? "account-admin";
+	const hat = HATS.find((h) => h.role === role) ?? HATS[0];
+
+	const continueIn = () => {
+		signInAs(role);
 		void navigate({ to: "/" });
 	};
 
@@ -26,78 +36,47 @@ export function LoginScreen() {
 					Cadmus
 				</p>
 				<h1 className="font-display mt-3 text-3xl font-semibold tracking-tight text-text sm:text-4xl">
-					Choose your role
+					Sign in
 				</h1>
 				<p className="mt-3 max-w-prose text-base text-muted">
-					Highest role first. Session starts on the hat you pick — same app
-					chrome either way; only settings changes.
+					No hat picker. Login uses{" "}
+					<code className="rounded bg-ink-wash px-1.5 py-0.5 text-sm text-text">
+						autoRole
+					</code>{" "}
+					priority — highest matching role first. Same chrome for every hat;
+					only settings changes.
 				</p>
 
-				<div className="mt-8 space-y-3">
-					{HATS.map((hat) => {
-						const selected = picked === hat.role;
-						const Icon = hat.role === "account-admin" ? Shield : UserRound;
-						return (
-							<button
-								key={hat.role}
-								type="button"
-								aria-pressed={selected}
-								onClick={() => setPicked(hat.role)}
-								className={cn(
-									"tap-row flex w-full items-start gap-3 rounded-2xl border px-4 py-4 text-left transition",
-									selected
-										? "border-accent/60 bg-surface-raised shadow-[0_0_0_1px_color-mix(in_oklab,var(--accent)_35%,transparent)]"
-										: "border-border bg-surface/80 hover:border-border hover:bg-surface-raised",
-								)}
-							>
-								<span
-									className={cn(
-										"mt-0.5 flex size-11 items-center justify-center rounded-xl",
-										selected
-											? "bg-accent text-on-accent"
-											: "bg-ink-wash text-muted",
-									)}
-								>
-									<Icon className="size-5" aria-hidden />
-								</span>
-								<span className="min-w-0 flex-1">
-									<span className="flex items-center gap-2">
-										<span className="font-display text-base font-semibold text-text">
-											{hat.label}
-										</span>
-										{hat.role === "account-admin" ? (
-											<span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-xs font-medium text-accent">
-												Highest
-											</span>
-										) : null}
-									</span>
-									<span className="mt-1 block text-sm text-muted">
-										{hat.accountName} · {hat.hint}
-									</span>
-								</span>
-								{selected ? (
-									<Check
-										className="mt-1 size-5 shrink-0 text-accent"
-										aria-hidden
-									/>
-								) : (
-									<span className="mt-1 size-5" />
-								)}
-							</button>
-						);
-					})}
+				<div className="mt-8 rounded-2xl border border-border bg-surface/90 px-4 py-4">
+					<div className="flex items-start gap-3">
+						<span className="mt-0.5 flex size-11 items-center justify-center rounded-xl bg-accent text-on-accent">
+							<Shield className="size-5" aria-hidden />
+						</span>
+						<div className="min-w-0 flex-1">
+							<p className="font-display text-base font-semibold text-text">
+								{hat.accountName}
+							</p>
+							<p className="mt-1 text-sm text-muted">
+								Starts as <span className="text-text">{hat.label}</span> via{" "}
+								<code className="text-xs text-accent">
+									autoRole: [{MEMBER_APP_AUTO_ROLE.join(", ")}]
+								</code>
+							</p>
+						</div>
+					</div>
 				</div>
 
 				<button
 					type="button"
-					onClick={continueAs}
+					onClick={continueIn}
 					className="tap-row mt-8 flex w-full items-center justify-center rounded-2xl bg-accent px-4 font-semibold text-on-accent transition hover:brightness-105 active:scale-[0.99]"
 				>
-					Continue as {HATS.find((h) => h.role === picked)?.label}
+					Continue
 				</button>
 				<p className="mt-4 text-center text-sm text-muted">
-					Prototype login — no real auth. Prod stays on{" "}
-					<span className="text-text/80">/login</span>.
+					Prototype stub — prod <span className="text-text/80">/login</span>{" "}
+					sends the same <code className="text-xs">autoRole</code> (not{" "}
+					<code className="text-xs">chooseRole</code>).
 				</p>
 			</div>
 		</div>

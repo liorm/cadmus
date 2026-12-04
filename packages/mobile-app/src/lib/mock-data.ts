@@ -41,6 +41,26 @@ export const HATS: Array<{
 	},
 ];
 
+/**
+ * Mirrors contract `autoRole` on auth.login.* (branch user_roles_api_permissions):
+ * priority-ordered roles; first held role wins; mutually exclusive with chooseRole.
+ * Member app asks for account-admin before user — never a login hat picker.
+ */
+export const MEMBER_APP_AUTO_ROLE: readonly Role[] = ["account-admin", "user"];
+
+/** Held roles for the prototype principal (both hats). */
+export const PROTOTYPE_HELD_ROLES: readonly Role[] = HATS.map((h) => h.role);
+
+export function pickAutoRole(
+	held: readonly Role[],
+	priority: readonly Role[] = MEMBER_APP_AUTO_ROLE,
+): Role | null {
+	for (const role of priority) {
+		if (held.includes(role)) return role;
+	}
+	return null;
+}
+
 export const BOTS: Bot[] = [
 	{
 		id: "bot_atlas",
