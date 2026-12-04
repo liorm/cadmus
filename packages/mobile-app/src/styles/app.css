@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-	--font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
-	--font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+	/* System stack — Worker HTML CSP is font-src 'self' (no Google Fonts). */
+	--font-display: ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+	--font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
 	--color-bg: var(--bg);
 	--color-surface: var(--surface);

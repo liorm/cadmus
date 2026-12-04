@@ -1,7 +1,10 @@
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { MemberWorkspaceProvider } from "@/context/MemberWorkspaceContext";
+import { SessionBoot } from "@/context/SessionContext";
 import { postOfflineSnapshotToSw } from "@/lib/offline-cache";
+import { PrototypeProvider } from "@/lib/prototype-state";
 import { router } from "@/router";
 import "@/styles/app.css";
 
@@ -10,7 +13,15 @@ if (!rootEl) throw new Error("Missing #root");
 
 createRoot(rootEl).render(
 	<StrictMode>
-		<RouterProvider router={router} />
+		<SessionBoot>
+			{() => (
+				<MemberWorkspaceProvider>
+					<PrototypeProvider>
+						<RouterProvider router={router} />
+					</PrototypeProvider>
+				</MemberWorkspaceProvider>
+			)}
+		</SessionBoot>
 	</StrictMode>,
 );
 

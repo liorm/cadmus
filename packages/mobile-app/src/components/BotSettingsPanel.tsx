@@ -1,14 +1,14 @@
 import { Boxes, CalendarClock, Pencil, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { BotEditSheet } from "@/components/BotEditSheet";
-import { botById } from "@/lib/mock-data";
-import { usePrototype } from "@/lib/prototype-state";
+import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
+import { botHue } from "@/lib/bot-colors";
+import { usePrototypeUi } from "@/lib/prototype-state";
 
-/** Readonly bot summary skeleton — edits go through the Edit sheet. */
 export function BotSettingsPanel({ botId }: { botId: string }) {
-	const { botDraft } = usePrototype();
+	const { botById } = useMemberWorkspace();
+	const { botDraft } = usePrototypeUi();
 	const bot = botById(botId);
-	const draft = botDraft(botId);
 	const [editOpen, setEditOpen] = useState(false);
 
 	if (!bot) {
@@ -18,6 +18,9 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 			</div>
 		);
 	}
+
+	const fallback = { name: bot.name, hue: botHue(bot) };
+	const draft = botDraft(botId, fallback);
 
 	return (
 		<>
@@ -38,12 +41,30 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 							<p className="font-display truncate text-base font-semibold text-text">
 								{draft.name}
 							</p>
-							<p className="mt-1 truncate text-sm text-muted">{bot.tagline}</p>
+							<p className="mt-1 truncate font-mono text-xs text-muted">
+								{bot.model}
+							</p>
 						</div>
 					</div>
 				</header>
 
 				<div className="no-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-4">
+					<section>
+						<p className="text-xs font-medium tracking-wide text-muted uppercase">
+							Identity
+						</p>
+						<dl className="mt-3 space-y-2 text-sm">
+							<div className="flex justify-between gap-2">
+								<dt className="text-muted">Id</dt>
+								<dd className="font-mono text-text">{bot.id}</dd>
+							</div>
+							<div className="flex justify-between gap-2">
+								<dt className="text-muted">Timezone</dt>
+								<dd className="text-text">{bot.timezone}</dd>
+							</div>
+						</dl>
+					</section>
+
 					<section>
 						<p className="text-xs font-medium tracking-wide text-muted uppercase">
 							Color
@@ -58,24 +79,22 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 						</div>
 					</section>
 
-					<section>
-						<button
-							type="button"
-							onClick={() => setEditOpen(true)}
-							className="tap-row flex w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 font-semibold text-on-accent transition hover:brightness-105"
-						>
-							<Pencil className="size-4" aria-hidden />
-							Edit
-						</button>
-					</section>
+					{import.meta.env.DEV ? (
+						<section>
+							<button
+								type="button"
+								onClick={() => setEditOpen(true)}
+								className="tap-row flex w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 font-semibold text-on-accent transition hover:brightness-105"
+							>
+								<Pencil className="size-4" aria-hidden />
+								Edit (DEV preview)
+							</button>
+						</section>
+					) : null}
 
 					<section className="space-y-1 border-t border-border pt-4">
 						<p className="text-xs font-medium tracking-wide text-muted uppercase">
 							Later
-						</p>
-						<p className="text-sm text-muted">
-							Skeleton slots for schedules, tools envs, and skills — not built
-							in this prototype.
 						</p>
 						<ul className="mt-2 divide-y divide-border/70 rounded-2xl border border-border/80">
 							<li className="flex items-center gap-3 px-3 py-3 text-sm text-muted">
@@ -95,7 +114,7 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 				</div>
 			</div>
 
-			{editOpen ? (
+			{import.meta.env.DEV && editOpen ? (
 				<BotEditSheet botId={botId} onClose={() => setEditOpen(false)} />
 			) : null}
 		</>

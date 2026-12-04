@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import {
 	Bell,
 	ChevronRight,
@@ -12,9 +11,12 @@ import {
 	Users,
 	X,
 } from "lucide-react";
-import { useCadmusStub } from "@/context/CadmusStubContext";
+import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
+import { useSession } from "@/context/SessionContext";
 import { cn } from "@/lib/cn";
-import { usePrototype } from "@/lib/prototype-state";
+import { usePrototypeUi } from "@/lib/prototype-state";
+import { currentAccessToken, signOut } from "@/lib/session";
+import { useDisplayRole } from "@/lib/use-display-role";
 
 function Row({
 	icon: Icon,
@@ -53,14 +55,27 @@ function Row({
 }
 
 export function SettingsSheet() {
-	const { settingsOpen, closeSettings, role, accountName, signOut } =
-		usePrototype();
-	const { healthStatus } = useCadmusStub();
-	const navigate = useNavigate();
+	const { settingsOpen, closeSettings } = usePrototypeUi();
+	const { principal } = useSession();
+	const role = useDisplayRole();
+	const { connectionStatus } = useMemberWorkspace();
 
 	if (!settingsOpen) return null;
 
 	const isAdmin = role === "account-admin";
+	const accountName =
+		principal?.name?.trim() ||
+		principal?.email?.trim() ||
+		principal?.accountId ||
+		"Cadmus";
+
+	const handleSignOut = () => {
+		closeSettings();
+		const token = currentAccessToken()?.accessToken;
+		void signOut(token).finally(() => {
+			window.location.replace("/login?next=/app");
+		});
+	};
 
 	return (
 		<div className="fixed inset-0 z-40 flex items-end justify-center md:items-center md:p-6">
@@ -164,11 +179,7 @@ export function SettingsSheet() {
 						<button
 							type="button"
 							className="tap-row flex w-full items-center gap-3 px-4 text-left text-danger transition hover:bg-ink-wash"
-							onClick={() => {
-								closeSettings();
-								signOut();
-								void navigate({ to: "/login" });
-							}}
+							onClick={handleSignOut}
 						>
 							<span className="flex size-10 items-center justify-center rounded-xl bg-danger/15">
 								<LogOut className="size-5" aria-hidden />
@@ -178,7 +189,7 @@ export function SettingsSheet() {
 					</div>
 
 					<p className="px-5 pt-6 pb-4 text-center text-xs text-muted">
-						M2 scaffold — CadmusClient stub · {healthStatus}
+						Live workspace · {connectionStatus}
 					</p>
 				</div>
 			</section>

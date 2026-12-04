@@ -1,8 +1,10 @@
 import { WifiOff } from "lucide-react";
-import { usePrototype } from "@/lib/prototype-state";
+import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
+import { useEffectiveOffline } from "@/lib/prototype-state";
 
 export function OfflineBar() {
-	const { offline } = usePrototype();
+	const { connectionStatus } = useMemberWorkspace();
+	const offline = useEffectiveOffline(connectionStatus !== "connected");
 	if (!offline) return null;
 
 	return (
@@ -12,7 +14,7 @@ export function OfflineBar() {
 		>
 			<WifiOff className="size-4 shrink-0" aria-hidden />
 			<span className="font-medium">
-				Offline — recent bots & last stream are readable
+				Offline — recent bots & cached streams are readable
 			</span>
 		</div>
 	);

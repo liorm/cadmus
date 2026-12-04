@@ -1,31 +1,67 @@
 import { Link } from "@tanstack/react-router";
 import { CloudOff, Search } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
+import { botHue, formatListTime } from "@/lib/bot-colors";
 import { cn } from "@/lib/cn";
-import { BOTS } from "@/lib/mock-data";
 import {
 	cacheRecentBots,
+	type OfflineBot,
 	postOfflineSnapshotToSw,
 	readCachedBots,
 } from "@/lib/offline-cache";
-import { usePrototype } from "@/lib/prototype-state";
+import { useEffectiveOffline, usePrototypeUi } from "@/lib/prototype-state";
+
+function toOfflineRow(
+	bot: { id: string; name: string; metadata?: { color?: string } },
+	preview?: string,
+	lastAt?: string,
+): OfflineBot {
+	return {
+		id: bot.id,
+		name: bot.name,
+		hue: botHue(bot),
+		lastPreview: preview,
+		lastAt,
+		unread: 0,
+	};
+}
 
 export function BotList({ activeBotId }: { activeBotId?: string }) {
-	const { offline, botDraft } = usePrototype();
+	const { bots, chatStates, connectionStatus, directoryReady } =
+		useMemberWorkspace();
+	const { botDraft } = usePrototypeUi();
+	const offline = useEffectiveOffline(connectionStatus !== "connected");
+
+	const liveRows = useMemo(() => {
+		return bots.map((bot) => {
+			const state = chatStates[bot.primaryChatKey];
+			const preview =
+				state?.lastBotText?.trim() ||
+				state?.lastUserText?.trim() ||
+				"Start a conversation";
+			return toOfflineRow(
+				bot,
+				preview,
+				formatListTime(state?.lastBotAt) || undefined,
+			);
+		});
+	}, [bots, chatStates]);
 
 	useEffect(() => {
-		if (!offline) {
-			cacheRecentBots(BOTS);
+		if (!offline && liveRows.length > 0) {
+			cacheRecentBots(liveRows);
 			postOfflineSnapshotToSw();
 		}
-	}, [offline]);
+	}, [liveRows, offline]);
 
 	const cachedBots = readCachedBots();
-	const bots = offline
-		? cachedBots.length > 0
-			? cachedBots
-			: BOTS.filter((b) => b.cachedOffline)
-		: BOTS;
+	const list =
+		offline || (!directoryReady && cachedBots.length > 0)
+			? cachedBots.length > 0
+				? cachedBots
+				: liveRows
+			: liveRows;
 
 	return (
 		<div className="flex h-full min-h-0 flex-col">
@@ -49,9 +85,10 @@ export function BotList({ activeBotId }: { activeBotId?: string }) {
 			) : null}
 
 			<ul className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-2 pb-28 md:pb-4">
-				{bots.map((bot) => {
+				{list.map((bot) => {
 					const active = activeBotId === bot.id;
-					const draft = botDraft(bot.id);
+					const fallback = { name: bot.name, hue: bot.hue };
+					const draft = botDraft(bot.id, fallback);
 					return (
 						<li key={bot.id}>
 							<Link
@@ -76,24 +113,16 @@ export function BotList({ activeBotId }: { activeBotId?: string }) {
 										<span className="font-display truncate text-[15px] font-semibold text-text">
 											{draft.name}
 										</span>
-										<span className="shrink-0 text-xs text-muted">
-											{bot.lastAt}
-										</span>
-									</span>
-									<span className="mt-0.5 flex items-center gap-2">
-										<span
-											className={cn(
-												"truncate text-sm",
-												bot.unread > 0 ? "font-medium text-text" : "text-muted",
-											)}
-										>
-											{bot.lastPreview}
-										</span>
-										{bot.unread > 0 ? (
-											<span className="ml-auto flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-on-accent">
-												{bot.unread}
+										{bot.lastAt ? (
+											<span className="shrink-0 text-xs text-muted">
+												{bot.lastAt}
 											</span>
 										) : null}
+									</span>
+									<span className="mt-0.5 flex items-center gap-2">
+										<span className="truncate text-sm text-muted">
+											{bot.lastPreview ?? "…"}
+										</span>
 									</span>
 								</span>
 							</Link>

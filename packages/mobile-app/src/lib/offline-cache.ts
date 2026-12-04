@@ -1,10 +1,26 @@
-import type { Bot, StreamMessage } from "@/lib/mock-data";
+import type { TranscriptMessageView } from "@cadmus/contract/types";
 
 const STORAGE_KEY = "cadmus.mobile.offline.v1";
 
+export type OfflineBot = {
+	id: string;
+	name: string;
+	hue: string;
+	lastPreview?: string;
+	lastAt?: string;
+	unread?: number;
+};
+
+export type OfflineStreamMessage = {
+	id: string;
+	role: "user" | "assistant" | "system";
+	body: string;
+	at?: string;
+};
+
 type OfflinePayload = {
-	recentBots: Bot[];
-	streams: Record<string, StreamMessage[]>;
+	recentBots: OfflineBot[];
+	streams: Record<string, OfflineStreamMessage[]>;
 	lastStreamBotId: string | null;
 };
 
@@ -28,16 +44,19 @@ function save(payload: OfflinePayload) {
 	}
 }
 
-export function cacheRecentBots(bots: Bot[]) {
+export function cacheRecentBots(bots: OfflineBot[]) {
 	const prev = load();
 	save({ ...prev, recentBots: bots });
 }
 
-export function readCachedBots(): Bot[] {
+export function readCachedBots(): OfflineBot[] {
 	return load().recentBots;
 }
 
-export function cacheLastStream(botId: string, messages: StreamMessage[]) {
+export function cacheLastStream(
+	botId: string,
+	messages: OfflineStreamMessage[],
+) {
 	const prev = load();
 	save({
 		...prev,
@@ -46,13 +65,38 @@ export function cacheLastStream(botId: string, messages: StreamMessage[]) {
 	});
 }
 
-export function readCachedStream(botId: string): StreamMessage[] | null {
+export function readCachedStream(botId: string): OfflineStreamMessage[] | null {
 	const stream = load().streams[botId];
 	return stream?.length ? stream : null;
 }
 
 export function getLastStreamBotId(): string | null {
 	return load().lastStreamBotId;
+}
+
+export function transcriptToOffline(
+	messages: TranscriptMessageView[],
+): OfflineStreamMessage[] {
+	return messages
+		.filter((m) => m.visibleToUser && m.text.trim())
+		.map((m) => ({
+			id: String(m.id),
+			role:
+				m.role === "user"
+					? "user"
+					: m.role === "assistant"
+						? "assistant"
+						: "system",
+			body: m.text,
+			at: m.timestamp ? formatShort(m.timestamp) : undefined,
+		}));
+}
+
+function formatShort(timestamp: number): string {
+	return new Date(timestamp).toLocaleTimeString(undefined, {
+		hour: "numeric",
+		minute: "2-digit",
+	});
 }
 
 /** Best-effort: push localStorage snapshot into the active service worker cache. */
@@ -68,7 +112,7 @@ export function postOfflineSnapshotToSw() {
 		botId && messages
 			? { botId, messages }
 			: botId
-				? { botId, messages: [] as StreamMessage[] }
+				? { botId, messages: [] as OfflineStreamMessage[] }
 				: null;
 
 	controller.postMessage({

@@ -6,12 +6,21 @@ import { BotSettingsPanel } from "@/components/BotSettingsPanel";
 import { OfflineBar } from "@/components/OfflineBar";
 import { SettingsSheet } from "@/components/SettingsSheet";
 import { StreamView } from "@/components/StreamView";
+import { useSession } from "@/context/SessionContext";
 import { cn } from "@/lib/cn";
-import { usePrototype } from "@/lib/prototype-state";
+import { usePrototypeUi } from "@/lib/prototype-state";
+import { useDisplayRole } from "@/lib/use-display-role";
 
 function IdentityChip() {
-	const { role, accountName, openSettings } = usePrototype();
-	const initial = accountName.slice(0, 1);
+	const { principal } = useSession();
+	const role = useDisplayRole();
+	const { openSettings } = usePrototypeUi();
+	const label =
+		principal?.name?.trim() ||
+		principal?.email?.trim() ||
+		principal?.accountId ||
+		"Member";
+	const initial = label.slice(0, 1).toUpperCase();
 	return (
 		<button
 			type="button"
@@ -24,7 +33,7 @@ function IdentityChip() {
 			</span>
 			<span className="min-w-0">
 				<span className="block truncate text-xs font-semibold text-text">
-					{accountName}
+					{label}
 				</span>
 				<span className="block truncate text-[11px] text-muted">
 					{role === "account-admin" ? "Account admin" : "User"}
@@ -43,7 +52,6 @@ export function AppShell() {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
 	const activeBotId = activeBotFromPath(pathname);
 	const onBot = Boolean(activeBotId);
-	/** When set to the active bot id, the tablet right panel is hidden. */
 	const [hiddenBotPanelId, setHiddenBotPanelId] = useState<string | null>(null);
 	const botPanelOpen = Boolean(activeBotId) && hiddenBotPanelId !== activeBotId;
 
@@ -71,8 +79,8 @@ export function AppShell() {
 							<button
 								type="button"
 								className="flex size-11 items-center justify-center rounded-full border border-border bg-surface-raised text-muted hover:text-text"
-								aria-label="Add bot (prototype)"
-								title="Add bot — stub"
+								aria-label="Add bot (stub)"
+								title="Add bot — not yet available"
 							>
 								<Plus className="size-5" />
 							</button>
@@ -112,7 +120,6 @@ export function AppShell() {
 					)}
 				</main>
 
-				{/* Bot settings on the right of the stream (wide); toggled from stream header. */}
 				{activeBotId && botPanelOpen ? (
 					<aside className="hidden min-h-0 w-[18rem] shrink-0 border-l border-border md:flex lg:w-[20rem]">
 						<BotSettingsPanel botId={activeBotId} />

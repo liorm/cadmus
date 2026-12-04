@@ -6,16 +6,18 @@ import {
 	WifiOff,
 	X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
+import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
+import { botHue, formatMessageTime } from "@/lib/bot-colors";
 import { cn } from "@/lib/cn";
-import { botById, STREAMS, type StreamMessage } from "@/lib/mock-data";
 import {
 	cacheLastStream,
 	postOfflineSnapshotToSw,
 	readCachedStream,
+	transcriptToOffline,
 } from "@/lib/offline-cache";
-import { usePrototype } from "@/lib/prototype-state";
+import { useEffectiveOffline, usePrototypeUi } from "@/lib/prototype-state";
 
 export function StreamView({
 	botId,
@@ -25,43 +27,88 @@ export function StreamView({
 }: {
 	botId: string;
 	showBack: boolean;
-	/** Tablet: whether the right bot settings panel is open. */
 	botPanelOpen?: boolean;
 	onToggleBotPanel?: () => void;
 }) {
-	const { offline, setLastOpenedBotId, botDraft } = usePrototype();
+	const {
+		botById,
+		loadBotChat,
+		activeChat,
+		chatStates,
+		queueTurn,
+		noteUserText,
+		setLastBotId,
+		connectionStatus,
+	} = useMemberWorkspace();
+	const { botDraft } = usePrototypeUi();
+	const offline = useEffectiveOffline(connectionStatus !== "connected");
+
 	const bot = botById(botId);
-	const draft = botDraft(botId);
+	const chatKey = bot?.primaryChatKey ?? `bot:${botId}`;
+	const state = chatStates[chatKey];
+	const fallback = {
+		name: bot?.name ?? "Bot",
+		hue: bot ? botHue(bot) : "#e5a93c",
+	};
+	const draft = botDraft(botId, fallback);
+
 	const [draftMsg, setDraftMsg] = useState("");
-	const [messages, setMessages] = useState<StreamMessage[]>(() => {
-		if (offline) {
-			return readCachedStream(botId) ?? STREAMS[botId] ?? [];
-		}
-		return STREAMS[botId] ?? [];
-	});
 	const [phoneBotSettingsOpen, setPhoneBotSettingsOpen] = useState(false);
 
+	const cachedMessages = useMemo(
+		() => (offline ? (readCachedStream(botId) ?? []) : []),
+		[botId, offline],
+	);
+
+	type Bubble = {
+		id: string;
+		role: "user" | "assistant";
+		body: string;
+		at: string;
+	};
+
+	const visibleMessages = useMemo((): Bubble[] => {
+		if (offline) {
+			return cachedMessages
+				.filter((m) => m.role === "user" || m.role === "assistant")
+				.map((m) => ({
+					id: m.id,
+					role: m.role as "user" | "assistant",
+					body: m.body,
+					at: m.at ?? "",
+				}));
+		}
+		if (activeChat.chatKey !== chatKey) return [];
+		const rows: Bubble[] = [];
+		for (const m of activeChat.messages) {
+			if (!m.visibleToUser || !m.text.trim()) continue;
+			if (m.role !== "user" && m.role !== "assistant") continue;
+			rows.push({
+				id: String(m.id),
+				role: m.role,
+				body: m.text,
+				at: formatMessageTime(m.timestamp),
+			});
+		}
+		return rows;
+	}, [activeChat, cachedMessages, chatKey, offline]);
+
 	useEffect(() => {
-		const seeded = offline
-			? (readCachedStream(botId) ?? STREAMS[botId] ?? [])
-			: (STREAMS[botId] ?? []);
-		setMessages(seeded);
 		setDraftMsg("");
 		setPhoneBotSettingsOpen(false);
-		setLastOpenedBotId(botId);
-		if (!offline) {
-			cacheLastStream(botId, seeded);
-			postOfflineSnapshotToSw();
-		}
-	}, [botId, offline, setLastOpenedBotId]);
+		setLastBotId(botId);
+		if (offline) return;
+		void loadBotChat(chatKey);
+	}, [botId, chatKey, loadBotChat, offline, setLastBotId]);
 
 	useEffect(() => {
-		if (offline) return;
-		cacheLastStream(botId, messages);
+		if (offline || activeChat.chatKey !== chatKey) return;
+		const offlineMsgs = transcriptToOffline(activeChat.messages);
+		cacheLastStream(botId, offlineMsgs);
 		postOfflineSnapshotToSw();
-	}, [botId, messages, offline]);
+	}, [activeChat, botId, chatKey, offline]);
 
-	if (!bot) {
+	if (!bot && !offline) {
 		return (
 			<div className="flex h-full w-full min-w-0 flex-1 items-center justify-center text-muted">
 				Bot not found
@@ -69,29 +116,19 @@ export function StreamView({
 		);
 	}
 
-	const cached = bot.cachedOffline;
-	const blockedOffline = offline && !cached;
+	const hasCache = offline && cachedMessages.length > 0;
+	const blockedOffline = offline && !hasCache && !bot;
 
 	const send = () => {
 		const text = draftMsg.trim();
-		if (!text || offline) return;
-		setMessages((prev) => [
-			...prev,
-			{
-				id: `local-${Date.now()}`,
-				role: "user",
-				body: text,
-				at: "Now",
-			},
-			{
-				id: `local-bot-${Date.now()}`,
-				role: "bot",
-				body: "(Prototype) Live reply would stream here when online.",
-				at: "Now",
-			},
-		]);
+		if (!text || offline || !bot) return;
+		const clientMsgId = crypto.randomUUID();
+		noteUserText(chatKey, text);
+		queueTurn({ chatKey, text, clientMsgId });
 		setDraftMsg("");
 	};
+
+	const streamText = !offline && state?.busy ? state.streamText : "";
 
 	return (
 		<div className="anim-push-in relative flex h-full w-full min-w-0 flex-1 flex-col bg-stream/40">
@@ -118,7 +155,9 @@ export function StreamView({
 					<h2 className="font-display truncate text-base font-semibold">
 						{draft.name}
 					</h2>
-					<p className="truncate text-sm text-muted">{bot.tagline}</p>
+					<p className="truncate text-sm text-muted">
+						{bot?.model ?? "Cached stream"}
+					</p>
 				</div>
 				<button
 					type="button"
@@ -142,7 +181,6 @@ export function StreamView({
 						aria-label={
 							botPanelOpen ? "Hide bot settings" : "Show bot settings"
 						}
-						title={botPanelOpen ? "Hide bot settings" : "Show bot settings"}
 					>
 						<SlidersHorizontal className="size-5" />
 					</button>
@@ -155,16 +193,7 @@ export function StreamView({
 				</div>
 			) : (
 				<div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 md:px-6 lg:px-8">
-					{messages.map((msg) => {
-						if (msg.role === "system") {
-							return (
-								<div key={msg.id} className="flex justify-center py-1">
-									<span className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-muted">
-										{msg.body}
-									</span>
-								</div>
-							);
-						}
+					{visibleMessages.map((msg) => {
 						const mine = msg.role === "user";
 						return (
 							<div
@@ -180,18 +209,30 @@ export function StreamView({
 									)}
 								>
 									{msg.body}
-									<div
-										className={cn(
-											"mt-1 text-[11px]",
-											mine ? "text-on-accent/70" : "text-muted",
-										)}
-									>
-										{msg.at}
-									</div>
+									{msg.at ? (
+										<div
+											className={cn(
+												"mt-1 text-[11px]",
+												mine ? "text-on-accent/70" : "text-muted",
+											)}
+										>
+											{msg.at}
+										</div>
+									) : null}
 								</div>
 							</div>
 						);
 					})}
+					{streamText ? (
+						<div className="flex justify-start">
+							<div className="max-w-[min(100%,42rem)] rounded-2xl rounded-bl-md border border-border bg-surface-raised px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-text md:max-w-[min(92%,52rem)]">
+								{streamText}
+								<span className="ml-1 inline-block animate-pulse text-muted">
+									▍
+								</span>
+							</div>
+						</div>
+					) : null}
 				</div>
 			)}
 

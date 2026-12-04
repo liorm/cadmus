@@ -3,12 +3,13 @@
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
-	"description": "Cadmus member + account-admin PWA scaffold (#52) — prototype UI on M2 wiring.",
+	"description": "Cadmus member + account-admin PWA (#52) — SessionBoot auth, live bots/stream via contract client.",
 	"scripts": {
 		"dev": "vite",
 		"build": "vite build",
 		"preview": "vite preview",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"test": "bun test src"
 	},
 	"dependencies": {
 		"@cadmus/contract": "workspace:*",

@@ -1,0 +1,492 @@
+import type { CadmusClient, ConnectionStatus } from "@cadmus/contract/client";
+import type {
+	BotRecord,
+	ServerEvent,
+	TranscriptMessageView,
+} from "@cadmus/contract/types";
+import {
+	createContext,
+	type ReactNode,
+	useCallback,
+	useContext,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import { useSession } from "@/context/SessionContext";
+import { createMemberCadmusClient } from "@/lib/cadmus-client";
+import {
+	onSessionTokens,
+	REFRESH_MARGIN_MS,
+	refreshSession,
+} from "@/lib/session";
+
+const CHAT_PREVIEW_LIMIT = 20;
+const CHAT_PAGE_LIMIT = 50;
+
+export type ChatLiveState = {
+	busy?: boolean;
+	streamText?: string;
+	lastBotText?: string;
+	lastBotAt?: number;
+	lastUserText?: string;
+};
+
+export type ActiveChatState = {
+	chatKey: string | null;
+	messages: TranscriptMessageView[];
+};
+
+type OutboundTurn = {
+	chatKey: string;
+	text: string;
+	clientMsgId: string;
+};
+
+const EMPTY_ACTIVE_CHAT: ActiveChatState = {
+	chatKey: null,
+	messages: [],
+};
+
+function lastAssistantMessage(
+	messages: TranscriptMessageView[],
+): TranscriptMessageView | undefined {
+	for (let i = messages.length - 1; i >= 0; i -= 1) {
+		const m = messages[i];
+		if (m?.role === "assistant" && m.text.trim()) return m;
+	}
+	return undefined;
+}
+
+function lastAssistantPreview(
+	messages: Array<{ role: string; text: string; timestamp?: number }>,
+) {
+	for (let i = messages.length - 1; i >= 0; i -= 1) {
+		const m = messages[i];
+		if (m?.role === "assistant" && m.text.trim()) return m;
+	}
+	return undefined;
+}
+
+export type MemberWorkspaceValue = {
+	client: CadmusClient;
+	connectionStatus: ConnectionStatus;
+	bots: BotRecord[];
+	directoryReady: boolean;
+	directoryError?: string;
+	chatStates: Record<string, ChatLiveState>;
+	activeChat: ActiveChatState;
+	lastBotId?: string;
+	refreshDirectory: () => Promise<void>;
+	loadBotChat: (chatKey: string) => Promise<void>;
+	queueTurn: (turn: OutboundTurn) => void;
+	noteUserText: (chatKey: string, text: string) => void;
+	setLastBotId: (botId: string | undefined) => void;
+	botById: (botId: string) => BotRecord | undefined;
+};
+
+const Ctx = createContext<MemberWorkspaceValue | null>(null);
+
+function lastBotStorageKey(accountId: string): string {
+	return `cadmus.mobile.lastBotId.${accountId}`;
+}
+
+function loadLastBotId(accountId: string): string | undefined {
+	try {
+		const raw = localStorage.getItem(lastBotStorageKey(accountId));
+		return raw && raw.length > 0 ? raw : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function saveLastBotId(accountId: string, botId: string | undefined): void {
+	try {
+		const key = lastBotStorageKey(accountId);
+		if (!botId) localStorage.removeItem(key);
+		else localStorage.setItem(key, botId);
+	} catch {
+		/* ignore */
+	}
+}
+
+export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
+	const { tokens, principal } = useSession();
+	const accountId = principal?.accountId ?? tokens?.accountId ?? "";
+	const userId = principal?.userId ?? tokens?.userId;
+
+	const client = useMemo(
+		() =>
+			createMemberCadmusClient({
+				accountId,
+				userId,
+				token: tokens?.accessToken,
+			}),
+		[accountId, tokens?.accessToken, userId],
+	);
+
+	const [connectionStatus, setConnectionStatus] =
+		useState<ConnectionStatus>("disconnected");
+	const [bots, setBots] = useState<BotRecord[]>([]);
+	const [directoryReady, setDirectoryReady] = useState(false);
+	const [directoryError, setDirectoryError] = useState<string | undefined>();
+	const [chatStates, setChatStates] = useState<Record<string, ChatLiveState>>(
+		{},
+	);
+	const [activeChat, setActiveChat] =
+		useState<ActiveChatState>(EMPTY_ACTIVE_CHAT);
+	const [lastBotId, setLastBotIdState] = useState<string | undefined>(() =>
+		accountId ? loadLastBotId(accountId) : undefined,
+	);
+
+	const activeChatKeyRef = useRef<string | null>(null);
+	activeChatKeyRef.current = activeChat.chatKey;
+	const outbox = useRef<OutboundTurn[]>([]);
+	const delivery = useRef(Promise.resolve());
+
+	useEffect(() => {
+		if (tokens?.accessToken) client.setToken(tokens.accessToken);
+	}, [client, tokens?.accessToken]);
+
+	useEffect(() => {
+		if (!accountId) return;
+		setLastBotIdState(loadLastBotId(accountId));
+	}, [accountId]);
+
+	useEffect(() => {
+		if (!tokens) return;
+		const unsub = onSessionTokens((next) => {
+			client.setToken(next.accessToken);
+		});
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const schedule = () => {
+			const expiresAt = tokens.expiresAt;
+			const wait = Math.max(5_000, expiresAt - Date.now() - REFRESH_MARGIN_MS);
+			timer = setTimeout(() => {
+				void refreshSession().then((next) => {
+					if (next) client.setToken(next.accessToken);
+					schedule();
+				});
+			}, wait);
+		};
+		schedule();
+		return () => {
+			unsub();
+			if (timer) clearTimeout(timer);
+		};
+	}, [client, tokens]);
+
+	const patchState = useCallback((chatKey: string, patch: ChatLiveState) => {
+		setChatStates((prev) => ({
+			...prev,
+			[chatKey]: { ...prev[chatKey], ...patch },
+		}));
+	}, []);
+
+	const deliverTurn = useCallback(
+		(turn: OutboundTurn) => {
+			delivery.current = delivery.current
+				.catch(() => undefined)
+				.then(async () => {
+					await client.callRpc("turn.submit", {
+						chatKey: turn.chatKey,
+						text: turn.text,
+						clientMsgId: turn.clientMsgId,
+					});
+				});
+		},
+		[client],
+	);
+
+	const queueTurn = useCallback(
+		(turn: OutboundTurn) => {
+			if (client.getStatus() === "connected") {
+				deliverTurn(turn);
+				return;
+			}
+			outbox.current.push(turn);
+		},
+		[client, deliverTurn],
+	);
+
+	const noteUserText = useCallback((chatKey: string, text: string) => {
+		setChatStates((prev) => ({
+			...prev,
+			[chatKey]: { ...prev[chatKey], lastUserText: text },
+		}));
+	}, []);
+
+	const loadBotChat = useCallback(
+		async (chatKey: string) => {
+			const res = await client.callRpc<{
+				messages?: TranscriptMessageView[];
+			}>("chat.get", {
+				chatKey,
+				raw: true,
+				limit: CHAT_PAGE_LIMIT,
+			});
+			if (!res.ok || !res.result) return;
+			const messages = res.result.messages ?? [];
+			setActiveChat({ chatKey, messages });
+			const lastAssistant = lastAssistantMessage(messages);
+			if (lastAssistant) {
+				patchState(chatKey, {
+					lastBotText: lastAssistant.text,
+					...(lastAssistant.timestamp
+						? { lastBotAt: lastAssistant.timestamp }
+						: {}),
+				});
+			}
+		},
+		[client, patchState],
+	);
+
+	const refreshDirectory = useCallback(async () => {
+		const scope = client.getAccountId();
+		try {
+			const [botRes, chatRes] = await Promise.all([
+				client.callRpc<{ bots: BotRecord[] }>("bot.list"),
+				client.callRpc<{ chats: Array<{ key: string }> }>("chat.list", {
+					kinds: ["direct"],
+				}),
+			]);
+			if (client.getAccountId() !== scope) return;
+			if (!botRes.ok || !chatRes.ok) {
+				throw new Error(
+					botRes.error?.message ??
+						chatRes.error?.message ??
+						"Could not load bots",
+				);
+			}
+			const nextBots = botRes.result?.bots ?? [];
+			setBots(nextBots);
+			setDirectoryReady(true);
+			setDirectoryError(undefined);
+
+			const chats = chatRes.result?.chats ?? [];
+			await Promise.all(
+				chats.map(async (chat) => {
+					try {
+						const detail = await client.callRpc<{
+							messages?: Array<{
+								role: string;
+								text: string;
+								timestamp?: number;
+							}>;
+						}>("chat.get", { chatKey: chat.key, limit: CHAT_PREVIEW_LIMIT });
+						if (!detail.ok) return;
+						const messages = detail.result?.messages;
+						const lastAssistant = messages
+							? lastAssistantPreview(messages)
+							: undefined;
+						const firstUser = messages?.find(
+							(m) => m.role === "user" && m.text.trim(),
+						);
+						if (lastAssistant) {
+							patchState(chat.key, {
+								lastBotText: lastAssistant.text,
+								...(lastAssistant.timestamp
+									? { lastBotAt: lastAssistant.timestamp }
+									: {}),
+							});
+						}
+						if (firstUser) {
+							setChatStates((prev) => {
+								if (prev[chat.key]?.lastUserText?.trim()) return prev;
+								return {
+									...prev,
+									[chat.key]: {
+										...prev[chat.key],
+										lastUserText: firstUser.text,
+									},
+								};
+							});
+						}
+					} catch {
+						/* one preview must not block directory */
+					}
+				}),
+			);
+		} catch (err) {
+			if (client.getAccountId() !== scope) return;
+			setDirectoryReady(false);
+			setDirectoryError(
+				err instanceof Error && err.message
+					? err.message
+					: "Could not load bots",
+			);
+		}
+	}, [client, patchState]);
+
+	useEffect(() => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let attempt = 0;
+		let closed = false;
+		let online = false;
+		let lost = false;
+		const RECONNECT_BASE_MS = 400;
+		const RECONNECT_MAX_MS = 8_000;
+		const off = client.onStatusChange((status) => {
+			setConnectionStatus(status);
+			if (timer) {
+				clearTimeout(timer);
+				timer = undefined;
+			}
+			if (closed) return;
+			if (status === "disconnected") {
+				if (online) lost = true;
+				online = false;
+				const delay = Math.min(
+					RECONNECT_MAX_MS,
+					RECONNECT_BASE_MS * 2 ** attempt,
+				);
+				attempt += 1;
+				timer = setTimeout(() => {
+					if (!closed) client.connectWebSocket();
+				}, delay);
+				return;
+			}
+			if (status !== "connected") return;
+			attempt = 0;
+			const recovered = lost;
+			lost = false;
+			online = true;
+			const pending = outbox.current.splice(0);
+			for (const turn of pending) deliverTurn(turn);
+			if (recovered) void refreshDirectory();
+		});
+		client.connectWebSocket();
+		void refreshDirectory();
+		return () => {
+			closed = true;
+			if (timer) clearTimeout(timer);
+			off();
+			client.close();
+		};
+	}, [client, deliverTurn, refreshDirectory]);
+
+	useEffect(() => {
+		return client.subscribe((event: ServerEvent) => {
+			if (event.type === "chat.state") {
+				setChatStates((prev) => {
+					const current = prev[event.payload.chatKey];
+					const busy = event.payload.busy;
+					return {
+						...prev,
+						[event.payload.chatKey]: {
+							...current,
+							busy,
+							streamText: busy ? current?.streamText : "",
+						},
+					};
+				});
+				return;
+			}
+			if (event.type === "turn.delta") {
+				setChatStates((prev) => {
+					const current = prev[event.payload.chatKey];
+					return {
+						...prev,
+						[event.payload.chatKey]: {
+							...current,
+							busy: true,
+							streamText:
+								event.payload.kind === "text"
+									? `${current?.streamText ?? ""}${event.payload.delta}`
+									: current?.streamText,
+						},
+					};
+				});
+				return;
+			}
+			if (event.type === "turn.completed") {
+				const at = Date.now();
+				setChatStates((prev) => {
+					const current = prev[event.payload.chatKey];
+					const failed = event.payload.status === "unanswered";
+					return {
+						...prev,
+						[event.payload.chatKey]: {
+							...current,
+							busy: false,
+							streamText: "",
+							lastBotText: failed
+								? current?.lastBotText
+								: (event.payload.text ?? current?.lastBotText),
+							lastBotAt: failed ? current?.lastBotAt : at,
+						},
+					};
+				});
+				if (activeChatKeyRef.current === event.payload.chatKey) {
+					void loadBotChat(event.payload.chatKey);
+				}
+				return;
+			}
+			if (event.type === "bot.message") {
+				patchState(event.payload.chatKey, {
+					lastBotText: event.payload.reply ?? event.payload.text,
+					lastBotAt: event.payload.when,
+				});
+			}
+		});
+	}, [client, loadBotChat, patchState]);
+
+	const setLastBotId = useCallback(
+		(botId: string | undefined) => {
+			setLastBotIdState(botId);
+			if (accountId) saveLastBotId(accountId, botId);
+		},
+		[accountId],
+	);
+
+	const botById = useCallback(
+		(botId: string) => bots.find((b) => b.id === botId),
+		[bots],
+	);
+
+	const value = useMemo<MemberWorkspaceValue>(
+		() => ({
+			client,
+			connectionStatus,
+			bots,
+			directoryReady,
+			directoryError,
+			chatStates,
+			activeChat,
+			lastBotId,
+			refreshDirectory,
+			loadBotChat,
+			queueTurn,
+			noteUserText,
+			setLastBotId,
+			botById,
+		}),
+		[
+			activeChat,
+			botById,
+			bots,
+			chatStates,
+			client,
+			connectionStatus,
+			directoryError,
+			directoryReady,
+			lastBotId,
+			loadBotChat,
+			noteUserText,
+			queueTurn,
+			refreshDirectory,
+			setLastBotId,
+		],
+	);
+
+	return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useMemberWorkspace(): MemberWorkspaceValue {
+	const ctx = useContext(Ctx);
+	if (!ctx) {
+		throw new Error("useMemberWorkspace outside MemberWorkspaceProvider");
+	}
+	return ctx;
+}
