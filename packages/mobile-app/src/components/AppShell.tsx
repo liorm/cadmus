@@ -1,5 +1,6 @@
 import { useRouterState } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { BotList } from "@/components/BotList";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
 import { OfflineBar } from "@/components/OfflineBar";
@@ -42,6 +43,11 @@ export function AppShell() {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
 	const activeBotId = activeBotFromPath(pathname);
 	const onBot = Boolean(activeBotId);
+	const [botPanelOpen, setBotPanelOpen] = useState(true);
+
+	useEffect(() => {
+		setBotPanelOpen(true);
+	}, [activeBotId]);
 
 	return (
 		<div className="flex h-dvh flex-col">
@@ -85,7 +91,12 @@ export function AppShell() {
 					)}
 				>
 					{activeBotId ? (
-						<StreamView botId={activeBotId} showBack />
+						<StreamView
+							botId={activeBotId}
+							showBack
+							botPanelHidden={!botPanelOpen}
+							onShowBotPanel={() => setBotPanelOpen(true)}
+						/>
 					) : (
 						<div className="hidden w-full flex-1 flex-col items-center justify-center gap-2 p-8 text-center md:flex">
 							<p className="font-display text-lg font-semibold text-text">
@@ -99,10 +110,13 @@ export function AppShell() {
 					)}
 				</main>
 
-				{/* Bot settings on the right of the stream (wide). */}
-				{activeBotId ? (
+				{/* Bot settings on the right of the stream (wide); Hide dismisses it. */}
+				{activeBotId && botPanelOpen ? (
 					<aside className="hidden min-h-0 w-[18rem] shrink-0 border-l border-border md:flex lg:w-[20rem]">
-						<BotSettingsPanel botId={activeBotId} />
+						<BotSettingsPanel
+							botId={activeBotId}
+							onHide={() => setBotPanelOpen(false)}
+						/>
 					</aside>
 				) : null}
 			</div>

@@ -15,9 +15,14 @@ import { usePrototype } from "@/lib/prototype-state";
 export function StreamView({
 	botId,
 	showBack,
+	botPanelHidden = false,
+	onShowBotPanel,
 }: {
 	botId: string;
 	showBack: boolean;
+	/** When the tablet right panel is hidden, show a control to reopen it. */
+	botPanelHidden?: boolean;
+	onShowBotPanel?: () => void;
 }) {
 	const { offline, setLastOpenedBotId, botDraft } = usePrototype();
 	const bot = botById(botId);
@@ -102,6 +107,17 @@ export function StreamView({
 				>
 					<SlidersHorizontal className="size-5" />
 				</button>
+				{botPanelHidden && onShowBotPanel ? (
+					<button
+						type="button"
+						onClick={onShowBotPanel}
+						className="mr-1 hidden size-11 items-center justify-center rounded-full text-muted hover:bg-surface-raised hover:text-text md:flex"
+						aria-label="Show bot settings"
+						title="Show bot settings"
+					>
+						<SlidersHorizontal className="size-5" />
+					</button>
+				) : null}
 			</header>
 
 			{blockedOffline ? (
