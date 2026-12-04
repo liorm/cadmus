@@ -23,7 +23,9 @@ import {
 	cloneDraft,
 	defaultTabForRole,
 	draftsEqual,
+	isAdminOnlyTab,
 	isTabForRole,
+	isUserPrefTab,
 	loadMemberPrefs,
 	type SettingsDraftBundle,
 	type SettingsTabId,
@@ -84,6 +86,14 @@ export function SettingsSheet() {
 
 	const tabs = useMemo(() => settingsTabsForRole(role), [role]);
 	const isAdmin = role === "account-admin";
+	const prefTabs = useMemo(
+		() => tabs.filter((tab) => isUserPrefTab(tab.id)),
+		[tabs],
+	);
+	const governanceTabs = useMemo(
+		() => (isAdmin ? tabs.filter((tab) => isAdminOnlyTab(tab.id)) : []),
+		[tabs, isAdmin],
+	);
 
 	const accountName =
 		principal?.name?.trim() ||
@@ -217,6 +227,19 @@ export function SettingsSheet() {
 			saveMemberPrefs(draft.member);
 			applyThemePreference(draft.member.theme);
 
+			const nextDisplayName = draft.member.displayName.trim();
+			if (
+				nextDisplayName &&
+				nextDisplayName !== baseline.member.displayName.trim()
+			) {
+				const res = await client.callRpc("user.update", {
+					name: nextDisplayName,
+				});
+				if (!res.ok) {
+					throw new Error(res.error?.message ?? "Profile update failed.");
+				}
+			}
+
 			if (isAdmin) {
 				const profileChanged =
 					draft.profile.name !== baseline.profile.name ||
@@ -247,16 +270,6 @@ export function SettingsSheet() {
 					if (!res.ok) {
 						throw new Error(res.error?.message ?? "Invite failed.");
 					}
-				}
-			} else if (
-				draft.member.displayName.trim() &&
-				draft.member.displayName.trim() !== baseline.member.displayName.trim()
-			) {
-				const res = await client.callRpc("user.update", {
-					name: draft.member.displayName.trim(),
-				});
-				if (!res.ok) {
-					throw new Error(res.error?.message ?? "Profile update failed.");
 				}
 			}
 
@@ -369,10 +382,10 @@ export function SettingsSheet() {
 					{showMobileList ? (
 						<div className="min-h-0 flex-1 overflow-y-auto pb-2">
 							<p className="px-5 pt-4 pb-2 text-xs font-medium tracking-wide text-muted uppercase">
-								{isAdmin ? "Account governance" : "Preferences"}
+								Preferences
 							</p>
 							<div className="divide-y divide-border/70">
-								{tabs.map((tab) => (
+								{prefTabs.map((tab) => (
 									<MobileTabRow
 										key={tab.id}
 										icon={tab.icon}
@@ -385,6 +398,27 @@ export function SettingsSheet() {
 									/>
 								))}
 							</div>
+							{governanceTabs.length > 0 ? (
+								<>
+									<p className="px-5 pt-5 pb-2 text-xs font-medium tracking-wide text-muted uppercase">
+										Account governance
+									</p>
+									<div className="divide-y divide-border/70">
+										{governanceTabs.map((tab) => (
+											<MobileTabRow
+												key={tab.id}
+												icon={tab.icon}
+												label={tab.label}
+												hint={tab.hint}
+												onClick={() => {
+													setActiveTab(tab.id);
+													setMobileDetail(true);
+												}}
+											/>
+										))}
+									</div>
+								</>
+							) : null}
 							<p className="px-5 pt-5 pb-2 text-xs font-medium tracking-wide text-muted uppercase">
 								Session
 							</p>
@@ -420,15 +454,15 @@ export function SettingsSheet() {
 				{/* Tablet / wide: tabs on the left */}
 				<div className="hidden min-h-0 flex-1 md:flex md:flex-row">
 					<div className="flex w-52 shrink-0 flex-col border-r border-border">
-						<p className="px-4 pt-4 pb-2 text-xs font-medium tracking-wide text-muted uppercase">
-							{isAdmin ? "Account governance" : "Preferences"}
-						</p>
 						<div
 							role="tablist"
-							aria-label={isAdmin ? "Account governance" : "Preferences"}
+							aria-label="Settings sections"
 							className="min-h-0 flex-1 overflow-y-auto"
 						>
-							{tabs.map((tab) => {
+							<p className="px-4 pt-4 pb-2 text-xs font-medium tracking-wide text-muted uppercase">
+								Preferences
+							</p>
+							{prefTabs.map((tab) => {
 								const Icon = tab.icon;
 								const selected = activeTab === tab.id;
 								return (
@@ -452,6 +486,37 @@ export function SettingsSheet() {
 									</button>
 								);
 							})}
+							{governanceTabs.length > 0 ? (
+								<>
+									<p className="px-4 pt-4 pb-2 text-xs font-medium tracking-wide text-muted uppercase">
+										Account governance
+									</p>
+									{governanceTabs.map((tab) => {
+										const Icon = tab.icon;
+										const selected = activeTab === tab.id;
+										return (
+											<button
+												key={tab.id}
+												type="button"
+												role="tab"
+												aria-selected={selected}
+												onClick={() => setActiveTab(tab.id)}
+												className={cn(
+													"flex w-full items-center gap-3 px-3 py-2.5 text-left transition",
+													selected
+														? "bg-accent/15 text-accent"
+														: "text-muted hover:bg-ink-wash hover:text-text",
+												)}
+											>
+												<Icon className="size-4 shrink-0" aria-hidden />
+												<span className="truncate text-sm font-medium">
+													{tab.label}
+												</span>
+											</button>
+										);
+									})}
+								</>
+							) : null}
 						</div>
 						<div className="border-t border-border p-2.5">
 							<button
