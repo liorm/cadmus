@@ -28,7 +28,7 @@ export function StreamView({
 
 	if (!bot) {
 		return (
-			<div className="flex h-full items-center justify-center text-muted">
+			<div className="flex h-full w-full min-w-0 flex-1 items-center justify-center text-muted">
 				Bot not found
 			</div>
 		);
@@ -59,8 +59,8 @@ export function StreamView({
 	};
 
 	return (
-		<div className="anim-push-in flex h-full min-h-0 flex-col bg-stream/40">
-			<header className="flex items-center gap-2 border-b border-border/80 px-2 py-2 md:px-3">
+		<div className="anim-push-in flex h-full w-full min-w-0 flex-1 flex-col bg-stream/40">
+			<header className="flex w-full items-center gap-2 border-b border-border/80 px-2 py-2 md:px-3">
 				{showBack ? (
 					<Link
 						to="/"
@@ -120,7 +120,8 @@ export function StreamView({
 							>
 								<div
 									className={cn(
-										"max-w-[min(100%,34rem)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap md:max-w-[min(100%,48rem)] lg:max-w-[min(100%,56rem)]",
+										// Bubbles stay readable; the stream column itself is full-width.
+										"max-w-[min(100%,42rem)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap md:max-w-[min(92%,52rem)]",
 										mine
 											? "rounded-br-md bg-accent text-on-accent"
 											: "rounded-bl-md border border-border bg-surface-raised text-text",
@@ -142,7 +143,7 @@ export function StreamView({
 				</div>
 			)}
 
-			<div className="border-t border-border/80 bg-surface/90 px-3 pt-2 pb-[max(3.5rem,calc(env(safe-area-inset-bottom)+2.75rem))] backdrop-blur-md md:pb-3">
+			<div className="w-full border-t border-border/80 bg-surface/90 px-3 pt-2 pb-[max(3.5rem,calc(env(safe-area-inset-bottom)+2.75rem))] backdrop-blur-md md:px-6 md:pb-3 lg:px-8">
 				{offline ? (
 					<p className="mb-2 flex items-center gap-1.5 px-1 text-xs text-accent">
 						<WifiOff className="size-3.5" aria-hidden />

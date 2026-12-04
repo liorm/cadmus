@@ -79,14 +79,14 @@ export function AppShell() {
 
 				<main
 					className={cn(
-						"flex min-h-0 min-w-0 flex-1",
+						"flex min-h-0 min-w-0 flex-1 flex-col",
 						onStream ? "flex" : "hidden md:flex",
 					)}
 				>
 					{activeBotId ? (
 						<StreamView botId={activeBotId} showBack />
 					) : (
-						<div className="hidden flex-1 flex-col items-center justify-center gap-2 p-8 text-center md:flex">
+						<div className="hidden w-full flex-1 flex-col items-center justify-center gap-2 p-8 text-center md:flex">
 							<p className="font-display text-lg font-semibold text-text">
 								Pick a bot
 							</p>
