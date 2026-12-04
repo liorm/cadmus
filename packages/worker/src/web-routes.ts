@@ -112,7 +112,6 @@ function redirectResponse(location: string): Response {
 export const APP_STATIC_ASSET_PATHS: ReadonlySet<string> = new Set([
 	"/app/manifest.webmanifest",
 	"/app/sw.js",
-	"/app/icon.svg",
 	"/app/icon-192.png",
 	"/app/icon-512.png",
 	"/app/icon-512-maskable.png",
