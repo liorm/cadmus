@@ -8,9 +8,11 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
+import { Markdown } from "@/components/Markdown";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
 import { botHue, formatMessageTime } from "@/lib/bot-colors";
 import { cn } from "@/lib/cn";
+import { imagesFromMessage, type MessageImage } from "@/lib/message-images";
 import {
 	cacheLastStream,
 	postOfflineSnapshotToSw,
@@ -65,6 +67,7 @@ export function StreamView({
 		role: "user" | "assistant";
 		body: string;
 		at: string;
+		images: MessageImage[];
 	};
 
 	const visibleMessages = useMemo((): Bubble[] => {
@@ -76,18 +79,22 @@ export function StreamView({
 					role: m.role as "user" | "assistant",
 					body: m.body,
 					at: m.at ?? "",
+					images: [],
 				}));
 		}
 		if (activeChat.chatKey !== chatKey) return [];
 		const rows: Bubble[] = [];
 		for (const m of activeChat.messages) {
-			if (!m.visibleToUser || !m.text.trim()) continue;
 			if (m.role !== "user" && m.role !== "assistant") continue;
+			if (!m.visibleToUser) continue;
+			const images = imagesFromMessage(m);
+			if (!m.text.trim() && images.length === 0) continue;
 			rows.push({
 				id: String(m.id),
 				role: m.role,
 				body: m.text,
 				at: formatMessageTime(m.timestamp),
+				images,
 			});
 		}
 		return rows;
@@ -202,13 +209,33 @@ export function StreamView({
 							>
 								<div
 									className={cn(
-										"max-w-[min(100%,42rem)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap md:max-w-[min(92%,52rem)]",
+										"min-w-0 max-w-[min(100%,42rem)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed md:max-w-[min(92%,52rem)]",
 										mine
 											? "rounded-br-md bg-accent text-on-accent"
 											: "rounded-bl-md border border-border bg-surface-raised text-text",
 									)}
 								>
-									{msg.body}
+									{msg.body.trim() ? (
+										<Markdown
+											source={msg.body}
+											variant={mine ? "onAccent" : "default"}
+											className="text-[15px]"
+										/>
+									) : null}
+									{msg.images.length > 0 ? (
+										<div className="cadmus-md-media">
+											{msg.images.map((image) => (
+												<img
+													key={image.src}
+													src={image.src}
+													alt={image.alt ?? ""}
+													className="cadmus-md-img"
+													loading="lazy"
+													decoding="async"
+												/>
+											))}
+										</div>
+									) : null}
 									{msg.at ? (
 										<div
 											className={cn(
@@ -225,8 +252,8 @@ export function StreamView({
 					})}
 					{streamText ? (
 						<div className="flex justify-start">
-							<div className="max-w-[min(100%,42rem)] rounded-2xl rounded-bl-md border border-border bg-surface-raised px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-text md:max-w-[min(92%,52rem)]">
-								{streamText}
+							<div className="min-w-0 max-w-[min(100%,42rem)] rounded-2xl rounded-bl-md border border-border bg-surface-raised px-3.5 py-2.5 text-[15px] leading-relaxed text-text md:max-w-[min(92%,52rem)]">
+								<Markdown source={streamText} className="text-[15px]" />
 								<span className="ml-1 inline-block animate-pulse text-muted">
 									▍
 								</span>
