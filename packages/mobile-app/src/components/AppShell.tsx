@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { BotList } from "@/components/BotList";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
+import { InstallHint } from "@/components/InstallHint";
 import { OfflineBar } from "@/components/OfflineBar";
 import { SettingsSheet } from "@/components/SettingsSheet";
 import { StreamView } from "@/components/StreamView";
@@ -128,6 +129,7 @@ export function AppShell() {
 			</div>
 
 			<SettingsSheet />
+			<InstallHint />
 		</div>
 	);
 }

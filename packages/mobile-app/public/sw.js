@@ -1,5 +1,5 @@
 /* Cadmus mobile-app service worker — shell precache + structured offline payloads. */
-const CACHE = "cadmus-mobile-v1";
+const CACHE = "cadmus-mobile-v2";
 const OFFLINE_BOTS_URL = "/app/__offline/recent-bots.json";
 const OFFLINE_STREAM_URL = "/app/__offline/last-stream.json";
 const PRECACHE = [
@@ -7,6 +7,9 @@ const PRECACHE = [
 	"/app/index.html",
 	"/app/manifest.webmanifest",
 	"/app/icon.svg",
+	"/app/icon-192.png",
+	"/app/icon-512.png",
+	"/app/apple-touch-icon.png",
 ];
 
 self.addEventListener("install", (event) => {
