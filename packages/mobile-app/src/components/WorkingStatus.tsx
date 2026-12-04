@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import { streamBubbleClass } from "@/lib/stream-bubbles";
 import { workingPhrase } from "@/lib/working-status";
 
 export function WorkingStatus({
 	streamText,
 	toolCallCount = 0,
 	lastToolName,
+	grouped = false,
 	className,
 }: {
 	streamText?: string;
 	toolCallCount?: number;
 	lastToolName?: string;
+	grouped?: boolean;
 	className?: string;
 }) {
 	const [tick, setTick] = useState(0);
@@ -38,10 +41,7 @@ export function WorkingStatus({
 			role="status"
 			aria-live="polite"
 			aria-label={toolsLabel ? `${phrase}. ${toolsLabel}` : phrase}
-			className={cn(
-				"stream-bubble stream-bubble--assistant max-w-[min(100%,42rem)] rounded-2xl rounded-bl-md border border-border bg-surface-raised px-3.5 py-2.5 text-[15px] leading-relaxed text-text md:max-w-[min(92%,52rem)]",
-				className,
-			)}
+			className={cn(streamBubbleClass("assistant", grouped), className)}
 		>
 			<div className="flex items-center gap-2.5 text-muted">
 				<span className="working-dots" aria-hidden>
