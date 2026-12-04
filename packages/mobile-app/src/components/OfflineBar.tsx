@@ -1,43 +1,17 @@
 import { RefreshCw, Wifi, WifiOff } from "lucide-react";
-import { useEffect, useReducer, useState } from "react";
+import { useState } from "react";
+import { useConnectionStatus } from "@/context/ConnectionStatusContext";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
-import {
-	BACK_ONLINE_FLASH_MS,
-	DISCONNECT_UI_DELAY_MS,
-	reduceDisconnectUi,
-} from "@/lib/offline-bar-status";
-import { useEffectiveOffline } from "@/lib/prototype-state";
 
 /**
  * Light offline / reconnect affordance while cached bots & streams are shown.
- * Disconnect UI is debounced so brief connecting blips (reload) stay silent.
+ * Phase comes from the shared ConnectionStatusProvider (30s debounce).
  */
 export function OfflineBar() {
-	const { client, connectionStatus, refreshDirectory } = useMemberWorkspace();
-	const offline = useEffectiveOffline(connectionStatus !== "connected");
-	const [phase, dispatch] = useReducer(reduceDisconnectUi, "idle");
+	const { client, refreshDirectory } = useMemberWorkspace();
+	const { connectionStatus, browserOnline, showLost, showBackOnline } =
+		useConnectionStatus();
 	const [retrying, setRetrying] = useState(false);
-
-	// Drive pending/lost from connectivity; clear the 30s timer on early reconnect.
-	useEffect(() => {
-		if (offline) {
-			dispatch({ type: "offline" });
-			const t = setTimeout(() => {
-				dispatch({ type: "delay_elapsed" });
-			}, DISCONNECT_UI_DELAY_MS);
-			return () => clearTimeout(t);
-		}
-		dispatch({ type: "online" });
-	}, [offline]);
-
-	// “Back online” flash only after a shown lost state.
-	useEffect(() => {
-		if (phase !== "back-online") return;
-		const t = setTimeout(() => {
-			dispatch({ type: "flash_elapsed" });
-		}, BACK_ONLINE_FLASH_MS);
-		return () => clearTimeout(t);
-	}, [phase]);
 
 	const retry = () => {
 		if (retrying) return;
@@ -50,7 +24,7 @@ export function OfflineBar() {
 		}
 	};
 
-	if (phase === "back-online") {
+	if (showBackOnline) {
 		return (
 			<div
 				className="anim-bar-in sticky top-0 z-30 flex items-center justify-center gap-2 border-b border-[color-mix(in_oklab,var(--ok)_35%,transparent)] bg-[color-mix(in_oklab,var(--ok)_14%,#0b0c0e)] px-3 py-2 text-sm text-[color-mix(in_oklab,var(--ok)_85%,white)]"
@@ -62,16 +36,15 @@ export function OfflineBar() {
 		);
 	}
 
-	if (phase !== "lost") return null;
+	if (!showLost) return null;
 
 	const reconnecting =
 		connectionStatus === "connecting" || connectionStatus === "disconnected";
-	const label =
-		typeof navigator !== "undefined" && !navigator.onLine
-			? "You’re offline — showing cached bots & streams"
-			: reconnecting
-				? "Connection lost — showing cached bots & streams"
-				: "Offline — showing cached bots & streams";
+	const label = !browserOnline
+		? "You’re offline — showing cached bots & streams"
+		: reconnecting
+			? "Connection lost — showing cached bots & streams"
+			: "Offline — showing cached bots & streams";
 
 	return (
 		<div

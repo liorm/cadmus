@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { CloudOff, Search } from "lucide-react";
 import { useEffect, useMemo } from "react";
+import { useConnectionStatus } from "@/context/ConnectionStatusContext";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
 import { botHue, formatListTime } from "@/lib/bot-colors";
 import { cn } from "@/lib/cn";
@@ -10,7 +11,7 @@ import {
 	postOfflineSnapshotToSw,
 	readCachedBots,
 } from "@/lib/offline-cache";
-import { useEffectiveOffline, usePrototypeUi } from "@/lib/prototype-state";
+import { usePrototypeUi } from "@/lib/prototype-state";
 
 function toOfflineRow(
 	bot: { id: string; name: string; metadata?: { color?: string } },
@@ -28,10 +29,9 @@ function toOfflineRow(
 }
 
 export function BotList({ activeBotId }: { activeBotId?: string }) {
-	const { bots, chatStates, connectionStatus, directoryReady } =
-		useMemberWorkspace();
+	const { bots, chatStates, directoryReady } = useMemberWorkspace();
 	const { botDraft } = usePrototypeUi();
-	const offline = useEffectiveOffline(connectionStatus !== "connected");
+	const { offline, rawOffline } = useConnectionStatus();
 
 	const liveRows = useMemo(() => {
 		return bots.map((bot) => {
@@ -49,11 +49,11 @@ export function BotList({ activeBotId }: { activeBotId?: string }) {
 	}, [bots, chatStates]);
 
 	useEffect(() => {
-		if (!offline && liveRows.length > 0) {
+		if (!rawOffline && liveRows.length > 0) {
 			cacheRecentBots(liveRows);
 			postOfflineSnapshotToSw();
 		}
-	}, [liveRows, offline]);
+	}, [liveRows, rawOffline]);
 
 	const cachedBots = readCachedBots();
 	const list =
