@@ -1,6 +1,5 @@
 import { useRouterState } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { BotEditScreen } from "@/components/BotEditScreen";
 import { BotList } from "@/components/BotList";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
 import { OfflineBar } from "@/components/OfflineBar";
@@ -34,20 +33,14 @@ function IdentityChip() {
 	);
 }
 
-function parseBotPath(pathname: string): {
-	botId?: string;
-	editing: boolean;
-} {
-	const edit = pathname.match(/(?:^|\/)bots\/([^/]+)\/edit\/?$/);
-	if (edit?.[1]) return { botId: edit[1], editing: true };
-	const stream = pathname.match(/(?:^|\/)bots\/([^/]+)\/?$/);
-	if (stream?.[1]) return { botId: stream[1], editing: false };
-	return { editing: false };
+function activeBotFromPath(pathname: string): string | undefined {
+	const match = pathname.match(/(?:^|\/)bots\/([^/]+)\/?$/);
+	return match?.[1];
 }
 
 export function AppShell() {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
-	const { botId: activeBotId, editing } = parseBotPath(pathname);
+	const activeBotId = activeBotFromPath(pathname);
 	const onBot = Boolean(activeBotId);
 
 	return (
@@ -85,23 +78,13 @@ export function AppShell() {
 					<BotList activeBotId={activeBotId} />
 				</aside>
 
-				{/* Next panel after selecting a bot — skeleton (name, color, Edit). Wide only;
-				    phone opens the same panel from the stream header. */}
-				{activeBotId && !editing ? (
-					<aside className="hidden min-h-0 w-[18rem] shrink-0 border-r border-border md:flex lg:w-[20rem]">
-						<BotSettingsPanel botId={activeBotId} />
-					</aside>
-				) : null}
-
 				<main
 					className={cn(
 						"flex min-h-0 min-w-0 flex-1 flex-col",
 						onBot ? "flex" : "hidden md:flex",
 					)}
 				>
-					{editing && activeBotId ? (
-						<BotEditScreen />
-					) : activeBotId ? (
+					{activeBotId ? (
 						<StreamView botId={activeBotId} showBack />
 					) : (
 						<div className="hidden w-full flex-1 flex-col items-center justify-center gap-2 p-8 text-center md:flex">
@@ -109,12 +92,19 @@ export function AppShell() {
 								Pick a bot
 							</p>
 							<p className="max-w-sm text-sm text-muted">
-								Tablet / wide keeps the list beside bot settings and a
-								continuous stream.
+								Tablet / wide: bots list, stream, then bot settings on the
+								right.
 							</p>
 						</div>
 					)}
 				</main>
+
+				{/* Bot settings on the right of the stream (wide). */}
+				{activeBotId ? (
+					<aside className="hidden min-h-0 w-[18rem] shrink-0 border-l border-border md:flex lg:w-[20rem]">
+						<BotSettingsPanel botId={activeBotId} />
+					</aside>
+				) : null}
 			</div>
 
 			<SettingsSheet />

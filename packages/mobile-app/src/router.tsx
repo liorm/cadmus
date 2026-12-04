@@ -67,14 +67,9 @@ const botStreamRoute = createRoute({
 	path: "/bots/$botId",
 });
 
-const botEditRoute = createRoute({
-	getParentRoute: () => appRoute,
-	path: "/bots/$botId/edit",
-});
-
 const routeTree = rootRoute.addChildren([
 	loginRoute,
-	appRoute.addChildren([botsIndexRoute, botStreamRoute, botEditRoute]),
+	appRoute.addChildren([botsIndexRoute, botStreamRoute]),
 ]);
 
 export const router = createRouter({

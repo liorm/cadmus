@@ -24,7 +24,7 @@ bun run --cwd packages/mobile-app dev
 
 1. **Login** — no hat picker. Stub mirrors contract `autoRole: ["account-admin","user"]` (mutually exclusive with `chooseRole`); session boots on the highest matching held role (`account-admin` here).
 2. **Home / bots** — contact list (look unchanged); tap a bot → bot settings panel + stream.
-3. **Bot settings (skeleton)** — name, color chips, **Edit** → `/bots/:id/edit` stub. Schedules/envs/skills listed as later slots only. Wide: sidebar beside stream; phone: stream header control opens the same panel as a sheet.
+3. **Bot settings (skeleton)** — readonly name + color; **Edit** opens a settings-style sheet (not a page). Schedules/envs/skills listed as later slots only. Wide: panel on the **right** of stream; phone: stream header opens the same panel as a sheet.
 4. **Stream** — conversation canvas; no account identity/role in stream chrome (account Settings stays on the bots-list chip).
 5. **Account settings** — identity chip on bots list → sheet. Elevation for account-admin lives **only** here. **User** sees member prefs.
 6. **Offline** — prototype dock toggles offline; recent bots + last stream stay readable; send disabled with clear state.
