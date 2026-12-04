@@ -133,7 +133,11 @@ export function usePrototypeUi() {
 	return ctx;
 }
 
-/** Subscribe to browser online/offline so UI can react when the network returns. */
+/**
+ * Subscribe to browser online/offline so the shared ConnectionStatusProvider
+ * can react when the network returns. UI chrome must use `useConnectionStatus`
+ * rather than composing this with workspace status ad hoc.
+ */
 export function useBrowserOnline(): boolean {
 	const [online, setOnline] = useState(
 		() => typeof navigator === "undefined" || navigator.onLine,
@@ -152,15 +156,4 @@ export function useBrowserOnline(): boolean {
 	}, []);
 
 	return online;
-}
-
-/** Effective offline: browser offline, disconnected workspace, or DEV simulation. */
-export function useEffectiveOffline(connectionDisconnected: boolean): boolean {
-	const { offlineSim } = usePrototypeUi();
-	const browserOnline = useBrowserOnline();
-	return (
-		!browserOnline ||
-		connectionDisconnected ||
-		(import.meta.env.DEV && offlineSim)
-	);
 }

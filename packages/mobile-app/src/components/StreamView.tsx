@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
 import { Markdown } from "@/components/Markdown";
 import { WorkingStatus } from "@/components/WorkingStatus";
+import { useConnectionStatus } from "@/context/ConnectionStatusContext";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
 import { botHue, formatMessageTime } from "@/lib/bot-colors";
 import { cn } from "@/lib/cn";
@@ -21,7 +22,7 @@ import {
 	readCachedStream,
 	transcriptToOffline,
 } from "@/lib/offline-cache";
-import { useEffectiveOffline, usePrototypeUi } from "@/lib/prototype-state";
+import { usePrototypeUi } from "@/lib/prototype-state";
 import {
 	layoutBubbles,
 	streamBubbleClass,
@@ -48,10 +49,9 @@ export function StreamView({
 		queueTurn,
 		noteUserText,
 		setLastBotId,
-		connectionStatus,
 	} = useMemberWorkspace();
 	const { botDraft } = usePrototypeUi();
-	const offline = useEffectiveOffline(connectionStatus !== "connected");
+	const { offline, rawOffline } = useConnectionStatus();
 
 	const bot = botById(botId);
 	const chatKey = bot?.primaryChatKey ?? `bot:${botId}`;
@@ -155,11 +155,11 @@ export function StreamView({
 	}, [botId, chatKey, loadBotChat, offline, setLastBotId]);
 
 	useEffect(() => {
-		if (offline || activeChat.chatKey !== chatKey) return;
+		if (rawOffline || activeChat.chatKey !== chatKey) return;
 		const offlineMsgs = transcriptToOffline(activeChat.messages);
 		cacheLastStream(botId, offlineMsgs);
 		postOfflineSnapshotToSw();
-	}, [activeChat, botId, chatKey, offline]);
+	}, [activeChat, botId, chatKey, rawOffline]);
 
 	const bubbleLayout = useMemo(
 		() => layoutBubbles(visibleMessages),

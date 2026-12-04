@@ -1,6 +1,7 @@
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { ConnectionStatusProvider } from "@/context/ConnectionStatusContext";
 import { MemberWorkspaceProvider } from "@/context/MemberWorkspaceContext";
 import { SessionBoot } from "@/context/SessionContext";
 import { PrototypeProvider } from "@/lib/prototype-state";
@@ -17,7 +18,9 @@ createRoot(rootEl).render(
 			{() => (
 				<MemberWorkspaceProvider>
 					<PrototypeProvider>
-						<RouterProvider router={router} />
+						<ConnectionStatusProvider>
+							<RouterProvider router={router} />
+						</ConnectionStatusProvider>
 					</PrototypeProvider>
 				</MemberWorkspaceProvider>
 			)}
