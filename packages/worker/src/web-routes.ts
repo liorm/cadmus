@@ -166,8 +166,8 @@ function unauthenticatedLoginRedirect(
 	const next = sanitizeAppNextPath(`${pathname}${search}`);
 	if (!next) return "/login";
 	// Keep `/app` root as a clean `/login` URL (member default next). Always
-	// preserve `/admin` so login applies OPS `autoRole=super-admin` — stripping
-	// it forces MEMBER autoRoles and breaks super-admin-only accounts.
+	// preserve `/admin` so post-login returns to the ops/debug shell (and
+	// login prefers super-admin when held, while still accepting any role).
 	if (next === "/app" || next === "/app/") return "/login";
 	return `/login?next=${encodeURIComponent(next)}`;
 }

@@ -7,8 +7,8 @@ export function normalizePersonaRole(role: string | undefined): PersonaRole {
 }
 
 /**
- * Default in-router destination for super-admin ops routes. Non-super-admin
- * roles should hard-redirect to `/app/` in `PersonaRouteGuard`, not rely on this.
+ * Default in-router destination for the admin/debug shell. Any authenticated
+ * role may browse here; privileged RPCs still refuse without the right grant.
  */
 export function defaultRouteForRole(_role: string | undefined): string {
 	return "/system";
@@ -33,13 +33,16 @@ function normalizePathname(pathname: string): string {
 	return path;
 }
 
+/**
+ * Ops shell UI routes. Role does not gate navigation — the admin app is also
+ * a debug UI, so every signed-in role may stay on `/admin` and see forbidden
+ * API states instead of being bounced to `/app`.
+ */
 export function isRouteAllowedForRole(
 	pathname: string,
-	role: string | undefined,
+	_role: string | undefined,
 ): boolean {
 	const path = normalizePathname(pathname);
-	const persona = normalizePersonaRole(role);
-	if (persona !== "super-admin") return false;
 	if (path === "/") return true;
 	return path === "/system" || path.startsWith("/system/");
 }

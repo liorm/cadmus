@@ -103,8 +103,12 @@ export function hatChoices(memberships: SessionMembership[]): HatChoice[] {
 
 /** Member-app default: admin hat before user (plan #52). */
 export const MEMBER_AUTO_ROLE = ["account-admin", "user"] as const;
-/** Ops-app default when `next` targets `/admin`. */
-export const OPS_AUTO_ROLE = ["super-admin"] as const;
+/**
+ * Admin/debug app (`/admin`): prefer super-admin when held, otherwise accept
+ * any membership role so a regular user is never rejected with
+ * `no_matching_role` just for signing in toward the ops shell.
+ */
+export const OPS_AUTO_ROLE = ["super-admin", "account-admin", "user"] as const;
 
 /**
  * Picks login `autoRole` from the sanitized `next` path. Mutually exclusive
@@ -120,6 +124,29 @@ export function autoRoleForNext(
 		return OPS_AUTO_ROLE;
 	}
 	return MEMBER_AUTO_ROLE;
+}
+
+function isAdminNext(path: string): boolean {
+	return path === "/admin" || path.startsWith("/admin/");
+}
+
+/**
+ * Post-login browser destination. An explicit `/admin*` `next` always wins
+ * (any role stays on the admin/debug UI). Super-admin on bare `/app` still
+ * lands on `/admin/` so member-app entry keeps that redirect.
+ */
+export function resolvePostLoginDestination(options: {
+	next: string;
+	role: string | undefined;
+}): string {
+	const safe = sanitizeNextPath(options.next);
+	if (isAdminNext(safe)) {
+		return safe === "/admin" ? "/admin/" : safe;
+	}
+	if (options.role === "super-admin" && (safe === "/app" || safe === "/app/")) {
+		return "/admin/";
+	}
+	return safe;
 }
 
 /**

@@ -67,7 +67,7 @@ describe("web routing and login/app split redirects", () => {
 		);
 	});
 
-	it("redirects unauthenticated /admin roots with ?next so OPS autoRole applies", async () => {
+	it("redirects unauthenticated /admin roots with ?next so login returns to ops shell", async () => {
 		const adminRoot = await workerFetch(`${ORIGIN}/admin`, {
 			redirect: "manual",
 		});
@@ -88,6 +88,33 @@ describe("web routing and login/app split redirects", () => {
 		expect(deep.headers.get("location")).toBe(
 			"/login?next=%2Fadmin%2Fsystem%2Ftenants",
 		);
+	});
+
+	it("serves /admin HTML for a signed-in member (no role bounce at the worker)", async () => {
+		const member = await provisionInvitedMember({ role: "user" });
+		const login = await workerFetch(`${LOCAL}/api/auth/login/devPassword`, {
+			method: "POST",
+			headers: { Origin: LOCAL, "Content-Type": "application/json" },
+			body: JSON.stringify({
+				id: "member-admin-shell",
+				type: "auth.login.devPassword",
+				payload: {
+					email: member.email,
+					password: DEV_PASSWORD,
+					autoRole: ["super-admin", "account-admin", "user"],
+				},
+			}),
+		});
+		expect(login.status).toBe(200);
+		const hint = cookiePair(setCookieLines(login), HINT_COOKIE);
+		expect(hint).toContain(`${HINT_COOKIE}=1`);
+
+		const admin = await workerFetch(`${ORIGIN}/admin/`, {
+			redirect: "manual",
+			headers: { Cookie: hint },
+		});
+		expect(admin.status).toBe(200);
+		expect(admin.headers.get("content-type") ?? "").toMatch(/text\/html/);
 	});
 
 	it("manages the non-credential session hint cookie across full, provisional, assumeRole, refresh, and logout flows", async () => {

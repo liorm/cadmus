@@ -16,20 +16,23 @@ describe("persona-routing", () => {
 		expect(defaultRouteForRole("user")).toBe("/system");
 	});
 
-	it("allows only super-admin /system routes in the ops app", () => {
+	it("allows /system routes for any role in the ops/debug app", () => {
 		expect(isRouteAllowedForRole("/bots", "user")).toBe(false);
 		expect(isRouteAllowedForRole("/app/bot/scribe", "user")).toBe(false);
 		expect(isRouteAllowedForRole("/admin/bots", "user")).toBe(false);
-		expect(isRouteAllowedForRole("/admin", "account-admin")).toBe(false);
 		expect(isRouteAllowedForRole("/admin/members", "account-admin")).toBe(
 			false,
 		);
 
+		expect(isRouteAllowedForRole("/admin", "account-admin")).toBe(true);
+		expect(isRouteAllowedForRole("/admin", "user")).toBe(true);
+		expect(isRouteAllowedForRole("/system", "user")).toBe(true);
+		expect(isRouteAllowedForRole("/system", "account-admin")).toBe(true);
 		expect(isRouteAllowedForRole("/system", "super-admin")).toBe(true);
 		expect(
-			isRouteAllowedForRole("/system/tenants/acc_123", "super-admin"),
+			isRouteAllowedForRole("/system/tenants/acc_123", "account-admin"),
 		).toBe(true);
-		expect(isRouteAllowedForRole("/admin/system", "super-admin")).toBe(true);
+		expect(isRouteAllowedForRole("/admin/system", "user")).toBe(true);
 		expect(isRouteAllowedForRole("/admin/system/tenants", "super-admin")).toBe(
 			true,
 		);

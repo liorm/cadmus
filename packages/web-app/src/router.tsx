@@ -16,7 +16,6 @@ import { useSession } from "@/context/SessionContext";
 import {
 	defaultRouteForRole,
 	isRouteAllowedForRole,
-	normalizePersonaRole,
 } from "@/lib/persona-routing";
 import { SystemAuditPage } from "@/surfaces/super-admin/SystemAuditPage";
 import { SystemMetricsPage } from "@/surfaces/super-admin/SystemMetricsPage";
@@ -33,11 +32,8 @@ function PersonaRouteGuard() {
 	useEffect(() => {
 		if (!session.principal) return;
 		const role = session.principal.role;
-		const persona = normalizePersonaRole(role);
-		if (persona !== "super-admin") {
-			window.location.replace("/app/");
-			return;
-		}
+		// Never bounce away from `/admin` by role — this shell doubles as a
+		// debug UI. Privileged RPCs still refuse; LoadGate shows forbidden.
 		if (pathname === "/" || !isRouteAllowedForRole(pathname, role)) {
 			void navigate({
 				to: defaultRouteForRole(role),

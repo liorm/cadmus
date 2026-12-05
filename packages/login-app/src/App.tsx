@@ -11,6 +11,7 @@ import {
 import {
 	authErrorMessage,
 	resolveLoginStage,
+	resolvePostLoginDestination,
 	sanitizeNextPath,
 } from "@/lib/login-flow";
 import {
@@ -158,13 +159,12 @@ export function App() {
 
 	useEffect(() => {
 		if (stage === "redirect-app") {
-			// Ops hat with no explicit deep link lands on `/admin`; member stays `/app`.
-			const dest =
-				session.principal?.role === "super-admin" &&
-				(next === "/app" || next === "/app/")
-					? "/admin/"
-					: next;
-			window.location.replace(dest);
+			window.location.replace(
+				resolvePostLoginDestination({
+					next,
+					role: session.principal?.role,
+				}),
+			);
 		}
 	}, [stage, next, session.principal?.role]);
 
