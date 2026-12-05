@@ -8,6 +8,7 @@ import { InstallHint } from "@/components/InstallHint";
 import { OfflineBar } from "@/components/OfflineBar";
 import { SettingsSheet } from "@/components/SettingsSheet";
 import { StreamView } from "@/components/StreamView";
+import { UpdateBanner } from "@/components/UpdateBanner";
 import { useSession } from "@/context/SessionContext";
 import { cn } from "@/lib/cn";
 import { usePrototypeUi } from "@/lib/prototype-state";
@@ -61,6 +62,7 @@ export function AppShell() {
 
 	return (
 		<div className="flex h-dvh flex-col">
+			<UpdateBanner />
 			<OfflineBar />
 
 			<div className="flex min-h-0 w-full flex-1">

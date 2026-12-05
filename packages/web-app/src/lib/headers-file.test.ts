@@ -113,4 +113,24 @@ describe("public/_headers (static assets, not applied to Worker responses)", () 
 		expect(headersFile()).toContain("X-Frame-Options: DENY");
 		expect(headersFile()).toContain("Referrer-Policy: no-referrer");
 	});
+
+	test("sets cache-bust headers for PWA shell + immutable hashed assets", () => {
+		const headers = headersFile();
+		expect(headers).toMatch(
+			/\/app\/version\.json\s*\n\s*Cache-Control:\s*no-store/,
+		);
+		expect(headers).toMatch(/\/app\/sw\.js\s*\n\s*Cache-Control:\s*no-cache/);
+		expect(headers).toMatch(
+			/\/app\/manifest\.webmanifest\s*\n\s*Cache-Control:\s*no-cache/,
+		);
+		expect(headers).toMatch(
+			/\/app\/assets\/\*\s*\n\s*Cache-Control:\s*public, max-age=31536000, immutable/,
+		);
+		expect(headers).toMatch(
+			/\/login\/assets\/\*\s*\n\s*Cache-Control:\s*public, max-age=31536000, immutable/,
+		);
+		expect(headers).toMatch(
+			/\/admin\/assets\/\*\s*\n\s*Cache-Control:\s*public, max-age=31536000, immutable/,
+		);
+	});
 });

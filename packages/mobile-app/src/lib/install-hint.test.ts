@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeAll, describe, expect, it } from "bun:test";
 import {
 	dismissInstallHint,
 	INSTALL_HINT_COOLDOWN_MS,
@@ -9,6 +9,25 @@ import {
 } from "./install-hint";
 
 const DISMISS_KEY = "cadmus.mobile.install-hint.v1";
+
+beforeAll(() => {
+	const store = new Map<string, string>();
+	Object.defineProperty(globalThis, "localStorage", {
+		configurable: true,
+		value: {
+			getItem: (key: string) => store.get(key) ?? null,
+			setItem: (key: string, value: string) => {
+				store.set(key, value);
+			},
+			removeItem: (key: string) => {
+				store.delete(key);
+			},
+			clear: () => {
+				store.clear();
+			},
+		},
+	});
+});
 
 afterEach(() => {
 	localStorage.removeItem(DISMISS_KEY);

@@ -24,6 +24,8 @@ import { useBrowserOnline, usePrototypeUi } from "@/lib/prototype-state";
 export type ConnectionUi = {
 	connectionStatus: ConnectionStatus;
 	browserOnline: boolean;
+	/** Document/PWA foreground — visibility + pageshow/pagehide/focus. */
+	appActive: boolean;
 	/** Immediate offline from browser, WS, or DEV sim. */
 	rawOffline: boolean;
 	phase: DisconnectUiPhase;
@@ -151,12 +153,20 @@ export function ConnectionStatusProvider({
 		return {
 			connectionStatus,
 			browserOnline,
+			appActive,
 			rawOffline,
 			phase,
 			reconnect,
 			...flags,
 		};
-	}, [browserOnline, connectionStatus, phase, rawOffline, reconnect]);
+	}, [
+		appActive,
+		browserOnline,
+		connectionStatus,
+		phase,
+		rawOffline,
+		reconnect,
+	]);
 
 	return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

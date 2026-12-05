@@ -78,6 +78,14 @@ if (appHtml.includes("/login/assets/") || appHtml.includes("/admin/assets/")) {
 if (!appHtml.includes("/app/assets/")) {
 	throw new Error("App (mobile) artifact must load assets from /app/assets/");
 }
+if (!existsSync(resolve(outDir, "app/version.json"))) {
+	throw new Error(
+		"App (mobile) artifact must include version.json for PWA update checks.",
+	);
+}
+if (!existsSync(resolve(outDir, "app/sw.js"))) {
+	throw new Error("App (mobile) artifact must include sw.js.");
+}
 if (
 	adminHtml.includes("/login/assets/") ||
 	adminHtml.includes("/app/assets/")
