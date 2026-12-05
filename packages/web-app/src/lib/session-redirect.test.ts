@@ -2,11 +2,13 @@ import { describe, expect, it } from "bun:test";
 import { buildLoginRedirectUrl } from "./session";
 
 describe("buildLoginRedirectUrl", () => {
-	it("returns bare /login from app roots and encodes deep links as next", () => {
+	it("keeps /app root clean, preserves /admin next, and encodes deep links", () => {
 		expect(buildLoginRedirectUrl("/app", "")).toBe("/login");
 		expect(buildLoginRedirectUrl("/app/", "")).toBe("/login");
-		expect(buildLoginRedirectUrl("/admin", "")).toBe("/login");
-		expect(buildLoginRedirectUrl("/admin/", "")).toBe("/login");
+		expect(buildLoginRedirectUrl("/admin", "")).toBe("/login?next=%2Fadmin");
+		expect(buildLoginRedirectUrl("/admin/", "")).toBe(
+			"/login?next=%2Fadmin%2F",
+		);
 		expect(buildLoginRedirectUrl("/app/chat/abc", "?view=raw")).toBe(
 			"/login?next=%2Fapp%2Fchat%2Fabc%3Fview%3Draw",
 		);

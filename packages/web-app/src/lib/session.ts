@@ -16,12 +16,6 @@ export interface SessionTokens {
 /** App bases that should round-trip through `/login?next=`. */
 const LOGIN_NEXT_BASES = ["/app", "/admin"] as const;
 
-function isAppRootPath(pathname: string): boolean {
-	return LOGIN_NEXT_BASES.some(
-		(base) => pathname === base || pathname === `${base}/`,
-	);
-}
-
 function isAppPrefixedPath(pathname: string): boolean {
 	return LOGIN_NEXT_BASES.some(
 		(base) => pathname === base || pathname.startsWith(`${base}/`),
@@ -30,10 +24,16 @@ function isAppPrefixedPath(pathname: string): boolean {
 
 /**
  * Builds the `/login` redirect target from the current app location (`/admin` or `/app`).
+ *
+ * `/app` root stays a clean `/login` (member default). `/admin` always carries
+ * `?next=` so OPS `autoRole=super-admin` is selected on sign-in.
  */
 export function buildLoginRedirectUrl(pathname: string, search = ""): string {
 	const target = `${pathname}${search}`;
-	if (isAppRootPath(pathname) && search.trim().length === 0) {
+	if (
+		(pathname === "/app" || pathname === "/app/") &&
+		search.trim().length === 0
+	) {
 		return "/login";
 	}
 	if (isAppPrefixedPath(pathname)) {

@@ -165,10 +165,10 @@ function unauthenticatedLoginRedirect(
 ): string {
 	const next = sanitizeAppNextPath(`${pathname}${search}`);
 	if (!next) return "/login";
-	const isRoot = ALLOWED_NEXT_BASES.some(
-		(base) => next === base || next === `${base}/`,
-	);
-	if (isRoot) return "/login";
+	// Keep `/app` root as a clean `/login` URL (member default next). Always
+	// preserve `/admin` so login applies OPS `autoRole=super-admin` — stripping
+	// it forces MEMBER autoRoles and breaks super-admin-only accounts.
+	if (next === "/app" || next === "/app/") return "/login";
 	return `/login?next=${encodeURIComponent(next)}`;
 }
 
