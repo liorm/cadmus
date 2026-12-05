@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ElevationPill } from "@/components/chrome/ElevationPill";
 import { IdentityChip } from "@/components/chrome/IdentityChip";
 import { PersonaBadge } from "@/components/chrome/PersonaBadge";
+import { useSession } from "@/context/SessionContext";
 import { cn } from "@/lib/utils";
 
 export type SystemTab = "metrics" | "tenants" | "audit";
@@ -30,11 +31,13 @@ export function SuperAdminShell({
 	actions?: ReactNode;
 	children: ReactNode;
 }) {
+	const session = useSession();
+	const persona = session.principal?.role ?? "user";
 	return (
 		<div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-bg text-text md:flex-row">
 			{/* Desktop Left Sidebar */}
 			<aside
-				aria-label="Super Admin navigation"
+				aria-label="Admin navigation"
 				className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface md:flex"
 			>
 				<div className="border-b border-border px-4 py-3.5">
@@ -42,7 +45,7 @@ export function SuperAdminShell({
 						<span className="text-sm font-bold tracking-tight text-text">
 							Cadmus
 						</span>
-						<PersonaBadge persona="super-admin" />
+						<PersonaBadge persona={persona} />
 					</div>
 					<p className="mt-1 text-xs text-text-muted">
 						Platform Operations &amp; Tenants
@@ -86,7 +89,7 @@ export function SuperAdminShell({
 				<header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-4 py-2.5 sm:px-6">
 					<div className="flex min-w-0 items-center gap-2.5">
 						<span className="md:hidden">
-							<PersonaBadge persona="super-admin" />
+							<PersonaBadge persona={persona} />
 						</span>
 						<h1 className="truncate text-sm font-semibold text-text">
 							{title}
@@ -105,7 +108,7 @@ export function SuperAdminShell({
 
 				{/* Mobile Triage Bottom Nav */}
 				<nav
-					aria-label="Super Admin mobile navigation"
+					aria-label="Admin mobile navigation"
 					className="grid shrink-0 grid-cols-3 border-t border-border bg-surface px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
 				>
 					{NAV_ITEMS.map((item) => {

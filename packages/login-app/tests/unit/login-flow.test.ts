@@ -4,6 +4,7 @@ import {
 	buildGoogleStartUrl,
 	hatChoices,
 	resolveLoginStage,
+	resolvePostLoginDestination,
 	sanitizeNextPath,
 } from "../../src/lib/login-flow";
 
@@ -76,7 +77,7 @@ describe("buildGoogleStartUrl", () => {
 		).toBe("/api/auth/login/google/start?autoRole=account-admin&autoRole=user");
 	});
 
-	it("sends ops autoRole and returnTo for /admin", () => {
+	it("sends admin autoRole (any role, prefer super-admin) and returnTo for /admin", () => {
 		expect(
 			buildGoogleStartUrl({
 				chooseRole: false,
@@ -84,7 +85,19 @@ describe("buildGoogleStartUrl", () => {
 				next: "/admin",
 			}),
 		).toBe(
-			"/api/auth/login/google/start?autoRole=super-admin&returnTo=%2Fadmin",
+			"/api/auth/login/google/start?autoRole=super-admin&autoRole=account-admin&autoRole=user&returnTo=%2Fadmin",
+		);
+	});
+
+	it("keeps member-only autoRole for /app deep links", () => {
+		expect(
+			buildGoogleStartUrl({
+				chooseRole: false,
+				deviceCode: null,
+				next: "/app/settings",
+			}),
+		).toBe(
+			"/api/auth/login/google/start?autoRole=account-admin&autoRole=user&returnTo=%2Fapp%2Fsettings",
 		);
 	});
 
@@ -110,6 +123,41 @@ describe("buildGoogleStartUrl", () => {
 		).toBe(
 			"/api/auth/login/google/start?chooseRole=1&returnTo=%2Flogin%2Fdevice",
 		);
+	});
+});
+
+describe("resolvePostLoginDestination", () => {
+	it("keeps any role on explicit /admin next", () => {
+		expect(resolvePostLoginDestination({ next: "/admin", role: "user" })).toBe(
+			"/admin/",
+		);
+		expect(
+			resolvePostLoginDestination({
+				next: "/admin/system",
+				role: "account-admin",
+			}),
+		).toBe("/admin/system");
+		expect(
+			resolvePostLoginDestination({
+				next: "/admin/",
+				role: "super-admin",
+			}),
+		).toBe("/admin/");
+	});
+
+	it("sends super-admin from bare /app to /admin, leaves members on /app", () => {
+		expect(
+			resolvePostLoginDestination({ next: "/app", role: "super-admin" }),
+		).toBe("/admin/");
+		expect(resolvePostLoginDestination({ next: "/app/", role: "user" })).toBe(
+			"/app/",
+		);
+		expect(
+			resolvePostLoginDestination({
+				next: "/app/chat/1",
+				role: "super-admin",
+			}),
+		).toBe("/app/chat/1");
 	});
 });
 

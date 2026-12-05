@@ -343,7 +343,8 @@ export function IdentityDrawer({
 				return;
 			}
 			selectAccount(null);
-			window.location.assign("/app/");
+			// Stay inside the admin/debug shell after a hat switch.
+			window.location.assign("/admin/");
 		} catch {
 			setError("Network error while switching role.");
 		} finally {

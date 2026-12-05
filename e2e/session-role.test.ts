@@ -638,4 +638,33 @@ describe("session hats", () => {
 			expect(invalid.body.error?.code).toBe("invalid_command");
 		}
 	});
+
+	it("SR-24 admin autoRole accepts a regular member (prefer super-admin, fall back)", async () => {
+		const member = await provisionInvitedMember({ role: "account-admin" });
+		const login = await devLogin(member.email, {
+			autoRole: ["super-admin", "account-admin", "user"],
+		});
+		expect(login.res.status).toBe(200);
+		expect(login.body.error).toBeUndefined();
+		const who = await whoami(login.body.accessToken ?? "");
+		expect(who.frame.result?.principal.role).toBe("account-admin");
+
+		// Privileged system RPCs stay role-gated; the UI may render forbidden.
+		const metrics = await sendRpc(
+			"system.metrics",
+			{},
+			{ token: login.body.accessToken ?? "" },
+		);
+		expect(metrics.frame.ok).toBe(false);
+		expect(metrics.frame.error?.code).toBe("forbidden");
+	});
+
+	it("SR-25 admin autoRole still prefers super-admin when held", async () => {
+		const login = await devLogin(undefined, {
+			autoRole: ["super-admin", "account-admin", "user"],
+		});
+		expect(login.res.status).toBe(200);
+		const who = await whoami(login.body.accessToken ?? "");
+		expect(who.frame.result?.principal.role).toBe("super-admin");
+	});
 });

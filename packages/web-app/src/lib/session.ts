@@ -26,7 +26,7 @@ function isAppPrefixedPath(pathname: string): boolean {
  * Builds the `/login` redirect target from the current app location (`/admin` or `/app`).
  *
  * `/app` root stays a clean `/login` (member default). `/admin` always carries
- * `?next=` so OPS `autoRole=super-admin` is selected on sign-in.
+ * `?next=` so sign-in returns to the ops/debug shell for any role.
  */
 export function buildLoginRedirectUrl(pathname: string, search = ""): string {
 	const target = `${pathname}${search}`;
