@@ -1,7 +1,8 @@
 import type { BotRecord, ModelInfo } from "@cadmus/contract/types";
 import { useNavigate } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
+import { ModelSelect } from "@/components/ModelSelect";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
 import {
 	BOT_COLOR_CHOICES,
@@ -16,11 +17,7 @@ import {
 	botEditSubmitLabel,
 } from "@/lib/bot-edit-model";
 import { cn } from "@/lib/cn";
-import {
-	groupModelOptions,
-	modelOptionsFromList,
-	pickDefaultModelRef,
-} from "@/lib/model-options";
+import { pickDefaultModelRef } from "@/lib/model-options";
 import { usePrototypeUi } from "@/lib/prototype-state";
 
 type BotEditSheetProps =
@@ -110,12 +107,6 @@ export function BotEditSheet(props: BotEditSheetProps) {
 			cancelled = true;
 		};
 	}, [bot, client, mode]);
-
-	const modelOptions = useMemo(() => modelOptionsFromList(models), [models]);
-	const groupedModels = useMemo(
-		() => groupModelOptions(modelOptions),
-		[modelOptions],
-	);
 
 	if (mode === "edit" && !bot) return null;
 
@@ -281,47 +272,28 @@ export function BotEditSheet(props: BotEditSheetProps) {
 
 							if (section.id === "model") {
 								return (
-									<label key={section.id} className="block">
-										<span className="text-sm font-medium text-muted">
-											Model
-										</span>
-										<select
-											aria-label="Model"
-											value={model}
-											disabled={busy || !modelsReady}
-											onChange={(e) => setModel(e.target.value)}
-											className="mt-2 w-full rounded-2xl border border-border bg-ink-wash px-3.5 py-2.5 text-[15px] text-text outline-none disabled:opacity-60"
-										>
-											{!model ? (
-												<option value="">
-													{modelsReady ? "Select a model…" : "Loading models…"}
-												</option>
-											) : null}
-											{groupedModels.map((group) => (
-												<optgroup key={group.provider} label={group.label}>
-													{group.items.map((option) => (
-														<option
-															key={option.ref}
-															value={option.ref}
-															disabled={!option.authenticated}
-														>
-															{option.label}
-															{option.authenticated ? "" : " (no key)"}
-														</option>
-													))}
-												</optgroup>
-											))}
-										</select>
+									<div key={section.id}>
+										<p className="text-sm font-medium text-muted">Model</p>
+										<div className="mt-2">
+											<ModelSelect
+												ariaLabel="Model"
+												models={models}
+												value={model}
+												onChange={setModel}
+												disabled={busy || !modelsReady}
+												placeholder={
+													modelsReady ? "Select a model…" : "Loading models…"
+												}
+											/>
+										</div>
 										{modelsError ? (
-											<span className="mt-2 block text-sm text-danger">
-												{modelsError}
-											</span>
+											<p className="mt-2 text-sm text-danger">{modelsError}</p>
 										) : (
-											<span className="mt-2 block text-sm text-muted">
+											<p className="mt-2 text-sm text-muted">
 												Model used for this bot
-											</span>
+											</p>
 										)}
-									</label>
+									</div>
 								);
 							}
 
