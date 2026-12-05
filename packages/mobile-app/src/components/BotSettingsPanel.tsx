@@ -1,6 +1,7 @@
 import { Boxes, CalendarClock, Pencil, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { BotEditSheet } from "@/components/BotEditSheet";
+import { BotUsageSummary } from "@/components/BotUsageSummary";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
 import { botHue } from "@/lib/bot-colors";
 import { usePrototypeUi } from "@/lib/prototype-state";
@@ -89,6 +90,8 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 							<span className="font-mono text-sm text-muted">{draft.hue}</span>
 						</div>
 					</section>
+
+					<BotUsageSummary botId={bot.id} timezone={bot.timezone} />
 
 					<section className="space-y-1 border-t border-border pt-4">
 						<p className="text-xs font-medium tracking-wide text-muted uppercase">

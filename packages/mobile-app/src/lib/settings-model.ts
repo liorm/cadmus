@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+	BarChart3,
 	Bell,
 	KeyRound,
 	Lock,
@@ -19,7 +20,7 @@ export type AdminTabId =
 	| "elevation"
 	| "profile";
 
-export type UserTabId = "notifications" | "theme" | "display-name";
+export type UserTabId = "notifications" | "theme" | "display-name" | "usage";
 
 export type SettingsTabId = AdminTabId | UserTabId;
 
@@ -81,6 +82,12 @@ export const USER_SETTINGS_TABS: ReadonlyArray<SettingsTabDef> = [
 		label: "Display name",
 		hint: "How bots address you",
 		icon: UserRound,
+	},
+	{
+		id: "usage",
+		label: "Usage",
+		hint: "Runs, tokens & cost",
+		icon: BarChart3,
 	},
 ];
 
