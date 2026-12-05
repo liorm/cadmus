@@ -67,6 +67,29 @@ describe("web routing and login/app split redirects", () => {
 		);
 	});
 
+	it("redirects unauthenticated /admin roots with ?next so OPS autoRole applies", async () => {
+		const adminRoot = await workerFetch(`${ORIGIN}/admin`, {
+			redirect: "manual",
+		});
+		expect(adminRoot.status).toBe(302);
+		expect(adminRoot.headers.get("location")).toBe("/login?next=%2Fadmin");
+		expect(adminRoot.headers.get("cache-control")).toBe("no-store");
+
+		const adminSlash = await workerFetch(`${ORIGIN}/admin/`, {
+			redirect: "manual",
+		});
+		expect(adminSlash.status).toBe(302);
+		expect(adminSlash.headers.get("location")).toBe("/login?next=%2Fadmin%2F");
+
+		const deep = await workerFetch(`${ORIGIN}/admin/system/tenants`, {
+			redirect: "manual",
+		});
+		expect(deep.status).toBe(302);
+		expect(deep.headers.get("location")).toBe(
+			"/login?next=%2Fadmin%2Fsystem%2Ftenants",
+		);
+	});
+
 	it("manages the non-credential session hint cookie across full, provisional, assumeRole, refresh, and logout flows", async () => {
 		const member = await provisionInvitedMember({ role: "account-admin" });
 		const boss = await loginDevPassword();

@@ -193,6 +193,46 @@ describe("handleWebRoute", () => {
 		]);
 	});
 
+	it("redirects unauthenticated /app root to bare /login but preserves /admin next", async () => {
+		const { env } = mockAssetsEnv();
+
+		const appRoot = new URL("https://example.com/app");
+		const appRes = await handleWebRoute(new Request(appRoot), appRoot, env);
+		expect(appRes?.status).toBe(302);
+		expect(appRes?.headers.get("location")).toBe("/login");
+
+		const adminRoot = new URL("https://example.com/admin");
+		const adminRes = await handleWebRoute(
+			new Request(adminRoot),
+			adminRoot,
+			env,
+		);
+		expect(adminRes?.status).toBe(302);
+		expect(adminRes?.headers.get("location")).toBe("/login?next=%2Fadmin");
+
+		const adminSlash = new URL("https://example.com/admin/");
+		const adminSlashRes = await handleWebRoute(
+			new Request(adminSlash),
+			adminSlash,
+			env,
+		);
+		expect(adminSlashRes?.status).toBe(302);
+		expect(adminSlashRes?.headers.get("location")).toBe(
+			"/login?next=%2Fadmin%2F",
+		);
+
+		const adminDeep = new URL("https://example.com/admin/system");
+		const adminDeepRes = await handleWebRoute(
+			new Request(adminDeep),
+			adminDeep,
+			env,
+		);
+		expect(adminDeepRes?.status).toBe(302);
+		expect(adminDeepRes?.headers.get("location")).toBe(
+			"/login?next=%2Fadmin%2Fsystem",
+		);
+	});
+
 	it("ignores non-GET/HEAD requests and unknown paths", async () => {
 		const { env } = mockAssetsEnv();
 		const postLogin = new URL("https://example.com/login");
