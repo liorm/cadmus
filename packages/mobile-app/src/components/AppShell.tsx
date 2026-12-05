@@ -1,6 +1,7 @@
-import { useRouterState } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { BotEditSheet } from "@/components/BotEditSheet";
 import { BotList } from "@/components/BotList";
 import { BotSettingsPanel } from "@/components/BotSettingsPanel";
 import { InstallHint } from "@/components/InstallHint";
@@ -51,9 +52,11 @@ function activeBotFromPath(pathname: string): string | undefined {
 
 export function AppShell() {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
+	const navigate = useNavigate();
 	const activeBotId = activeBotFromPath(pathname);
 	const onBot = Boolean(activeBotId);
 	const [hiddenBotPanelId, setHiddenBotPanelId] = useState<string | null>(null);
+	const [createOpen, setCreateOpen] = useState(false);
 	const botPanelOpen = Boolean(activeBotId) && hiddenBotPanelId !== activeBotId;
 
 	return (
@@ -79,9 +82,10 @@ export function AppShell() {
 						<div className="flex items-center gap-2">
 							<button
 								type="button"
+								onClick={() => setCreateOpen(true)}
 								className="flex size-11 items-center justify-center rounded-full border border-border bg-surface-raised text-muted hover:text-text"
-								aria-label="Add bot (stub)"
-								title="Add bot — not yet available"
+								aria-label="Create bot"
+								title="Create bot"
 							>
 								<Plus className="size-5" />
 							</button>
@@ -130,6 +134,16 @@ export function AppShell() {
 
 			<SettingsSheet />
 			<InstallHint />
+			{createOpen ? (
+				<BotEditSheet
+					mode="create"
+					onClose={() => setCreateOpen(false)}
+					onCreated={(botId) => {
+						setCreateOpen(false);
+						void navigate({ to: "/bots/$botId", params: { botId } });
+					}}
+				/>
+			) : null}
 		</div>
 	);
 }
