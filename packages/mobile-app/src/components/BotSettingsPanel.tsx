@@ -113,7 +113,11 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 			</div>
 
 			{editOpen ? (
-				<BotEditSheet botId={botId} onClose={() => setEditOpen(false)} />
+				<BotEditSheet
+					mode="edit"
+					botId={botId}
+					onClose={() => setEditOpen(false)}
+				/>
 			) : null}
 		</>
 	);

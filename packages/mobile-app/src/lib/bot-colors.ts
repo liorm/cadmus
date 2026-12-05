@@ -1,6 +1,6 @@
 import type { BotRecord } from "@cadmus/contract/types";
 
-/** Prototype palette for bot color chips (skeleton only). */
+/** Palette for bot color chips (`metadata.color` = `bot-1`…`bot-8`). */
 export const BOT_COLOR_CHOICES = [
 	"#ef6b6b",
 	"#e08a3c",
@@ -11,6 +11,10 @@ export const BOT_COLOR_CHOICES = [
 	"#9b7cf0",
 	"#d46bb3",
 ] as const;
+
+export type BotColorHue = (typeof BOT_COLOR_CHOICES)[number];
+
+export const DEFAULT_BOT_HUE: BotColorHue = BOT_COLOR_CHOICES[0];
 
 function hashBotIdToIndex(id: string): number {
 	let hash = 5381;
@@ -39,6 +43,19 @@ export function botHue(bot: Pick<BotRecord, "id" | "metadata">): string {
 	const fromMeta = parseMetadataColor(bot.metadata?.color);
 	const index = fromMeta !== undefined ? fromMeta : hashBotIdToIndex(bot.id);
 	return BOT_COLOR_CHOICES[index] ?? BOT_COLOR_CHOICES[0];
+}
+
+/** Persistable `metadata.color` token for a palette hue. */
+export function colorTokenFromHue(hue: string): string {
+	const index = BOT_COLOR_CHOICES.indexOf(hue as BotColorHue);
+	const slot = index >= 0 ? index + 1 : 1;
+	return `bot-${slot}`;
+}
+
+export function hueFromColorToken(token: string | undefined): BotColorHue {
+	const index = parseMetadataColor(token);
+	if (index === undefined) return DEFAULT_BOT_HUE;
+	return BOT_COLOR_CHOICES[index] ?? DEFAULT_BOT_HUE;
 }
 
 export function formatMessageTime(timestamp?: number): string {
