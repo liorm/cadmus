@@ -1,6 +1,7 @@
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { AppUpdateProvider } from "@/context/AppUpdateContext";
 import { ConnectionStatusProvider } from "@/context/ConnectionStatusContext";
 import { MemberWorkspaceProvider } from "@/context/MemberWorkspaceContext";
 import { SessionBoot } from "@/context/SessionContext";
@@ -19,7 +20,9 @@ createRoot(rootEl).render(
 				<MemberWorkspaceProvider>
 					<PrototypeProvider>
 						<ConnectionStatusProvider>
-							<RouterProvider router={router} />
+							<AppUpdateProvider>
+								<RouterProvider router={router} />
+							</AppUpdateProvider>
 						</ConnectionStatusProvider>
 					</PrototypeProvider>
 				</MemberWorkspaceProvider>
@@ -28,4 +31,4 @@ createRoot(rootEl).render(
 	</StrictMode>,
 );
 
-registerMobileServiceWorker();
+void registerMobileServiceWorker();

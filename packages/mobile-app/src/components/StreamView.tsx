@@ -14,6 +14,11 @@ import { useConnectionStatus } from "@/context/ConnectionStatusContext";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
 import { botHue, formatMessageTime } from "@/lib/bot-colors";
 import { cn } from "@/lib/cn";
+import {
+	clearComposerDraft,
+	readComposerDraft,
+	writeComposerDraft,
+} from "@/lib/composer-draft";
 import { imagesFromMessage, type MessageImage } from "@/lib/message-images";
 import {
 	cacheLastStream,
@@ -61,7 +66,7 @@ export function StreamView({
 	};
 	const draft = botDraft(botId, fallback);
 
-	const [draftMsg, setDraftMsg] = useState("");
+	const [draftMsg, setDraftMsg] = useState(() => readComposerDraft(botId));
 	const [phoneBotSettingsOpen, setPhoneBotSettingsOpen] = useState(false);
 	const [stickToken, setStickToken] = useState(0);
 	const [showNewMessage, setShowNewMessage] = useState(false);
@@ -145,13 +150,17 @@ export function StreamView({
 	}, [activeChat, cachedMessages, chatKey, offline, state?.pendingUser]);
 
 	useEffect(() => {
-		setDraftMsg("");
+		setDraftMsg(readComposerDraft(botId));
 		setPhoneBotSettingsOpen(false);
 		setShowNewMessage(false);
 		setLastBotId(botId);
 		if (offline) return;
 		void loadBotChat(chatKey);
 	}, [botId, chatKey, loadBotChat, offline, setLastBotId]);
+
+	useEffect(() => {
+		writeComposerDraft(botId, draftMsg);
+	}, [botId, draftMsg]);
 
 	useEffect(() => {
 		if (rawOffline || activeChat.chatKey !== chatKey) return;
@@ -216,6 +225,7 @@ export function StreamView({
 		noteUserText(chatKey, text);
 		queueTurn({ chatKey, text, clientMsgId });
 		setDraftMsg("");
+		clearComposerDraft(botId);
 		setShowNewMessage(false);
 		setStickToken((n) => n + 1);
 	};

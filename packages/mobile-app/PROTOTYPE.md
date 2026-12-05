@@ -52,7 +52,8 @@ bun run --cwd packages/mobile-app dev
 
 - Manifest at `/app/manifest.webmanifest` — `name`/`short_name` Cadmus, `display: standalone`, `start_url`/`scope` `/app/`, theme/background `#0b0c0e`, any + maskable icons.
 - Soft `InstallHint`: Chromium `beforeinstallprompt`, iOS Safari Share → Add to Home Screen; dismissible with 30-day cooldown.
-- SW (`public/sw.js`) registers only in a secure context with scope `/app/`; shell + icons precached.
+- SW (`public/sw.js`) registers only in a secure context with scope `/app/`; icons precached; hashed `/app/assets/*` cache-first; HTML/manifest network-first; `/app/version.json` + `sw.js` never SW-cached. Updates activate only after the user taps Reload (`SKIP_WAITING`).
+- Build injects `VITE_APP_VERSION` / `VITE_APP_BUILD_ID` / `VITE_APP_BUILT_AT` and emits `/app/version.json` (`Cache-Control: no-store`). `AppUpdateProvider` checks on resume/reconnect + periodically; `UpdateBanner` prompts Reload. Composer drafts persist in `sessionStorage` across reload.
 - `ConnectionStatusProvider` is the single detector for raw offline + debounced “lost” (30s). `OfflineBar`, BotList “Showing cached bots only”, and StreamView offline mode all subscribe to it — no per-view `useEffectiveOffline`.
 
 ## Gaps (later)

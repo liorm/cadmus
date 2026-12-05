@@ -35,6 +35,12 @@ function mockAssetsEnv(): {
 						headers: { "content-type": "application/javascript" },
 					});
 				}
+				if (pathname.endsWith(".json")) {
+					return new Response('{"buildId":"test"}', {
+						status: 200,
+						headers: { "content-type": "application/json" },
+					});
+				}
 				if (pathname.endsWith(".png") || pathname.endsWith(".svg")) {
 					return new Response("icon", {
 						status: 200,

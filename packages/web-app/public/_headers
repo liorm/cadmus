@@ -3,3 +3,25 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
+
+# Hashed Vite bundles — long-lived; filenames change every build.
+/login/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/app/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/admin/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Member PWA update probe — never cache (also excluded from SW precache).
+/app/version.json
+  Cache-Control: no-store
+
+# Service worker script must revalidate so browsers discover updates.
+/app/sw.js
+  Cache-Control: no-cache
+
+# Manifest should not stick across deploys.
+/app/manifest.webmanifest
+  Cache-Control: no-cache
