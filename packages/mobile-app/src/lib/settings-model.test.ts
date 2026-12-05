@@ -5,6 +5,7 @@ import {
 	defaultTabForRole,
 	draftsEqual,
 	isTabForRole,
+	isUserPrefTab,
 	type SettingsDraftBundle,
 	settingsTabsForRole,
 	USER_SETTINGS_TABS,
@@ -44,7 +45,14 @@ describe("settingsTabsForRole", () => {
 		const tabs = settingsTabsForRole("user");
 		expect(tabs.map((t) => t.id)).toEqual(USER_SETTINGS_TABS.map((t) => t.id));
 		expect(tabs.some((t) => t.id === "theme")).toBe(true);
+		expect(tabs.some((t) => t.id === "usage")).toBe(true);
 		expect(tabs.some((t) => t.id === "elevation")).toBe(false);
+	});
+
+	it("includes usage for both roles", () => {
+		expect(USER_SETTINGS_TABS.some((t) => t.id === "usage")).toBe(true);
+		expect(isTabForRole("user", "usage")).toBe(true);
+		expect(isTabForRole("account-admin", "usage")).toBe(true);
 	});
 });
 
@@ -56,6 +64,8 @@ describe("defaultTabForRole / isTabForRole", () => {
 		expect(isTabForRole("account-admin", "notifications")).toBe(true);
 		expect(isTabForRole("user", "providers")).toBe(false);
 		expect(isTabForRole("user", "display-name")).toBe(true);
+		expect(isUserPrefTab("usage")).toBe(true);
+		expect(isUserPrefTab("members")).toBe(false);
 	});
 });
 

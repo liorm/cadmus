@@ -4,6 +4,7 @@ import type {
 	CredentialSummary,
 } from "@cadmus/contract/types";
 import type { ReactNode } from "react";
+import { UsagePanel } from "@/components/settings/UsagePanel";
 import { cn } from "@/lib/cn";
 import {
 	COMMON_TIMEZONES,
@@ -325,6 +326,10 @@ export function SettingsTabContent({
 				) : null}
 			</div>
 		);
+	}
+
+	if (tab === "usage") {
+		return <UsagePanel />;
 	}
 
 	if (tab === "elevation") {
