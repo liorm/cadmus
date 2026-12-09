@@ -1,4 +1,5 @@
 import type { TranscriptMessageView } from "@cadmus/contract/types";
+import { ASK_QUESTION_TOOL_NAME } from "@/lib/ask-question";
 import {
 	groupToolRuns,
 	type ToolExecutionDetail,
@@ -59,6 +60,21 @@ export function buildStreamSegments(
 	return segments;
 }
 
+function toolsItem(
+	calls: ToolExecutionDetail[],
+	startId: number,
+	endId: number,
+): TranscriptItem {
+	return {
+		type: "tools",
+		names: [...new Set(calls.map((c) => c.name))],
+		count: calls.length,
+		calls,
+		startId,
+		endId,
+	};
+}
+
 export function buildRenderedSegments(
 	messages: readonly TranscriptMessageView[],
 	segments: readonly StreamSegment[],
@@ -94,6 +110,32 @@ export function buildRenderedSegments(
 		pendingToolsStartTs = undefined;
 	};
 
+	const pushAskTools = (
+		calls: ToolExecutionDetail[],
+		startId: number,
+		endId: number,
+		visibleToModel: boolean,
+	) => {
+		if (calls.length === 0) return;
+		const prev = out[out.length - 1];
+		// Keep ask_question on the originating assistant bubble when possible so
+		// cards stay chronologically with that turn instead of a later reply.
+		if (
+			prev?.kind === "item" &&
+			prev.item.type === "assistant" &&
+			startId === prev.item.message.id
+		) {
+			prev.attachedTools = [...(prev.attachedTools ?? []), ...calls];
+			return;
+		}
+		flushPendingTools();
+		out.push({
+			kind: "item",
+			item: toolsItem(calls, startId, endId),
+			visibleToModel,
+		});
+	};
+
 	for (const seg of segments) {
 		if (seg.kind === "boundary") {
 			flushPendingTools();
@@ -104,6 +146,24 @@ export function buildRenderedSegments(
 			continue;
 		}
 		if (seg.item.type === "tools") {
+			const askCalls = seg.item.calls.filter(
+				(call) => call.name === ASK_QUESTION_TOOL_NAME,
+			);
+			const otherCalls = seg.item.calls.filter(
+				(call) => call.name !== ASK_QUESTION_TOOL_NAME,
+			);
+
+			if (askCalls.length > 0) {
+				pushAskTools(
+					askCalls,
+					seg.item.startId,
+					seg.item.endId,
+					seg.visibleToModel,
+				);
+			}
+
+			if (otherCalls.length === 0) continue;
+
 			// Tools resolved inline on the immediately preceding assistant message
 			// (e.g. serverTool blocks like web.search/code.execute) belong to that
 			// message's attachedTools rather than waiting for a later message.
@@ -114,13 +174,13 @@ export function buildRenderedSegments(
 				seg.item.startId === prev.item.message.id &&
 				seg.item.endId === prev.item.message.id
 			) {
-				prev.attachedTools = [...(prev.attachedTools ?? []), ...seg.item.calls];
+				prev.attachedTools = [...(prev.attachedTools ?? []), ...otherCalls];
 				continue;
 			}
 			if (pendingToolsStartTs === undefined) {
 				pendingToolsStartTs = timestampById.get(seg.item.startId);
 			}
-			pendingTools.push(...seg.item.calls);
+			pendingTools.push(...otherCalls);
 			continue;
 		}
 		if (seg.item.type === "assistant") {

@@ -1305,6 +1305,22 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		})();
 	}
 
+	private broadcastBotChanged(
+		action: "created" | "updated" | "deleted",
+		botId: string,
+		bot?: BotRecord,
+	): void {
+		this.broadcastEvent({
+			type: "bot.changed",
+			payload: {
+				action,
+				botId,
+				when: Date.now(),
+				...(bot ? { bot } : {}),
+			},
+		});
+	}
+
 	private deliverEvent(event: ServerFrame, toolsReaders: Set<string>): void {
 		const text = this.shim.encodeFrame(event);
 		// account.toolsEnv.event needs toolsEnv.read and account.credentials.oauth.event
@@ -2496,6 +2512,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					else delete updated.toolsEnv;
 				}
 				this.familyStore.bots.upsertBot(updated);
+				this.broadcastBotChanged("updated", updated.id, updated);
 				if (updated.name !== existing.name) {
 					const primary = this.familyStore.chats.getChat(
 						primaryChatKey(updated.id),
@@ -2640,6 +2657,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					this.familyStore.chats.deleteChat(chat.key);
 				}
 				this.familyStore.bots.deleteBot(botId);
+				this.broadcastBotChanged("deleted", botId);
 				if (meta.teamLeaderBotId === botId) {
 					this.setFamilyMeta({ teamLeaderBotId: null });
 					await this.adminStore.updateFamily(meta.accountId, meta.familyId, {
@@ -3975,6 +3993,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		};
 
 		this.familyStore.bots.upsertBot(bot);
+		this.broadcastBotChanged("created", bot.id, bot);
 		const primaryChat: ChatRecord = {
 			key: bot.primaryChatKey,
 			botId: bot.id,

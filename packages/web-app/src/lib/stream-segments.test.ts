@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { TranscriptMessageView } from "@cadmus/contract/types";
+import { ASK_QUESTION_TOOL_NAME } from "@/lib/ask-question";
 import { buildRenderedSegments, buildStreamSegments } from "./stream-segments";
 
 describe("buildStreamSegments", () => {
@@ -175,5 +176,145 @@ describe("buildRenderedSegments", () => {
 		expect(
 			renderedSegments.map((s) => (s.kind === "item" ? s.item.type : s.kind)),
 		).toEqual(["user", "assistant", "tools", "user"]);
+	});
+
+	it("keeps answered ask_question cards before later create-bot replies", () => {
+		const messages: TranscriptMessageView[] = [
+			{
+				id: 10,
+				role: "assistant",
+				entryKind: "pi.assistant",
+				visibleToUser: true,
+				visibleToModel: true,
+				text: "What should we focus on?",
+				toolCalls: [
+					{
+						id: "ask_focus",
+						name: ASK_QUESTION_TOOL_NAME,
+						arguments: {
+							question: "What should we focus on?",
+							type: "single",
+							options: [
+								{ id: "fun", label: "Just chatting / Fun" },
+								{ id: "work", label: "Work" },
+							],
+						},
+					},
+				],
+				timestamp: 1000,
+			},
+			{
+				id: 11,
+				role: "toolResult",
+				entryKind: "pi.tool-result",
+				visibleToUser: true,
+				visibleToModel: true,
+				text: JSON.stringify({ selected: ["fun"] }),
+				toolCallId: "ask_focus",
+				toolName: ASK_QUESTION_TOOL_NAME,
+				timestamp: 1500,
+			},
+			{
+				id: 12,
+				role: "user",
+				entryKind: "pi.user",
+				visibleToUser: true,
+				visibleToModel: true,
+				text: "Create a new bot for fun",
+				timestamp: 2000,
+			},
+			{
+				id: 13,
+				role: "assistant",
+				entryKind: "pi.assistant",
+				visibleToUser: true,
+				visibleToModel: true,
+				text: "Created a new fun peer bot named Jester.",
+				timestamp: 3000,
+			},
+		];
+
+		const segments = buildStreamSegments(messages);
+		const { renderedSegments } = buildRenderedSegments(messages, segments);
+		const kinds = renderedSegments.map((s) =>
+			s.kind === "item" ? s.item.type : s.kind,
+		);
+		expect(kinds).toEqual(["assistant", "user", "assistant"]);
+
+		const first = renderedSegments[0];
+		expect(first?.kind).toBe("item");
+		if (first?.kind === "item") {
+			expect(first.item.type).toBe("assistant");
+			expect(first.attachedTools?.map((c) => c.name)).toEqual([
+				ASK_QUESTION_TOOL_NAME,
+			]);
+			expect(first.attachedTools?.[0]?.result?.content).toContain("fun");
+		}
+
+		const last = renderedSegments[2];
+		expect(last?.kind).toBe("item");
+		if (last?.kind === "item" && last.item.type === "assistant") {
+			expect(last.item.message.text).toContain("Jester");
+			expect(last.attachedTools ?? []).toEqual([]);
+		}
+	});
+
+	it("does not attach earlier ask_question tools onto a later assistant reply", () => {
+		const messages: TranscriptMessageView[] = [
+			{
+				id: 1,
+				role: "assistant",
+				entryKind: "pi.assistant",
+				visibleToUser: true,
+				visibleToModel: true,
+				text: "",
+				toolCalls: [
+					{
+						id: "ask_only",
+						name: ASK_QUESTION_TOOL_NAME,
+						arguments: {
+							question: "Coffee?",
+							type: "single",
+							options: [
+								{ id: "yes", label: "Coffee" },
+								{ id: "no", label: "Tea" },
+							],
+						},
+						result: {
+							content: JSON.stringify({ selected: ["yes"] }),
+							isError: false,
+						},
+					},
+				],
+				timestamp: 1000,
+			},
+			{
+				id: 2,
+				role: "assistant",
+				entryKind: "pi.assistant",
+				visibleToUser: true,
+				visibleToModel: true,
+				text: "Created a new fun peer bot.",
+				timestamp: 2000,
+			},
+		];
+
+		const segments = buildStreamSegments(messages);
+		const { renderedSegments } = buildRenderedSegments(messages, segments);
+		expect(
+			renderedSegments.map((s) => (s.kind === "item" ? s.item.type : s.kind)),
+		).toEqual(["tools", "assistant"]);
+
+		const tools = renderedSegments[0];
+		expect(tools?.kind).toBe("item");
+		if (tools?.kind === "item" && tools.item.type === "tools") {
+			expect(tools.item.calls.map((c) => c.name)).toEqual([
+				ASK_QUESTION_TOOL_NAME,
+			]);
+		}
+		const assistant = renderedSegments[1];
+		if (assistant?.kind === "item" && assistant.item.type === "assistant") {
+			expect(assistant.attachedTools ?? []).toEqual([]);
+		}
 	});
 });

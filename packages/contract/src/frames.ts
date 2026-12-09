@@ -2,6 +2,7 @@ import { type Static, Type } from "typebox";
 import { type ProtocolError, ProtocolErrorSchema } from "./common.js";
 import { OAuthFlowRecordSchema } from "./oauth.js";
 import {
+	BotRecordSchema,
 	ChatTaskLoopSchema,
 	HarvestNoteSchema,
 	TurnBlockSchema,
@@ -398,6 +399,50 @@ export const BotMessageEventSchema = Type.Object(
 export type BotMessageEvent = Static<typeof BotMessageEventSchema>;
 
 /**
+ * Event emitted when a bot in the family is created, updated, or deleted.
+ * Clients refresh their bot directory from this signal (tool path, RPC, other device).
+ */
+export const BotChangedEventSchema = Type.Object(
+	{
+		type: Type.Literal("bot.changed", {
+			description: "Event type identifier for bot catalog mutations.",
+		}),
+		payload: Type.Object(
+			{
+				action: Type.Union(
+					[
+						Type.Literal("created", {
+							description: "A bot was added to the family.",
+						}),
+						Type.Literal("updated", {
+							description: "An existing bot's configuration changed.",
+						}),
+						Type.Literal("deleted", {
+							description: "A bot was removed from the family.",
+						}),
+					],
+					{ description: "Which catalog mutation occurred." },
+				),
+				botId: Type.String({
+					description: "Identifier / slug of the affected bot.",
+				}),
+				when: Type.Number({
+					description:
+						"Epoch timestamp in milliseconds when the mutation occurred.",
+				}),
+				bot: Type.Optional(BotRecordSchema),
+			},
+			{ description: "Bot catalog change payload." },
+		),
+	},
+	{
+		description:
+			"Broadcast event emitted when a bot is created, updated, or deleted in the family.",
+	},
+);
+export type BotChangedEvent = Static<typeof BotChangedEventSchema>;
+
+/**
  * Event emitted when account-level configurations (such as BYOK credentials) change.
  */
 export const AccountEventSchema = Type.Object(
@@ -599,6 +644,7 @@ export const ServerEventSchema = Type.Union(
 		HarvestNoteEventSchema,
 		ChatTasksEventSchema,
 		BotMessageEventSchema,
+		BotChangedEventSchema,
 		AccountEventSchema,
 		AccountOAuthEventSchema,
 		AccountToolsEnvEventSchema,

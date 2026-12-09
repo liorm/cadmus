@@ -873,6 +873,10 @@ export function CadmusProvider({
 				void refreshDirectory();
 				return;
 			}
+			if (event.type === "bot.changed") {
+				void refreshDirectory();
+				return;
+			}
 			if (event.type === "bot.message") {
 				patchState(event.payload.chatKey, {
 					lastBotText: event.payload.reply ?? event.payload.text,
