@@ -9,10 +9,13 @@ import { OfflineBar } from "@/components/OfflineBar";
 import { SettingsSheet } from "@/components/SettingsSheet";
 import { StreamView } from "@/components/StreamView";
 import { UpdateBanner } from "@/components/UpdateBanner";
+import { useAppUpdate } from "@/context/AppUpdateContext";
+import { useConnectionStatus } from "@/context/ConnectionStatusContext";
 import { useSession } from "@/context/SessionContext";
 import { cn } from "@/lib/cn";
 import { usePrototypeUi } from "@/lib/prototype-state";
 import { useDisplayRole } from "@/lib/use-display-role";
+import { useMobileViewportGuards } from "@/lib/use-visual-viewport";
 
 function IdentityChip() {
 	const { principal } = useSession();
@@ -28,7 +31,7 @@ function IdentityChip() {
 		<button
 			type="button"
 			onClick={openSettings}
-			className="tap-row flex max-w-[11rem] items-center gap-2 rounded-full border border-border bg-surface-raised/90 py-1 pr-3 pl-1 text-left transition hover:border-accent/40"
+			className="tap-row flex max-w-[9.5rem] items-center gap-2 rounded-full border border-border bg-surface-raised/90 py-1 pr-2.5 pl-1 text-left transition hover:border-accent/40 active:scale-[0.98] active:bg-surface-raised min-[375px]:max-w-[11rem] min-[375px]:pr-3"
 			aria-label="Open settings"
 		>
 			<span className="flex size-8 items-center justify-center rounded-full bg-accent font-display text-sm font-semibold text-on-accent">
@@ -52,8 +55,12 @@ function activeBotFromPath(pathname: string): string | undefined {
 }
 
 export function AppShell() {
+	useMobileViewportGuards();
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
 	const navigate = useNavigate();
+	const { updateAvailable } = useAppUpdate();
+	const { showLost, showBackOnline } = useConnectionStatus();
+	const hasTopBar = updateAvailable || showLost || showBackOnline;
 	const activeBotId = activeBotFromPath(pathname);
 	const onBot = Boolean(activeBotId);
 	const [hiddenBotPanelId, setHiddenBotPanelId] = useState<string | null>(null);
@@ -61,7 +68,7 @@ export function AppShell() {
 	const botPanelOpen = Boolean(activeBotId) && hiddenBotPanelId !== activeBotId;
 
 	return (
-		<div className="flex h-dvh flex-col">
+		<div className="flex h-[var(--vvh,100dvh)] flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
 			<UpdateBanner />
 			<OfflineBar />
 
@@ -72,8 +79,13 @@ export function AppShell() {
 						onBot ? "hidden md:flex" : "flex",
 					)}
 				>
-					<header className="flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
-						<div>
+					<header
+						className={cn(
+							"flex items-center justify-between gap-2 px-4 pb-2",
+							hasTopBar ? "pt-3" : "pt-[max(0.75rem,env(safe-area-inset-top))]",
+						)}
+					>
+						<div className="min-w-0">
 							<p className="font-display text-xs font-semibold tracking-[0.16em] text-accent uppercase">
 								Cadmus
 							</p>
@@ -81,11 +93,11 @@ export function AppShell() {
 								Bots
 							</h1>
 						</div>
-						<div className="flex items-center gap-2">
+						<div className="flex shrink-0 items-center gap-2">
 							<button
 								type="button"
 								onClick={() => setCreateOpen(true)}
-								className="flex size-11 items-center justify-center rounded-full border border-border bg-surface-raised text-muted hover:text-text"
+								className="flex size-11 items-center justify-center rounded-full border border-border bg-surface-raised text-muted transition hover:text-text active:scale-95 active:bg-ink-wash"
 								aria-label="Create bot"
 								title="Create bot"
 							>
@@ -107,6 +119,7 @@ export function AppShell() {
 						<StreamView
 							botId={activeBotId}
 							showBack
+							hasTopBar={hasTopBar}
 							botPanelOpen={botPanelOpen}
 							onToggleBotPanel={() =>
 								setHiddenBotPanelId((prev) =>

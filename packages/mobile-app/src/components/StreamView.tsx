@@ -6,7 +6,14 @@ import {
 	SlidersHorizontal,
 	WifiOff,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { BotSettingsSheet } from "@/components/BotSettingsSheet";
 import { Markdown } from "@/components/Markdown";
 import { WorkingStatus } from "@/components/WorkingStatus";
@@ -20,6 +27,7 @@ import {
 	writeComposerDraft,
 } from "@/lib/composer-draft";
 import { imagesFromMessage, type MessageImage } from "@/lib/message-images";
+import { shouldSubmitOnEnter } from "@/lib/mobile-ux";
 import {
 	cacheLastStream,
 	postOfflineSnapshotToSw,
@@ -34,14 +42,23 @@ import {
 } from "@/lib/stream-bubbles";
 import { useStreamScroll } from "@/lib/use-stream-scroll";
 
+const MAX_COMPOSER_HEIGHT_PX = 128;
+
+function prefersFinePointer(): boolean {
+	if (typeof window === "undefined" || !window.matchMedia) return false;
+	return window.matchMedia("(pointer: fine)").matches;
+}
+
 export function StreamView({
 	botId,
 	showBack,
+	hasTopBar = false,
 	botPanelOpen = false,
 	onToggleBotPanel,
 }: {
 	botId: string;
 	showBack: boolean;
+	hasTopBar?: boolean;
 	botPanelOpen?: boolean;
 	onToggleBotPanel?: () => void;
 }) {
@@ -73,6 +90,14 @@ export function StreamView({
 	const { scrollRef, isAtBottomRef, handleScroll, scrollToBottom } =
 		useStreamScroll<HTMLDivElement>({ chatKey, stickToken });
 	const contentSigRef = useRef("");
+	const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+	const finePointer = useMemo(() => prefersFinePointer(), []);
+
+	const resizeComposer = useCallback((el: HTMLTextAreaElement | null) => {
+		if (!el) return;
+		el.style.height = "auto";
+		el.style.height = `${Math.min(el.scrollHeight, MAX_COMPOSER_HEIGHT_PX)}px`;
+	}, []);
 
 	const cachedMessages = useMemo(
 		() => (offline ? (readCachedStream(botId) ?? []) : []),
@@ -242,11 +267,16 @@ export function StreamView({
 
 	return (
 		<div className="anim-push-in relative flex h-full w-full min-w-0 flex-1 flex-col bg-stream/40">
-			<header className="flex w-full items-center gap-2 border-b border-border/80 px-2 py-2 md:px-3">
+			<header
+				className={cn(
+					"flex w-full items-center gap-2 border-b border-border/80 px-2 pb-2 md:px-3",
+					hasTopBar ? "pt-2" : "pt-[max(0.5rem,env(safe-area-inset-top))]",
+				)}
+			>
 				{showBack ? (
 					<Link
 						to="/"
-						className="flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface-raised hover:text-text"
+						className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-raised hover:text-text active:scale-95 active:bg-surface-raised"
 						aria-label="Back to bots"
 					>
 						<ArrowLeft className="size-5" />
@@ -255,7 +285,7 @@ export function StreamView({
 					<span className="w-2" />
 				)}
 				<span
-					className="flex size-10 items-center justify-center rounded-xl font-display text-sm font-semibold text-[#0b0c0e]"
+					className="flex size-10 shrink-0 items-center justify-center rounded-xl font-display text-sm font-semibold text-[#0b0c0e]"
 					style={{ background: draft.hue }}
 					aria-hidden
 				>
@@ -272,7 +302,7 @@ export function StreamView({
 				<button
 					type="button"
 					onClick={() => setPhoneBotSettingsOpen(true)}
-					className="mr-1 flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface-raised hover:text-text md:hidden"
+					className="mr-1 flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-raised hover:text-text active:scale-95 active:bg-surface-raised md:hidden"
 					aria-label="Bot settings"
 				>
 					<SlidersHorizontal className="size-5" />
@@ -283,7 +313,7 @@ export function StreamView({
 						onClick={onToggleBotPanel}
 						aria-pressed={botPanelOpen}
 						className={cn(
-							"mr-1 hidden size-11 items-center justify-center rounded-full hover:bg-surface-raised md:flex",
+							"mr-1 hidden size-11 shrink-0 items-center justify-center rounded-full transition hover:bg-surface-raised active:scale-95 md:flex",
 							botPanelOpen
 								? "bg-accent/15 text-accent"
 								: "text-muted hover:text-text",
@@ -306,7 +336,7 @@ export function StreamView({
 					<div
 						ref={scrollRef}
 						onScroll={onStreamScroll}
-						className="no-scrollbar h-full overflow-y-auto px-3 py-4 md:px-6 lg:px-8"
+						className="no-scrollbar scroll-pane h-full overflow-y-auto px-3 py-4 md:px-6 lg:px-8"
 					>
 						{visibleMessages.map((msg, index) => {
 							const mine = msg.role === "user";
@@ -380,40 +410,72 @@ export function StreamView({
 				</div>
 			)}
 
-			<div className="w-full border-t border-border/80 bg-surface/90 px-3 pt-2 pb-[max(3.5rem,calc(env(safe-area-inset-bottom)+2.75rem))] backdrop-blur-md md:px-6 md:pb-3 lg:px-8">
+			<div
+				className={cn(
+					"w-full border-t border-border/80 bg-surface/90 px-3 pt-2 backdrop-blur-md md:px-6 lg:px-8",
+					import.meta.env.DEV
+						? "pb-[max(3.5rem,calc(env(safe-area-inset-bottom)+2.75rem))] md:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+						: "pb-[max(0.5rem,env(safe-area-inset-bottom))]",
+				)}
+			>
 				{offline ? (
 					<p className="mb-2 flex items-center gap-1.5 px-1 text-xs text-accent">
-						<WifiOff className="size-3.5" aria-hidden />
+						<WifiOff className="size-3.5 shrink-0" aria-hidden />
 						Send needs a connection — reading cached stream only
 					</p>
 				) : null}
 				<div className="flex items-end gap-2">
 					<textarea
+						ref={textareaRef}
 						rows={1}
 						value={draftMsg}
-						onChange={(e) => setDraftMsg(e.target.value)}
+						onChange={(e) => {
+							setDraftMsg(e.target.value);
+							resizeComposer(e.currentTarget);
+						}}
 						placeholder={
 							offline ? "Offline — can’t send" : `Message ${draft.name}`
 						}
 						disabled={offline || blockedOffline}
-						className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-border bg-ink-wash px-3.5 py-2.5 text-[15px] text-text outline-none placeholder:text-muted disabled:opacity-60"
+						enterKeyHint={finePointer ? "send" : "enter"}
+						autoCapitalize="sentences"
+						autoCorrect="on"
+						className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-border bg-ink-wash px-3.5 py-2.5 text-base text-text outline-none transition placeholder:text-muted focus-visible:border-accent/70 focus-visible:ring-2 focus-visible:ring-accent/30 disabled:opacity-60 md:text-[15px]"
 						onKeyDown={(e) => {
-							if (e.key === "Enter" && !e.shiftKey) {
+							if (
+								shouldSubmitOnEnter(
+									{
+										key: e.key,
+										shiftKey: e.shiftKey,
+										isComposing: e.nativeEvent.isComposing,
+										keyCode: e.keyCode,
+									},
+									finePointer,
+								)
+							) {
 								e.preventDefault();
 								send();
+								if (textareaRef.current) {
+									textareaRef.current.style.height = "auto";
+								}
 							}
 						}}
 					/>
 					<button
 						type="button"
-						onClick={send}
+						onClick={() => {
+							send();
+							if (textareaRef.current) {
+								textareaRef.current.style.height = "auto";
+							}
+						}}
 						disabled={
 							offline ||
 							blockedOffline ||
 							!draftMsg.trim() ||
 							Boolean(state?.busy)
 						}
-						className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent transition enabled:hover:brightness-105 disabled:opacity-40"
+						className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent transition enabled:hover:brightness-105 enabled:active:scale-95 disabled:opacity-40"
 						aria-label="Send"
 					>
 						<SendHorizontal className="size-5" />

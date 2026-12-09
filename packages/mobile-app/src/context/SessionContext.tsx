@@ -157,7 +157,7 @@ export function SessionBoot({
 				<p>We could not check your sign-in just now.</p>
 				<button
 					type="button"
-					className="mt-3 underline"
+					className="tap-row mt-4 rounded-2xl bg-accent px-5 font-semibold text-on-accent transition active:scale-[0.98]"
 					onClick={() => startBoot()}
 				>
 					Try again

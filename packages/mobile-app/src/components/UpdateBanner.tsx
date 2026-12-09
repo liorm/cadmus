@@ -14,7 +14,7 @@ export function UpdateBanner() {
 
 	return (
 		<div
-			className="anim-bar-in sticky top-0 z-[35] flex items-center justify-center gap-2 border-b border-[color-mix(in_oklab,var(--accent)_40%,transparent)] bg-[color-mix(in_oklab,var(--accent)_18%,#0b0c0e)] px-3 py-2 text-sm text-accent"
+			className="anim-bar-in sticky top-0 z-[35] flex items-center justify-center gap-2 border-b border-[color-mix(in_oklab,var(--accent)_40%,transparent)] bg-[color-mix(in_oklab,var(--accent)_18%,#0b0c0e)] px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 text-sm text-accent"
 			role="status"
 			aria-live="polite"
 		>
@@ -26,7 +26,7 @@ export function UpdateBanner() {
 				type="button"
 				onClick={() => void reloadToUpdate()}
 				disabled={reloading}
-				className="ml-1 inline-flex items-center gap-1 rounded-lg border border-accent/30 bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent hover:bg-accent/20 disabled:opacity-60"
+				className="ml-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-accent/30 bg-accent/10 px-3 text-xs font-semibold text-accent transition hover:bg-accent/20 active:scale-95 disabled:opacity-60"
 			>
 				<RefreshCw
 					className={`size-3.5 ${reloading ? "animate-spin" : ""}`}
