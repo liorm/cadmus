@@ -36,6 +36,62 @@ describe("buildStreamSegments", () => {
 });
 
 describe("buildRenderedSegments", () => {
+	it("keeps parked ask_question on the settled greeting when live chrome is suppressed", () => {
+		const messages: TranscriptMessageView[] = [
+			{
+				id: 1,
+				role: "user",
+				entryKind: "pi.user",
+				visibleToUser: false,
+				visibleToModel: true,
+				text: "[FIRST_RUN]\nhidden",
+				timestamp: 1000,
+			},
+			{
+				id: 2,
+				role: "assistant",
+				entryKind: "pi.assistant",
+				visibleToUser: true,
+				visibleToModel: true,
+				text: "Hi — I'm Jester. Nice to meet you — what would you like me to focus on?",
+				toolCalls: [
+					{
+						id: "ask-1",
+						name: ASK_QUESTION_TOOL_NAME,
+						arguments: {
+							question: "What would you like me to focus on?",
+							type: "single",
+							options: [
+								{ id: "a", label: "A" },
+								{ id: "b", label: "B" },
+							],
+						},
+					},
+				],
+				timestamp: 1100,
+			},
+		];
+		const segments = buildStreamSegments(messages);
+		// BotStreamPage passes busy:false into buildRenderedSegments while
+		// ask_question is parked so tools stay on the greeting, not a live bubble.
+		const { renderedSegments, trailingLiveTools } = buildRenderedSegments(
+			messages,
+			segments,
+			{ busy: false },
+		);
+		expect(trailingLiveTools).toEqual([]);
+		expect(renderedSegments).toHaveLength(1);
+		const assistant = renderedSegments[0];
+		expect(assistant?.kind).toBe("item");
+		if (assistant?.kind === "item") {
+			expect(assistant.item.type).toBe("assistant");
+			expect(assistant.attachedTools?.map((c) => c.name)).toEqual([
+				ASK_QUESTION_TOOL_NAME,
+			]);
+			expect(assistant.attachedTools?.[0]?.result).toBeUndefined();
+		}
+	});
+
 	it("attaches prior client tool calls and inline serverTool calls to the same assistant message", () => {
 		const messages: TranscriptMessageView[] = [
 			{

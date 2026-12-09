@@ -91,10 +91,17 @@ describe("bot first-run greeting", () => {
 			);
 			expect(userMsgs.every((m) => m.visibleToUser === false)).toBe(true);
 
-			const assistant = (snapshot.frame.result?.messages ?? []).find(
+			const visibleAssistants = (snapshot.frame.result?.messages ?? []).filter(
 				(m) =>
 					m.role === "assistant" &&
-					m.toolCalls?.some((c) => c.name === "ask_question"),
+					m.visibleToUser !== false &&
+					Boolean(m.text?.trim()),
+			);
+			// Admin BotStreamPage mirrors this: exactly one settled greeting while
+			// ask_question is parked — never a second live Running bubble.
+			expect(visibleAssistants).toHaveLength(1);
+			const assistant = visibleAssistants.find((m) =>
+				m.toolCalls?.some((c) => c.name === "ask_question"),
 			);
 			expect(assistant?.text).toMatch(/Focus Bot|focus on/i);
 			expect(assistant?.text ?? "").not.toMatch(/you are a/i);
@@ -102,6 +109,13 @@ describe("bot first-run greeting", () => {
 			expect(
 				assistant?.toolCalls?.find((c) => c.id === toolCall.payload.toolCallId),
 			).toBeTruthy();
+
+			const status = await sendRpc<{ status: { busy: boolean } }>(
+				"chat.status",
+				{ chatKey },
+				scope,
+			);
+			expect(status.frame.result?.status.busy).toBe(true);
 
 			const answered = await sendRpc<{
 				ok: true;

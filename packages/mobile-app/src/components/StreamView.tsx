@@ -22,6 +22,10 @@ import { WorkingStatus } from "@/components/WorkingStatus";
 import { useConnectionStatus } from "@/context/ConnectionStatusContext";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
 import { ASK_QUESTION_TOOL_NAME } from "@/lib/ask-question";
+import {
+	findOpenAskQuestions,
+	shouldShowLiveWorking,
+} from "@/lib/awaiting-ask-question";
 import { botHue } from "@/lib/bot-colors";
 import { cn } from "@/lib/cn";
 import {
@@ -189,7 +193,22 @@ export function StreamView({
 		[visibleMessages],
 	);
 
-	const showWorking = !offline && Boolean(state?.busy);
+	const openAskCount = useMemo(() => {
+		if (offline || activeChat.chatKey !== chatKey) return 0;
+		return findOpenAskQuestions(activeChat.messages).length;
+	}, [activeChat, chatKey, offline]);
+	const lastTranscriptAssistantText = visibleMessages
+		.filter((m) => m.role === "assistant")
+		.at(-1)?.body;
+	const showWorking =
+		!offline &&
+		shouldShowLiveWorking({
+			busy: state?.busy,
+			activeToolName: state?.activeTool?.toolName,
+			openAskCount,
+			streamText: state?.streamText,
+			lastTranscriptAssistantText,
+		});
 	const workingGrouped = visibleMessages.at(-1)?.role === "assistant";
 	const streamText = showWorking ? (state?.streamText ?? "") : "";
 	const toolCallCount = showWorking ? (state?.toolCallCount ?? 0) : 0;
@@ -431,12 +450,7 @@ export function StreamView({
 								);
 							});
 						})()}
-						{showWorking &&
-						!(
-							liveAsk &&
-							lastToolName === ASK_QUESTION_TOOL_NAME &&
-							!streamText
-						) ? (
+						{showWorking ? (
 							<div
 								className={cn(
 									"flex justify-start",

@@ -746,6 +746,7 @@ export function CadmusProvider({
 			if (event.type === "turn.tool_call") {
 				bumpStatusEpoch(event.payload.chatKey);
 				if (holdIdle.current.has(event.payload.chatKey)) return;
+				const isAskQuestion = event.payload.toolName === "ask_question";
 				setChatStates((prev) => {
 					const current = prev[event.payload.chatKey];
 					return {
@@ -753,6 +754,9 @@ export function CadmusProvider({
 						[event.payload.chatKey]: {
 							...current,
 							busy: true,
+							// Parked ask_question keeps busy=true; drop stale stream text so
+							// BotStreamPage does not re-render a live duplicate greeting.
+							streamText: isAskQuestion ? "" : current?.streamText,
 							lastToolName: event.payload.toolName,
 							activeTool: {
 								toolCallId: event.payload.toolCallId,
@@ -766,6 +770,12 @@ export function CadmusProvider({
 						},
 					};
 				});
+				if (
+					isAskQuestion &&
+					activeChatKeyRef.current === event.payload.chatKey
+				) {
+					void loadBotChat(event.payload.chatKey);
+				}
 				return;
 			}
 			if (event.type === "turn.tool_result") {
@@ -798,9 +808,13 @@ export function CadmusProvider({
 							...current,
 							activeTool,
 							liveTools,
+							streamText: matchedActive ? "" : current.streamText,
 						},
 					};
 				});
+				if (activeChatKeyRef.current === event.payload.chatKey) {
+					void loadBotChat(event.payload.chatKey);
+				}
 				return;
 			}
 			if (event.type === "chat.tasks") {
