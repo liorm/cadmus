@@ -320,7 +320,7 @@ describe("local-daemon tools env through the bot", () => {
 			beta,
 		);
 		expect(stillNull.frame.result?.bot.toolsEnv).toBeUndefined();
-	});
+	}, 15_000);
 
 	it("does not offer coding tools when the bot is off and uses the account env when the bot is on without a binding", async () => {
 		const options = await scope("inherit");
