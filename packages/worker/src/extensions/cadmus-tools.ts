@@ -9,6 +9,7 @@ import type { Extension, ToolRegistration } from "@earendil-works/pi-durable";
 import type { ReadToolOptions } from "@earendil-works/pi-durable/tools";
 import type { BotRecord, ChatRecord } from "../protocol.js";
 import { scheduleTaskExtensionDescriptor } from "../schedules.js";
+import { askQuestionToolsExtensionDescriptor } from "./ask-question-tools.js";
 import { codingToolsExtensionDescriptor } from "./coding-tools.js";
 import { compactionExtensionDescriptor } from "./compaction.js";
 import { filesExtensionDescriptor } from "./file-tools.js";
@@ -61,6 +62,7 @@ export function cadmusExtensionDescriptors(options?: {
 		tasksToolsExtensionDescriptor(),
 		tasksFollowupExtensionDescriptor(),
 		internalToolsExtensionDescriptor(),
+		askQuestionToolsExtensionDescriptor(),
 		groupCallerExtensionDescriptor(),
 		webToolsExtensionDescriptor(),
 		xaiToolsExtensionDescriptor(),

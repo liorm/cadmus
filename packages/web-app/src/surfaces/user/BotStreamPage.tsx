@@ -1,3 +1,4 @@
+import type { AskQuestionAnswer } from "@cadmus/contract/tools";
 import { Link } from "@tanstack/react-router";
 import {
 	ArrowDown,
@@ -11,7 +12,8 @@ import {
 	Square,
 	Wrench,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AskQuestionCard } from "@/components/AskQuestionCard";
 import { BotBadge } from "@/components/BotBadge";
 import { Composer } from "@/components/Composer";
 import { GroupChatViewerSheet } from "@/components/GroupChatViewerSheet";
@@ -19,6 +21,7 @@ import { Markdown } from "@/components/Markdown";
 import { ToolCallCard } from "@/components/ToolCallCard";
 import { useCadmus } from "@/context/CadmusContext";
 import { useAutoScroll } from "@/hooks/useAutoScroll";
+import { ASK_QUESTION_TOOL_NAME } from "@/lib/ask-question";
 import { countTurnsSincePreviousBoundary } from "@/lib/compaction-stream";
 import {
 	formatDurationMs,
@@ -90,6 +93,7 @@ export function BotStreamPage({ botId }: { botId: string }) {
 		transcript?: GroupChatMessage[];
 		response?: string;
 	}>({ open: false });
+	const [askSubmittingId, setAskSubmittingId] = useState<string | undefined>();
 
 	const messages = activeChat.chatKey === chatKey ? activeChat.messages : [];
 	const entries = activeChat.chatKey === chatKey ? activeChat.entries : [];
@@ -157,6 +161,26 @@ export function BotStreamPage({ botId }: { botId: string }) {
 	function toggleTools(key: string) {
 		setExpandedTools((prev) => ({ ...prev, [key]: !prev[key] }));
 	}
+
+	const answerAskQuestion = useCallback(
+		async (toolCallId: string, answer: AskQuestionAnswer) => {
+			setAskSubmittingId(toolCallId);
+			try {
+				const res = await client.callRpc("ask_question.answer", {
+					chatKey,
+					toolCallId,
+					selected: answer.selected,
+					...(answer.other ? { other: answer.other } : {}),
+				});
+				if (!res.ok) {
+					throw new Error(res.error?.message ?? "Answer failed");
+				}
+			} finally {
+				setAskSubmittingId(undefined);
+			}
+		},
+		[chatKey, client],
+	);
 
 	function handleSend(text: string, steer: boolean) {
 		noteUserText(chatKey, text);
@@ -370,34 +394,65 @@ export function BotStreamPage({ botId }: { botId: string }) {
 
 							if (item.type === "tools") {
 								const toolsKey = `tools-${item.startId}-${idx}`;
+								const askCalls = item.calls.filter(
+									(call) => call.name === ASK_QUESTION_TOOL_NAME,
+								);
+								const otherCalls = item.calls.filter(
+									(call) => call.name !== ASK_QUESTION_TOOL_NAME,
+								);
 								const open = Boolean(expandedTools[toolsKey]);
 								return (
-									<div key={toolsKey} className="flex flex-col items-start">
-										<button
-											type="button"
-											onClick={() => toggleTools(toolsKey)}
-											aria-expanded={open}
-											className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] text-text-muted hover:bg-surface-raised hover:text-text"
-										>
-											<Wrench className="h-3 w-3" />
-											<span>
-												{item.calls.length}{" "}
-												{item.calls.length === 1 ? "tool call" : "tool calls"}
-											</span>
-										</button>
-										{open ? (
-											<div className="mt-1.5 w-full space-y-1.5">
-												{item.calls.map((call) => (
-													<ToolCallCard
-														key={call.id}
-														call={call}
-														bots={bots}
-														onOpenGroupChat={(data) =>
-															setGroupViewer({ open: true, ...data })
-														}
-													/>
-												))}
+									<div
+										key={toolsKey}
+										className="flex w-full flex-col items-start gap-1.5"
+									>
+										{askCalls.map((call) => (
+											<div
+												key={call.id}
+												className="w-full max-w-[min(70ch,85%)]"
+											>
+												<ToolCallCard
+													call={call}
+													bots={bots}
+													askQuestionSubmitting={askSubmittingId === call.id}
+													onAnswerAskQuestion={answerAskQuestion}
+													onOpenGroupChat={(data) =>
+														setGroupViewer({ open: true, ...data })
+													}
+												/>
 											</div>
+										))}
+										{otherCalls.length > 0 ? (
+											<>
+												<button
+													type="button"
+													onClick={() => toggleTools(toolsKey)}
+													aria-expanded={open}
+													className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] text-text-muted hover:bg-surface-raised hover:text-text"
+												>
+													<Wrench className="h-3 w-3" />
+													<span>
+														{otherCalls.length}{" "}
+														{otherCalls.length === 1
+															? "tool call"
+															: "tool calls"}
+													</span>
+												</button>
+												{open ? (
+													<div className="mt-1.5 w-full space-y-1.5">
+														{otherCalls.map((call) => (
+															<ToolCallCard
+																key={call.id}
+																call={call}
+																bots={bots}
+																onOpenGroupChat={(data) =>
+																	setGroupViewer({ open: true, ...data })
+																}
+															/>
+														))}
+													</div>
+												) : null}
+											</>
 										) : null}
 									</div>
 								);
@@ -490,21 +545,51 @@ export function BotStreamPage({ botId }: { botId: string }) {
 												</button>
 											) : null}
 										</div>
-										{toolsOpen && attachedTools && attachedTools.length > 0 ? (
-											<div className="mb-2.5 rounded-lg bg-surface-raised/50 px-1 py-0.5">
-												{attachedTools.map((call) => (
-													<ToolCallCard
-														key={call.id}
-														call={call}
-														bots={bots}
-														compact
-														onOpenGroupChat={(data) =>
-															setGroupViewer({ open: true, ...data })
-														}
-													/>
-												))}
-											</div>
-										) : null}
+										{attachedTools && attachedTools.length > 0
+											? (() => {
+													const askCalls = attachedTools.filter(
+														(call) => call.name === ASK_QUESTION_TOOL_NAME,
+													);
+													const otherCalls = attachedTools.filter(
+														(call) => call.name !== ASK_QUESTION_TOOL_NAME,
+													);
+													return (
+														<>
+															{askCalls.map((call) => (
+																<div key={call.id} className="mb-2.5">
+																	<ToolCallCard
+																		call={call}
+																		bots={bots}
+																		compact
+																		askQuestionSubmitting={
+																			askSubmittingId === call.id
+																		}
+																		onAnswerAskQuestion={answerAskQuestion}
+																		onOpenGroupChat={(data) =>
+																			setGroupViewer({ open: true, ...data })
+																		}
+																	/>
+																</div>
+															))}
+															{otherCalls.length > 0 && toolsOpen ? (
+																<div className="mb-2.5 rounded-lg bg-surface-raised/50 px-1 py-0.5">
+																	{otherCalls.map((call) => (
+																		<ToolCallCard
+																			key={call.id}
+																			call={call}
+																			bots={bots}
+																			compact
+																			onOpenGroupChat={(data) =>
+																				setGroupViewer({ open: true, ...data })
+																			}
+																		/>
+																	))}
+																</div>
+															) : null}
+														</>
+													);
+												})()
+											: null}
 										<Markdown source={item.message.text} />
 									</div>
 								</div>
@@ -545,13 +630,15 @@ export function BotStreamPage({ botId }: { botId: string }) {
 										</button>
 									</div>
 									{trailingLiveTools.length > 0 || live.activeTool ? (
-										<div className="mb-2.5 rounded-lg bg-surface-raised/50 px-1 py-0.5">
+										<div className="mb-2.5 space-y-1.5">
 											{trailingLiveTools.map((call) => (
 												<ToolCallCard
 													key={call.id}
 													call={call}
 													bots={bots}
 													compact
+													askQuestionSubmitting={askSubmittingId === call.id}
+													onAnswerAskQuestion={answerAskQuestion}
 													onOpenGroupChat={(data) =>
 														setGroupViewer({ open: true, ...data })
 													}
@@ -561,16 +648,32 @@ export function BotStreamPage({ botId }: { botId: string }) {
 											!trailingLiveTools.some(
 												(c) => c.id === live.activeTool?.toolCallId,
 											) ? (
-												<div className="flex items-center gap-2 px-2 py-1 text-xs text-text-muted">
-													<span
-														className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent"
-														aria-hidden="true"
+												live.activeTool.toolName === ASK_QUESTION_TOOL_NAME ? (
+													<AskQuestionCard
+														toolCallId={live.activeTool.toolCallId}
+														args={live.activeTool.args}
+														submitting={
+															askSubmittingId === live.activeTool.toolCallId
+														}
+														onSubmit={(answer) =>
+															answerAskQuestion(
+																live.activeTool!.toolCallId,
+																answer,
+															)
+														}
 													/>
-													<span className="font-mono font-medium text-text">
-														{live.activeTool.toolName}
-													</span>
-													<span className="text-[11px]">running…</span>
-												</div>
+												) : (
+													<div className="flex items-center gap-2 px-2 py-1 text-xs text-text-muted">
+														<span
+															className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent"
+															aria-hidden="true"
+														/>
+														<span className="font-mono font-medium text-text">
+															{live.activeTool.toolName}
+														</span>
+														<span className="text-[11px]">running…</span>
+													</div>
+												)
 											) : null}
 										</div>
 									) : null}

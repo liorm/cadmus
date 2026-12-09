@@ -50,6 +50,35 @@ export function isTaskTool(name: string): boolean {
  * `task_get` starts a task. `search_bot` commits a durable matcher task.
  * Unlisted tools are not known read-only.
  */
+export const ASK_QUESTION_TOOL_NAME = "ask_question";
+
+/**
+ * Interactive question a bot presents via {@link ASK_QUESTION_TOOL_NAME}.
+ * Options are 2–4 choices; the UI always offers a free-text "other" answer.
+ */
+export type AskQuestionOption = {
+	/** Stable id returned in the tool result when selected. */
+	id: string;
+	label: string;
+	description?: string;
+};
+
+export type AskQuestionArgs = {
+	question: string;
+	/** Exactly 2–4 options. */
+	options: AskQuestionOption[];
+	/** `single` = at most one option; `multiple` = zero or more. */
+	type: "single" | "multiple";
+};
+
+/** Structured answer flowing back as the tool result JSON. */
+export type AskQuestionAnswer = {
+	/** Selected option ids (may be empty when only `other` is set). */
+	selected: string[];
+	/** Free-text alternative typed by the user, when provided. */
+	other?: string;
+};
+
 export const TOOL_CATEGORIES = [
 	{ id: "files", label: "Files & Skills", extension: "cadmus.files" },
 	{
@@ -59,6 +88,7 @@ export const TOOL_CATEGORIES = [
 	},
 	{ id: "tasks", label: "Tasks", extension: "cadmus.tasks-tools" },
 	{ id: "bots", label: "Bots", extension: "cadmus.internal-tools" },
+	{ id: "interaction", label: "Interaction", extension: "cadmus.ask-question" },
 	{ id: "web", label: "Web", extension: "cadmus.web-tools" },
 	{ id: "coding", label: "Coding", extension: "coding-tools" },
 ] as const;
@@ -152,6 +182,11 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
 		name: "message_bot",
 		category: "bots",
 		readOnly: false,
+	},
+	{
+		name: ASK_QUESTION_TOOL_NAME,
+		category: "interaction",
+		readOnly: true,
 	},
 	{ name: "web.fetch", category: "web", readOnly: true },
 	{

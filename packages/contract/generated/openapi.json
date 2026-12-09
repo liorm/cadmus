@@ -4199,6 +4199,64 @@
 				}
 			}
 		},
+		"/api/ask_question/answer": {
+			"post": {
+				"operationId": "ask_question.answer",
+				"x-cadmus-grant": "chat.use",
+				"summary": "Complete a parked ask_question tool call by submitting the user's selected options and/or free-text other answer.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": ["chatKey", "toolCallId", "selected"],
+								"properties": {
+									"chatKey": {
+										"type": "string",
+										"minLength": 1,
+										"description": "Chat session routing key that owns the tool call."
+									},
+									"toolCallId": {
+										"type": "string",
+										"minLength": 1,
+										"description": "Tool call id from the matching turn.tool_call / transcript toolCalls entry."
+									},
+									"selected": {
+										"type": "array",
+										"items": { "type": "string", "minLength": 1 },
+										"description": "Selected option ids. Empty when answering with only free-text other."
+									},
+									"other": {
+										"type": "string",
+										"description": "Optional free-text answer that is not one of the listed options."
+									}
+								},
+								"description": "Answer payload for a parked ask_question tool. At least one of selected (non-empty) or other (non-empty after trim) is required."
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Command result",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/AskQuestionAnswerResult"
+								}
+							}
+						}
+					},
+					"400": { "$ref": "#/components/responses/ApiError" },
+					"401": { "$ref": "#/components/responses/ApiError" },
+					"404": { "$ref": "#/components/responses/ApiError" },
+					"405": { "$ref": "#/components/responses/ApiError" },
+					"409": { "$ref": "#/components/responses/ApiError" },
+					"500": { "$ref": "#/components/responses/ApiError" }
+				}
+			}
+		},
 		"/api/file/list": {
 			"get": {
 				"operationId": "file.list",
@@ -5501,6 +5559,42 @@
 					}
 				},
 				"description": "JSON error envelope returned by /api for auth failures, validation failures, missing paths, method mismatches, and failed commands."
+			},
+			"AskQuestionAnswerResult": {
+				"type": "object",
+				"required": ["ok", "chatKey", "toolCallId", "answer"],
+				"properties": {
+					"ok": {
+						"type": "boolean",
+						"const": true,
+						"description": "Always true when the answer was accepted and delivered."
+					},
+					"chatKey": {
+						"type": "string",
+						"description": "Chat session routing key that owned the tool call."
+					},
+					"toolCallId": {
+						"type": "string",
+						"description": "Tool call id that was completed."
+					},
+					"answer": {
+						"type": "object",
+						"required": ["selected"],
+						"properties": {
+							"selected": {
+								"type": "array",
+								"items": { "type": "string" },
+								"description": "Selected option ids that were delivered."
+							},
+							"other": {
+								"type": "string",
+								"description": "Free-text other answer, when provided."
+							}
+						},
+						"description": "Normalized answer delivered to the tool."
+					}
+				},
+				"description": "Result payload returned by ask_question.answer confirming delivery."
 			},
 			"AuthElevateResult": {
 				"type": "object",

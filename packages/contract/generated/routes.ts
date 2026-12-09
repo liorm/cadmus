@@ -478,6 +478,12 @@ export const API_ROUTES = {
 		allow: "POST",
 		readOnly: false,
 	},
+	"ask_question.answer": {
+		method: "POST",
+		path: "/api/ask_question/answer",
+		allow: "POST",
+		readOnly: false,
+	},
 	"file.list": {
 		method: "GET",
 		path: "/api/file/list",

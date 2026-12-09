@@ -1,7 +1,10 @@
+import type { AskQuestionAnswer } from "@cadmus/contract/tools";
 import type { BotRecord } from "@cadmus/contract/types";
 import { useState } from "react";
+import { AskQuestionCard } from "@/components/AskQuestionCard";
 import { BotBadge } from "@/components/BotBadge";
 import { Button } from "@/components/ui/button";
+import { ASK_QUESTION_TOOL_NAME } from "@/lib/ask-question";
 import {
 	type GroupChatMessage,
 	parseMessageBotArgs,
@@ -22,6 +25,11 @@ export interface ToolCallCardProps {
 		response?: string;
 		groupId?: string;
 	}) => void;
+	onAnswerAskQuestion?: (
+		toolCallId: string,
+		answer: AskQuestionAnswer,
+	) => void | Promise<void>;
+	askQuestionSubmitting?: boolean;
 }
 
 function formatDuration(ms?: number): string | null {
@@ -97,6 +105,8 @@ export function ToolCallCard({
 	bots = [],
 	compact = false,
 	onOpenGroupChat,
+	onAnswerAskQuestion,
+	askQuestionSubmitting = false,
 }: ToolCallCardProps) {
 	const [expanded, setExpanded] = useState(false);
 	const duration = formatDuration(call.durationMs);
@@ -112,6 +122,28 @@ export function ToolCallCard({
 	const mbResult = isMessageBot
 		? parseMessageBotResult(call.result?.content)
 		: null;
+	const isAskQuestion = call.name === ASK_QUESTION_TOOL_NAME;
+	if (isAskQuestion) {
+		return (
+			<AskQuestionCard
+				toolCallId={call.id}
+				args={call.args}
+				resultContent={
+					typeof call.result?.content === "string"
+						? call.result.content
+						: undefined
+				}
+				readOnly={Boolean(call.result)}
+				submitting={askQuestionSubmitting}
+				compact={compact}
+				onSubmit={
+					onAnswerAskQuestion && !call.result
+						? (answer) => onAnswerAskQuestion(call.id, answer)
+						: undefined
+				}
+			/>
+		);
+	}
 
 	const targetSlug = mbArgs?.slug ?? mbArgs?.to?.[0];
 	const targetBot = targetSlug ? botMap.get(targetSlug) : undefined;

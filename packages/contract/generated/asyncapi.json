@@ -1058,6 +1058,53 @@
 				"grant": "account.manage",
 				"description": "Update account-level configuration including display name and default timezone."
 			},
+			"AskQuestionAnswerCommand": {
+				"type": "object",
+				"required": ["id", "type", "payload"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"minLength": 1,
+						"description": "Non-empty unique correlation identifier for this command request."
+					},
+					"type": {
+						"type": "string",
+						"const": "ask_question.answer",
+						"description": "Command type identifier."
+					},
+					"payload": {
+						"type": "object",
+						"required": ["chatKey", "toolCallId", "selected"],
+						"properties": {
+							"chatKey": {
+								"type": "string",
+								"minLength": 1,
+								"description": "Chat session routing key that owns the tool call."
+							},
+							"toolCallId": {
+								"type": "string",
+								"minLength": 1,
+								"description": "Tool call id from the matching turn.tool_call / transcript toolCalls entry."
+							},
+							"selected": {
+								"type": "array",
+								"items": {
+									"type": "string",
+									"minLength": 1
+								},
+								"description": "Selected option ids. Empty when answering with only free-text other."
+							},
+							"other": {
+								"type": "string",
+								"description": "Optional free-text answer that is not one of the listed options."
+							}
+						},
+						"description": "Answer payload for a parked ask_question tool. At least one of selected (non-empty) or other (non-empty after trim) is required."
+					}
+				},
+				"grant": "chat.use",
+				"description": "Complete a parked ask_question tool call by submitting the user's selected options and/or free-text other answer."
+			},
 			"AuthAssumeRoleCommand": {
 				"type": "object",
 				"required": ["id", "type", "payload"],
@@ -2734,6 +2781,9 @@
 					},
 					{
 						"$ref": "#/components/schemas/TurnAbortCommand"
+					},
+					{
+						"$ref": "#/components/schemas/AskQuestionAnswerCommand"
 					},
 					{
 						"$ref": "#/components/schemas/FileListCommand"

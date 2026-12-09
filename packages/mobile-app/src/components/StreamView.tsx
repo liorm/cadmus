@@ -1,3 +1,4 @@
+import type { AskQuestionAnswer } from "@cadmus/contract/tools";
 import { Link } from "@tanstack/react-router";
 import {
 	ArrowDown,
@@ -14,11 +15,13 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { AskQuestionCard } from "@/components/AskQuestionCard";
 import { BotSettingsSheet } from "@/components/BotSettingsSheet";
 import { Markdown } from "@/components/Markdown";
 import { WorkingStatus } from "@/components/WorkingStatus";
 import { useConnectionStatus } from "@/context/ConnectionStatusContext";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
+import { ASK_QUESTION_TOOL_NAME } from "@/lib/ask-question";
 import { botHue, formatMessageTime } from "@/lib/bot-colors";
 import { cn } from "@/lib/cn";
 import {
@@ -63,6 +66,7 @@ export function StreamView({
 	onToggleBotPanel?: () => void;
 }) {
 	const {
+		client,
 		botById,
 		loadBotChat,
 		activeChat,
@@ -87,6 +91,7 @@ export function StreamView({
 	const [phoneBotSettingsOpen, setPhoneBotSettingsOpen] = useState(false);
 	const [stickToken, setStickToken] = useState(0);
 	const [showNewMessage, setShowNewMessage] = useState(false);
+	const [askSubmittingId, setAskSubmittingId] = useState<string | undefined>();
 	const { scrollRef, isAtBottomRef, handleScroll, scrollToBottom } =
 		useStreamScroll<HTMLDivElement>({ chatKey, stickToken });
 	const contentSigRef = useRef("");
@@ -204,6 +209,54 @@ export function StreamView({
 	const streamText = showWorking ? (state?.streamText ?? "") : "";
 	const toolCallCount = showWorking ? (state?.toolCallCount ?? 0) : 0;
 	const lastToolName = showWorking ? state?.lastToolName : undefined;
+	const liveAsk =
+		!offline && state?.activeTool?.toolName === ASK_QUESTION_TOOL_NAME
+			? state.activeTool
+			: undefined;
+
+	const transcriptAsks = useMemo(() => {
+		if (offline || activeChat.chatKey !== chatKey) return [];
+		const rows: Array<{
+			toolCallId: string;
+			args: unknown;
+			resultContent?: string;
+		}> = [];
+		for (const m of activeChat.messages) {
+			if (m.role !== "assistant" || !m.toolCalls) continue;
+			for (const call of m.toolCalls) {
+				if (call.name !== ASK_QUESTION_TOOL_NAME) continue;
+				rows.push({
+					toolCallId: call.id,
+					args: call.arguments,
+					resultContent:
+						typeof call.result?.content === "string"
+							? call.result.content
+							: undefined,
+				});
+			}
+		}
+		return rows;
+	}, [activeChat, chatKey, offline]);
+
+	const answerAskQuestion = useCallback(
+		async (toolCallId: string, answer: AskQuestionAnswer) => {
+			setAskSubmittingId(toolCallId);
+			try {
+				const res = await client.callRpc("ask_question.answer", {
+					chatKey,
+					toolCallId,
+					selected: answer.selected,
+					...(answer.other ? { other: answer.other } : {}),
+				});
+				if (!res.ok) {
+					throw new Error(res.error?.message ?? "Answer failed");
+				}
+			} finally {
+				setAskSubmittingId(undefined);
+			}
+		},
+		[chatKey, client],
+	);
 
 	const contentSig = useMemo(() => {
 		const last = visibleMessages.at(-1);
@@ -381,7 +434,65 @@ export function StreamView({
 								</div>
 							);
 						})}
-						{showWorking ? (
+						{transcriptAsks.map((ask) => {
+							if (
+								liveAsk &&
+								ask.toolCallId === liveAsk.toolCallId &&
+								!ask.resultContent
+							) {
+								return null;
+							}
+							return (
+								<div
+									key={`ask-${ask.toolCallId}`}
+									className={cn(
+										"flex justify-start",
+										streamRowGapClass(visibleMessages.length, true),
+									)}
+								>
+									<div className="w-full max-w-[min(36rem,100%)]">
+										<AskQuestionCard
+											toolCallId={ask.toolCallId}
+											args={ask.args}
+											resultContent={ask.resultContent}
+											readOnly={Boolean(ask.resultContent)}
+											submitting={askSubmittingId === ask.toolCallId}
+											onSubmit={
+												ask.resultContent
+													? undefined
+													: (answer) =>
+															answerAskQuestion(ask.toolCallId, answer)
+											}
+										/>
+									</div>
+								</div>
+							);
+						})}
+						{liveAsk ? (
+							<div
+								className={cn(
+									"flex justify-start",
+									streamRowGapClass(visibleMessages.length, true),
+								)}
+							>
+								<div className="w-full max-w-[min(36rem,100%)]">
+									<AskQuestionCard
+										toolCallId={liveAsk.toolCallId}
+										args={liveAsk.args}
+										submitting={askSubmittingId === liveAsk.toolCallId}
+										onSubmit={(answer) =>
+											answerAskQuestion(liveAsk.toolCallId, answer)
+										}
+									/>
+								</div>
+							</div>
+						) : null}
+						{showWorking &&
+						!(
+							liveAsk &&
+							lastToolName === ASK_QUESTION_TOOL_NAME &&
+							!streamText
+						) ? (
 							<div
 								className={cn(
 									"flex justify-start",

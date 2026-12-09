@@ -218,7 +218,7 @@ const GOLDEN_ROLE_GRANTS: Record<string, string[]> = {
 	],
 };
 
-const GOLDEN_COMMAND_GRANTS: Record<string, string> = {
+const GOLDEN_COMMAND_GRANTS: Record<string, string | undefined> = {
 	"account.audit.list": "audit.read",
 	"account.credentials.delete": "credentials.manage",
 	"account.credentials.list": "credentials.read",
@@ -244,12 +244,22 @@ const GOLDEN_COMMAND_GRANTS: Record<string, string> = {
 	"account.toolsEnvs.pair": "toolsEnv.manage",
 	"account.toolsEnvs.update": "toolsEnv.manage",
 	"account.update": "account.manage",
+	"ask_question.answer": "chat.use",
 	"auth.assumeRole": "session.assume",
 	"auth.elevate": "admin.elevate",
 	"auth.elevation.end": "admin.elevate",
+	"auth.login.devPassword": undefined,
+	"auth.login.device.approve": undefined,
+	"auth.login.device.deny": undefined,
+	"auth.login.device.poll": undefined,
+	"auth.login.device.start": undefined,
+	"auth.login.google.start": undefined,
+	"auth.login.providers": undefined,
 	"auth.memberships.list": "tokens.self",
 	"auth.methods.list": "tokens.self",
 	"auth.methods.delete": "tokens.self",
+	"auth.session.logout": undefined,
+	"auth.session.refresh": undefined,
 	"auth.sessions.list": "tokens.self",
 	"auth.sessions.revoke": "tokens.self",
 	"auth.sessions.revokeOthers": "tokens.self",

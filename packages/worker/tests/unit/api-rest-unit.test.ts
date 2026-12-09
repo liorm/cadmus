@@ -105,6 +105,7 @@ const MUTATING = [
 	"schedule.create",
 	"schedule.delete",
 	"schedule.update",
+	"ask_question.answer",
 	"turn.abort",
 	"turn.interrupt",
 	"turn.steer",

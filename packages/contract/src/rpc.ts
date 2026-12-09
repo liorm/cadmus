@@ -19,6 +19,7 @@ import type {
 	AccountToolsEnvsPairCommand,
 	AccountToolsEnvsUpdateCommand,
 	AccountUpdateCommand,
+	AskQuestionAnswerCommand,
 	AuthElevateCommand,
 	AuthElevationEndCommand,
 	AuthMembershipsListCommand,
@@ -132,6 +133,7 @@ import type {
 	AccountToolsEnvsPairResult,
 	AccountToolsEnvsUpdateResult,
 	AccountUpdateResult,
+	AskQuestionAnswerResult,
 	AuthElevateResult,
 	AuthElevationEndResult,
 	AuthMembershipsListResult,
@@ -495,6 +497,12 @@ export type TurnInterruptRpc = Rpc<TurnInterruptCommand, TurnInterruptResult>;
 /** RPC contract for `turn.abort`: aborts the active model turn (synonym for turn.interrupt). */
 export type TurnAbortRpc = Rpc<TurnAbortCommand, TurnAbortResult>;
 
+/** RPC contract for `ask_question.answer`: completes a parked ask_question tool call. */
+export type AskQuestionAnswerRpc = Rpc<
+	AskQuestionAnswerCommand,
+	AskQuestionAnswerResult
+>;
+
 /** RPC contract for `file.list`: lists virtual workspace files for a bot. */
 export type FileListRpc = Rpc<FileListCommand, FileListResult>;
 
@@ -635,6 +643,7 @@ export interface RpcMap {
 	"turn.steer": TurnSteerRpc;
 	"turn.interrupt": TurnInterruptRpc;
 	"turn.abort": TurnAbortRpc;
+	"ask_question.answer": AskQuestionAnswerRpc;
 	"file.list": FileListRpc;
 	"file.read": FileReadRpc;
 	"file.write": FileWriteRpc;
