@@ -32,6 +32,13 @@ describe("chat.status", () => {
 				thinking: string;
 				busy: boolean;
 				entryCount: number;
+				totalEntryCount: number;
+				compactionCount: number;
+				compaction: {
+					contextTokens: number;
+					contextWindow: number;
+					active: boolean;
+				};
 				harvestWatermark: number;
 				nextWakeAt: number | null;
 				tasks?: { open: number; done: number; loopRound: number };
@@ -48,6 +55,13 @@ describe("chat.status", () => {
 		expect(status?.thinking).toBe("low");
 		expect(status?.busy).toBe(false);
 		expect(status?.entryCount).toBeGreaterThan(0);
+		expect(status?.totalEntryCount).toBeGreaterThanOrEqual(
+			status?.entryCount ?? 0,
+		);
+		expect(status?.compactionCount).toBe(0);
+		expect(status?.compaction.contextWindow).toBe(128_000);
+		expect(status?.compaction.contextTokens).toBeGreaterThan(0);
+		expect(status?.compaction.active).toBe(false);
 		expect(typeof status?.harvestWatermark).toBe("number");
 		expect(
 			status?.nextWakeAt === null || typeof status?.nextWakeAt === "number",

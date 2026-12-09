@@ -6492,6 +6492,7 @@
 					"busy",
 					"entryCount",
 					"totalEntryCount",
+					"compactionCount",
 					"compaction",
 					"harvestWatermark",
 					"nextWakeAt",
@@ -6546,6 +6547,11 @@
 					"totalEntryCount": {
 						"type": "number",
 						"description": "Total number of durable transcript entries across all compactions."
+					},
+					"compactionCount": {
+						"type": "number",
+						"description": "Number of durable pi.compaction summary entries in the conversation transcript.",
+						"minimum": 0
 					},
 					"compaction": { "$ref": "#/components/schemas/ChatStatusCompaction" },
 					"harvestWatermark": {
@@ -7565,7 +7571,7 @@
 					},
 					"kind": {
 						"type": "string",
-						"description": "Entry kind discriminator (e.g. 'user', 'assistant', 'system', 'toolResult', 'reset', 'compaction')."
+						"description": "Durable entry kind discriminator (e.g. pi.user, pi.assistant, pi.system, pi.tool-result, pi.reset, pi.compaction)."
 					},
 					"model": {
 						"type": "array",
@@ -8434,7 +8440,7 @@
 					},
 					"entryKind": {
 						"type": "string",
-						"description": "Underlying durable entry kind (e.g. pi.user, pi.assistant, pi.toolResult, pi.compaction, pi.system, pi.reset)."
+						"description": "Underlying durable entry kind (e.g. pi.user, pi.assistant, pi.tool-result, pi.compaction, pi.system, pi.reset)."
 					},
 					"visibleToUser": {
 						"type": "boolean",

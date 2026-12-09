@@ -707,6 +707,13 @@ export function CadmusProvider({
 						},
 					};
 				});
+				// Refresh context-token telemetry when a turn settles idle.
+				if (
+					!event.payload.busy &&
+					activeChatKeyRef.current === event.payload.chatKey
+				) {
+					void refreshChatStatus(event.payload.chatKey);
+				}
 				return;
 			}
 			if (event.type === "chat.compaction") {
