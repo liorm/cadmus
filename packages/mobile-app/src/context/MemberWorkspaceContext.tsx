@@ -15,8 +15,11 @@ import {
 	useState,
 } from "react";
 import { useSession } from "@/context/SessionContext";
+import { useAppActive } from "@/lib/app-active";
 import { createMemberCadmusClient } from "@/lib/cadmus-client";
+import { useBrowserOnline } from "@/lib/prototype-state";
 import {
+	currentAccessToken,
 	onSessionTokens,
 	REFRESH_MARGIN_MS,
 	refreshSession,
@@ -130,6 +133,21 @@ function saveLastBotId(accountId: string, botId: string | undefined): void {
 	}
 }
 
+function applyChatBusy(
+	current: ChatLiveState | undefined,
+	busy: boolean,
+): ChatLiveState {
+	return {
+		...current,
+		busy,
+		streamText: busy ? current?.streamText : "",
+		toolCallCount: busy ? current?.toolCallCount : 0,
+		lastToolName: busy ? current?.lastToolName : undefined,
+		activeTool: busy ? current?.activeTool : undefined,
+		pendingUser: busy ? current?.pendingUser : undefined,
+	};
+}
+
 export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 	const { tokens, principal } = useSession();
 	const accountId = principal?.accountId ?? tokens?.accountId ?? "";
@@ -163,6 +181,10 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 	activeChatKeyRef.current = activeChat.chatKey;
 	const outbox = useRef<OutboundTurn[]>([]);
 	const delivery = useRef(Promise.resolve());
+	const needsRefreshRef = useRef(false);
+	const appActive = useAppActive();
+	const browserOnline = useBrowserOnline();
+	const shouldConnect = appActive && browserOnline;
 
 	useEffect(() => {
 		if (tokens?.accessToken) client.setToken(tokens.accessToken);
@@ -174,27 +196,36 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 	}, [accountId]);
 
 	useEffect(() => {
-		if (!tokens) return;
+		if (!tokens || !shouldConnect) return;
 		const unsub = onSessionTokens((next) => {
 			client.setToken(next.accessToken);
 		});
 		let timer: ReturnType<typeof setTimeout> | undefined;
-		const schedule = () => {
-			const expiresAt = tokens.expiresAt;
-			const wait = Math.max(5_000, expiresAt - Date.now() - REFRESH_MARGIN_MS);
-			timer = setTimeout(() => {
-				void refreshSession().then((next) => {
-					if (next) client.setToken(next.accessToken);
-					schedule();
-				});
-			}, wait);
+		let cancelled = false;
+		const runRefresh = () => {
+			void refreshSession().then(() => {
+				if (cancelled) return;
+				schedule(5_000);
+			});
 		};
-		schedule();
+		const schedule = (minWaitMs: number) => {
+			if (cancelled) return;
+			const expiresAt = (currentAccessToken() ?? tokens).expiresAt;
+			const remaining = expiresAt - Date.now() - REFRESH_MARGIN_MS;
+			if (remaining <= 0 && minWaitMs === 0) {
+				runRefresh();
+				return;
+			}
+			const wait = Math.max(minWaitMs, remaining);
+			timer = setTimeout(runRefresh, wait);
+		};
+		schedule(0);
 		return () => {
+			cancelled = true;
 			unsub();
 			if (timer) clearTimeout(timer);
 		};
-	}, [client, tokens]);
+	}, [client, shouldConnect, tokens]);
 
 	const patchState = useCallback((chatKey: string, patch: ChatLiveState) => {
 		setChatStates((prev) => ({
@@ -278,6 +309,27 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 		[client, patchState],
 	);
 
+	const reconcileChatOnReconnect = useCallback(
+		async (chatKey: string) => {
+			await delivery.current.catch(() => undefined);
+			await loadBotChat(chatKey);
+			const statusRes = await client.callRpc<{
+				status?: { busy?: boolean };
+			}>("chat.status", { chatKey });
+			if (!statusRes.ok || !statusRes.result?.status) return;
+			const busy = Boolean(statusRes.result.status.busy);
+			setChatStates((prev) => {
+				const current = prev[chatKey];
+				if (!busy && !current?.busy && !current?.pendingUser) return prev;
+				return {
+					...prev,
+					[chatKey]: applyChatBusy(current, busy),
+				};
+			});
+		},
+		[client, loadBotChat],
+	);
+
 	const refreshDirectory = useCallback(async () => {
 		const scope = client.getAccountId();
 		try {
@@ -356,11 +408,24 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 	}, [client, patchState]);
 
 	useEffect(() => {
+		if (typeof navigator !== "undefined" && !navigator.onLine) {
+			needsRefreshRef.current = true;
+			return;
+		}
+		needsRefreshRef.current = false;
+		void refreshDirectory();
+	}, [refreshDirectory]);
+
+	useEffect(() => {
+		if (!shouldConnect) {
+			setConnectionStatus("disconnected");
+			client.close();
+			return;
+		}
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let attempt = 0;
 		let closed = false;
 		let online = false;
-		let lost = false;
 		const RECONNECT_BASE_MS = 400;
 		const RECONNECT_MAX_MS = 8_000;
 		const off = client.onStatusChange((status) => {
@@ -371,7 +436,7 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 			}
 			if (closed) return;
 			if (status === "disconnected") {
-				if (online) lost = true;
+				if (online) needsRefreshRef.current = true;
 				online = false;
 				const delay = Math.min(
 					RECONNECT_MAX_MS,
@@ -385,22 +450,34 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 			}
 			if (status !== "connected") return;
 			attempt = 0;
-			const recovered = lost;
-			lost = false;
+			const recovered = needsRefreshRef.current;
+			needsRefreshRef.current = false;
 			online = true;
 			const pending = outbox.current.splice(0);
 			for (const turn of pending) deliverTurn(turn);
-			if (recovered) void refreshDirectory();
+			if (recovered) {
+				void refreshDirectory();
+				const openChatKey = activeChatKeyRef.current;
+				if (openChatKey) {
+					void reconcileChatOnReconnect(openChatKey).catch(() => undefined);
+				}
+			}
 		});
 		client.connectWebSocket();
-		void refreshDirectory();
 		return () => {
 			closed = true;
+			if (online) needsRefreshRef.current = true;
 			if (timer) clearTimeout(timer);
 			off();
 			client.close();
 		};
-	}, [client, deliverTurn, refreshDirectory]);
+	}, [
+		client,
+		deliverTurn,
+		reconcileChatOnReconnect,
+		refreshDirectory,
+		shouldConnect,
+	]);
 
 	useEffect(() => {
 		return client.subscribe((event: ServerEvent) => {
@@ -410,15 +487,7 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 					const busy = event.payload.busy;
 					return {
 						...prev,
-						[event.payload.chatKey]: {
-							...current,
-							busy,
-							streamText: busy ? current?.streamText : "",
-							toolCallCount: busy ? current?.toolCallCount : 0,
-							lastToolName: busy ? current?.lastToolName : undefined,
-							activeTool: busy ? current?.activeTool : undefined,
-							pendingUser: busy ? current?.pendingUser : undefined,
-						},
+						[event.payload.chatKey]: applyChatBusy(current, busy),
 					};
 				});
 				return;

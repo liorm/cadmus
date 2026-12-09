@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { workingPhrase } from "./working-status";
+import { toolDisplayName, workingPhrase } from "./working-status";
 
 describe("workingPhrase", () => {
 	it("cycles waiting phrases when idle-busy", () => {
@@ -23,5 +23,25 @@ describe("workingPhrase", () => {
 		expect(workingPhrase(0, { hasStream: true })).toMatch(
 			/Writing|Drafting|Almost|Putting/i,
 		);
+	});
+});
+
+describe("toolDisplayName", () => {
+	it("maps known tool names to user-facing labels", () => {
+		expect(toolDisplayName("web.search")).toEqual({
+			label: "Web search",
+			isCode: false,
+		});
+		expect(toolDisplayName("bash")).toEqual({
+			label: "Shell",
+			isCode: false,
+		});
+	});
+
+	it("preserves unknown tool names as code identifiers", () => {
+		expect(toolDisplayName("custom_tool")).toEqual({
+			label: "custom_tool",
+			isCode: true,
+		});
 	});
 });

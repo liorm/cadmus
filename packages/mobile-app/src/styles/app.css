@@ -197,15 +197,6 @@ textarea {
 	animation: bar-in 220ms ease-out;
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.anim-slide-up,
-	.anim-push-in,
-	.anim-bar-in,
-	.animate-pulse {
-		animation: none;
-	}
-}
-
 .scroll-pane {
 	overscroll-behavior-y: contain;
 	-webkit-overflow-scrolling: touch;
@@ -299,6 +290,25 @@ textarea {
 .working-caret {
 	color: var(--text-muted);
 	animation: working-caret 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.anim-slide-up,
+	.anim-push-in,
+	.anim-bar-in,
+	.animate-pulse,
+	.working-dots > span,
+	.working-phrase,
+	.working-shimmer,
+	.working-caret {
+		animation: none;
+	}
+	.working-dots > span {
+		opacity: 0.65;
+	}
+	.working-shimmer {
+		background: color-mix(in oklab, var(--border) 80%, transparent);
+	}
 }
 
 .tap-row {
