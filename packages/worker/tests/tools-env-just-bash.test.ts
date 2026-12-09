@@ -397,32 +397,39 @@ describe("just-bash tools env DO & D1 internals", () => {
 			),
 		).toBe(0);
 
-		await sendRpc("family.update", { harvestDelayMs: 5000 }, options);
+		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
 		await sendRpc(
 			"turn.submit",
 			{ chatKey: "bot:assistant", text: "please harvest this" },
 			options,
 		);
-		await sendRpc(
-			"schedule.update",
-			{
-				id: "harvest:bot:assistant",
-				kind: "absolute",
-				input: Date.now() - 1000,
-				text: '[tool:bash {"command":"echo harvested > /workspace/harvested.txt"}]',
-			},
-			options,
-		);
 		const beforeHarvest = await familyStub(
 			options.accountId,
 		).listConversationRoutes("bot:assistant");
+		expect(beforeHarvest.some((r) => r.kind === "harvest")).toBe(false);
+		await sendRpc(
+			"schedule.create",
+			{
+				id: "harvest-probe",
+				botId: "assistant",
+				kind: "absolute",
+				input: Date.now() - 1000,
+				text: '[tool:bash {"command":"echo harvested > /workspace/harvested.txt"}]',
+				target: {
+					mode: "fork",
+					chatKey: "bot:assistant",
+					harvest: true,
+				},
+			},
+			options,
+		);
 		await runDurableObjectAlarm(familyStub(options.accountId));
 		let afterHarvest = await familyStub(
 			options.accountId,
 		).listConversationRoutes("bot:assistant");
 		const deadline = Date.now() + 2_000;
 		while (
-			afterHarvest.length !== beforeHarvest.length + 1 &&
+			!afterHarvest.some((r) => r.kind === "harvest") &&
 			Date.now() < deadline
 		) {
 			await new Promise((resolve) => setTimeout(resolve, 25));
@@ -430,7 +437,7 @@ describe("just-bash tools env DO & D1 internals", () => {
 				"bot:assistant",
 			);
 		}
-		expect(afterHarvest).toHaveLength(beforeHarvest.length + 1);
+		expect(afterHarvest.length).toBeGreaterThan(beforeHarvest.length);
 		const harvestRoute = afterHarvest.find((r) => r.kind === "harvest");
 		expect(harvestRoute).toBeDefined();
 		expect(harvestRoute?.toolsEnvEnabled).toBe(false);

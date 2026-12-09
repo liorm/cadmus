@@ -27,7 +27,8 @@ This document contains everything an autonomous coding agent needs to understand
 
 4. **Unified Schedule & Idle Harvest Mechanism (`ScheduleTask`)**:
    - Do **not** introduce a separate `HarvestTask`.
-   - Cron schedules, one-shot `when` timers, and idle harvest timers (`id = "harvest:<chatKey>"`, `internal = true`, `kind = "when"`, `target = { mode: "fork", chatKey, at, harvest: true }`) all execute through the single [`ScheduleTask`](packages/worker/src/schedules.ts) (`cadmus.schedule`, phases: `wait` -> `run`).
+   - Cron schedules, one-shot `when` timers, and host-managed compaction timers (`id = "compact:<chatKey>"`, `internal = true`, `target = { mode: "fork", chatKey, compact: true }`) all execute through the single [`ScheduleTask`](packages/worker/src/schedules.ts) (`cadmus.schedule`, phases: `wait` -> `run`).
+   - pi-durable automatic compaction is off (`CompactionSettings.enabled: false`). On compact fire, Cadmus harvests entries since the last compaction (outside `CompactionTask`) then calls `Conversation.compact()` with a custom `beforeCompact` summary.
    - [`syncDurableObjectAlarm`](packages/worker/src/alarms.ts) inspects `harness.inspect(BACKGROUND_CONTEXT)` and enabled schedules in `FamilyStore` to program `ctx.storage.setAlarm(nextWake)`.
 
 5. **Agent CLI (`packages/cli/`)**:

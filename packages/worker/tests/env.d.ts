@@ -32,6 +32,8 @@ declare global {
 			CADMUS_ENCRYPTION_KEY?: string;
 			CADMUS_DEFAULT_TIMEZONE?: string;
 			CADMUS_HARVEST_DELAY_MS?: string;
+			CADMUS_COMPACT_IDLE_MS?: string;
+			CADMUS_COMPACT_CONTEXT_FRACTION?: string;
 			CADMUS_BOT_FIRST_RUN?: string;
 			CADMUS_TURN_MS?: string;
 			CADMUS_RUN_MS?: string;

@@ -361,9 +361,9 @@ describe("just-bash tools env through the bot", () => {
 		expect(after.frame.result?.status.toolsEnv).not.toHaveProperty(
 			"nextProbeAt",
 		);
-		expect(after.frame.result?.status.nextWakeAt).toBe(
-			before.frame.result?.status.nextWakeAt,
-		);
+		// Host-managed compact may arm an idle wake; tools-env recovery must not.
+		expect(before.frame.result?.status.nextWakeAt).toBeNull();
+		expect(after.frame.result?.status.nextWakeAt).toBeTypeOf("number");
 	});
 
 	it("gates bash when the default is cleared, tools omit coding tools, or the bot is off", async () => {
@@ -650,13 +650,17 @@ describe("just-bash tools env through the bot", () => {
 		} finally {
 			ws.close();
 		}
-		const after = await sendRpc<{ status: { nextWakeAt: number | null } }>(
-			"chat.status",
-			{ chatKey: "bot:sibling" },
-			options,
-		);
-		expect(after.frame.result?.status.nextWakeAt).toBe(
-			before.frame.result?.status.nextWakeAt,
+		const after = await sendRpc<{
+			status: {
+				nextWakeAt: number | null;
+				toolsEnv?: { status?: string; nextProbeAt?: number };
+			};
+		}>("chat.status", { chatKey: "bot:sibling" }, options);
+		// Sibling turn arms host compact idle wake; tools-env recovery must stay off.
+		expect(before.frame.result?.status.nextWakeAt).toBeNull();
+		expect(after.frame.result?.status.nextWakeAt).toBeTypeOf("number");
+		expect(after.frame.result?.status.toolsEnv).not.toHaveProperty(
+			"nextProbeAt",
 		);
 
 		await sendRpc(

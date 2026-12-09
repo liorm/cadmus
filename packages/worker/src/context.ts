@@ -21,6 +21,17 @@ export interface CadmusServices {
 	harness: Harness;
 	getTimezone(): string;
 	getHarvestDelayMs(): number;
+	/** Host-managed compact idle threshold in ms (default 1 day). */
+	getCompactIdleMs(): number;
+	/** Fraction of model contextWindow that arms size-based compaction. */
+	getCompactContextFraction(): number;
+	/** Model context window for a bot (falls back to 128_000). */
+	getBotContextWindow(botId: string): number;
+	/**
+	 * Arms or refreshes the host-managed `compact:<chatKey>` schedule after a
+	 * turn or a compact lifecycle that left the chat idle.
+	 */
+	armCompactSchedule(chatKey: string): Promise<void>;
 	createBot(input: {
 		slug?: string;
 		name: string;

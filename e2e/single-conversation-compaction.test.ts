@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
 	adminScope,
 	connectTestWs,
+	runFamilyAlarm,
 	sendRpc,
 	useWorkerFixture,
 	workerFetch,
 } from "./helpers.js";
 
-describe("Single-conversation bots, continuous history & automatic compaction (Issue #10)", () => {
+describe("Single-conversation bots, continuous history & host-managed compaction", () => {
 	useWorkerFixture();
 
 	it("auto-creates bot:<slug> on bot.create, syncs title on bot.update, defaults schedule.create target, and cascades bot.delete", async () => {
@@ -143,8 +144,9 @@ describe("Single-conversation bots, continuous history & automatic compaction (I
 		}
 	});
 
-	it("compacts automatically in background past faux/echo threshold, streams chat.compaction events, supports continuous pagination, and preserves pre-reset history", async () => {
+	it("does not auto-compact while host schedule is unfired, then harvests/compacts on alarm with events, pagination, and pre-reset history", async () => {
 		const scope = await adminScope("default");
+		// harvestDelayMs: 0 disables size-triggered wake; idle stays at 1 day in vitest.
 		await sendRpc("family.update", { harvestDelayMs: 0 }, scope);
 		await sendRpc(
 			"bot.create",
@@ -159,12 +161,49 @@ describe("Single-conversation bots, continuous history & automatic compaction (I
 			for (let i = 1; i <= 5; i++) {
 				const res = await ws.send<{ reply: string }>("turn.submit", {
 					chatKey: "bot:longmem",
-					text: `marker-${i} ${block}`,
+					text: `marker-${i} From now on your task is long-memory calibration. ${block}`,
 				});
 				expect(res.ok).toBe(true);
 			}
 
-			// Wait for background compaction started + completed events.
+			// Auto compaction is disabled: large context alone does not compact.
+			await new Promise((r) => setTimeout(r, 400));
+			expect(ws.events.some((e) => e.type === "chat.compaction")).toBe(false);
+			const before = await sendRpc<{
+				status: {
+					compaction: { policy: { enabled: boolean }; headEntryId?: number };
+				};
+			}>("chat.status", { chatKey: "bot:longmem" }, scope);
+			expect(before.frame.result?.status.compaction.policy.enabled).toBe(false);
+			expect(
+				before.frame.result?.status.compaction.headEntryId,
+			).toBeUndefined();
+
+			const internal = await sendRpc<{
+				schedules: Array<{ id: string; target?: { compact?: boolean } }>;
+			}>("schedule.list", { botId: "longmem", includeInternal: true }, scope);
+			expect(
+				internal.frame.result?.schedules.some(
+					(s) => s.id === "compact:bot:longmem",
+				),
+			).toBe(true);
+			expect(
+				internal.frame.result?.schedules.some((s) =>
+					s.id.startsWith("harvest:"),
+				),
+			).toBe(false);
+
+			await sendRpc(
+				"schedule.update",
+				{
+					id: "compact:bot:longmem",
+					kind: "absolute",
+					input: Date.now() - 10,
+				},
+				scope,
+			);
+			await runFamilyAlarm(scope.accountId, scope.familyId);
+
 			const deadline = Date.now() + 20_000;
 			let completedEvent:
 				| {
@@ -223,7 +262,7 @@ describe("Single-conversation bots, continuous history & automatic compaction (I
 			expect(compaction?.headEntryId).toBeDefined();
 			expect(compaction?.firstKeptEntryId).toBeDefined();
 			expect(compaction?.contextWindow).toBe(128_000);
-			expect(compaction?.policy.enabled).toBe(true);
+			expect(compaction?.policy.enabled).toBe(false);
 			expect(st.frame.result?.status.totalEntryCount).toBeGreaterThanOrEqual(
 				st.frame.result?.status.entryCount ?? 0,
 			);

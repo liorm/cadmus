@@ -19,6 +19,16 @@ export interface Env {
 	CADMUS_DEFAULT_TIMEZONE?: string;
 	CADMUS_HARVEST_DELAY_MS?: string;
 	/**
+	 * Host-managed compaction idle threshold in ms (default 86400000 = 1 day).
+	 * Test suites may lower this; production should leave unset.
+	 */
+	CADMUS_COMPACT_IDLE_MS?: string;
+	/**
+	 * Fraction of model contextWindow that triggers size-based compaction
+	 * (default 0.6). Test suites may override.
+	 */
+	CADMUS_COMPACT_CONTEXT_FRACTION?: string;
+	/**
 	 * Create-time first-run greeting. Unset/true enables it; "0"/"false" disables.
 	 * Tests set "0" so existing suites are not blocked by a parked ask_question.
 	 */

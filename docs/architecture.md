@@ -40,11 +40,11 @@ flowchart TD
 
 3. **Out-of-Band Bot Files & Forked Idle Harvest**
    - Bot identity and knowledge (`SOUL.md`, `MEMORY.md`, and `knowledge/<slug>.md`) are stored in dedicated SQLite tables (`cadmus_bot_souls`, `cadmus_bot_memories`, `cadmus_bot_knowledge`) with Compare-And-Swap (`expectedVersion`) optimistic concurrency control—never inside `pi-durable` session docs.
-   - When a chat goes idle after a turn, a one-shot internal schedule (`harvest:<chatKey>`) forks the conversation at the latest entry, runs a background extraction turn restricted to memory/knowledge tools, records unified diffs as a `HarvestNote`, and advances the chat's harvest watermark.
+   - Host-managed compaction (`compact:<chatKey>`) fires on context size or idle; before compacting it harvests entries since the last compaction (memory/knowledge tools only), records unified diffs as a `HarvestNote`, then runs `Conversation.compact()` with a custom summary that retains task/calibration instructions.
    - See **[Virtual Files, Knowledge Store & Idle Harvest](./architecture/knowledge-and-harvest.md)**.
 
 4. **Unified Durable Schedules, Alarms & Inter-Bot Collaboration**
-   - Cron (`5-field` timezone-aware), one-shot (`when`), and idle-harvest (`harvest:<chatKey>`) timers all share a single durable task primitive (`ScheduleTask` / `"cadmus.schedule"`) backed by `cadmus_schedules` and the Durable Object's hardware alarm (`ctx.storage.setAlarm`).
+   - Cron (`5-field` timezone-aware), one-shot (`when`), and host-compact (`compact:<chatKey>`) timers all share a single durable task primitive (`ScheduleTask` / `"cadmus.schedule"`) backed by `cadmus_schedules` and the Durable Object's hardware alarm (`ctx.storage.setAlarm`).
    - Bots within the same family can discover (`search_bot`), inspect (`list_bots`), spawn (`create_bot`), and converse (`message_bot`) with sibling bots. `message_bot` opens a durable group chat. It waits for the chat to finish, or with `wait: false` returns immediately and later wakes the caller with the target's reply. `readOnly: true` limits each target to memory and knowledge read tools.
    - See **[Schedules, Alarms & Inter-Bot Collaboration](./architecture/schedules-alarms-and-bots.md)**.
 
@@ -57,5 +57,5 @@ flowchart TD
 | **[Accounts, Multi-Tenancy & Storage Split](./architecture/accounts-and-storage.md)** | `AdminStore` (D1) vs `FamilyStore` (DO SQLite), shared Cloudflare account `cadmus_` prefixing, auth modes (`cf-access`, `token`, `none`), and AES-GCM provider key encryption. |
 | **[Protocol, Shims & Out-of-Band Commands](./architecture/protocol-and-turns.md)** | TypeBox `ClientCommand` / `ServerEvent` envelopes, `ProtocolShim` adapter layer, `/rpc` + `/api` + `/ws` + `/events` transports, standalone TUI boundary, and `chat.status`. |
 | **[Virtual Files, Knowledge Store & Idle Harvest](./architecture/knowledge-and-harvest.md)** | `BotFileStore` interface, `SOUL.md` / `MEMORY.md` / `knowledge/<slug>.md` limits & CAS versioning, `cadmus.identity` prompt assembly, and forked idle harvest with unified diffs. |
-| **[Schedules, Alarms & Inter-Bot Collaboration](./architecture/schedules-alarms-and-bots.md)** | Unified `ScheduleTask` (`cron`, `when`, `harvest:<chatKey>`), `syncDurableObjectAlarm`, `SearchBotTask` / `ChatWithBotTask`, and `cadmus.tool-gate`. |
+| **[Schedules, Alarms & Inter-Bot Collaboration](./architecture/schedules-alarms-and-bots.md)** | Unified `ScheduleTask` (`cron`, `when`, `compact:<chatKey>`), `syncDurableObjectAlarm`, `SearchBotTask` / `ChatWithBotTask`, and `cadmus.tool-gate`. |
 | **[Web UI Information Architecture](./ui-architecture.md)** | Persona surfaces (`super-admin`, `account-admin`, `user`), Desktop & Mobile form factors, single continuous bot streams, inline elevation, and route guards. |

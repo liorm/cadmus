@@ -31,15 +31,12 @@ Before each model turn, `identityExtension` renders three positional system prom
 
 ---
 
-## Forked Idle Harvest (`executeHarvestFork` in `packages/worker/src/schedules.ts`)
+## Harvest-before-compact (`executeHarvestFork` + host compact in `packages/worker/src/schedules.ts`)
 
-When a user turn completes on `chatKey` and the family's `harvestDelayMs > 0`:
-1. **Debounce via Unified Schedule**: `CadmusBotFamilyDO` upserts an internal one-shot schedule `harvest:<chatKey>` (`internal: true`, `kind: "when"`, `when: Date.now() + harvestDelayMs`, `target: { mode: "fork", chatKey, at: latestEntryId, harvest: true }`). Any new user turn on `chatKey` before `when` deletes/replaces the pending schedule.
-2. **Fork without Polluting Parent Chat**: When the alarm fires and `harvest:<chatKey>` runs:
-   - It checks `cadmus_harvest_watermarks` to ensure there is at least one unharvested user turn after `watermark`.
-   - It snapshots the bot's `MEMORY.md` and `knowledge/*` files (`snapshotFiles(botId)`).
-   - It forks the parent conversation at `at` (`parent.fork(at)`), restricts the forked child conversation's tools to `HARVEST_TOOLS` (`knowledge_read`, `knowledge_update`, `knowledge_delete`, `memory_read`, `memory_update`), and submits `DEFAULT_HARVEST_PROMPT`.
-3. **Unified Diffs & Watermark Advancement**:
-   - After the forked turn settles, `diffSnapshots(before, after)` computes unified line diffs for any modified/created/deleted files.
-   - If files changed, a `HarvestNote` (`at`, `when`, `files: [{ path, diff }]`) is persisted in `cadmus_harvest_notes` and broadcast as a `harvest.completed` event.
-   - Finally, the chat's harvest watermark is advanced to `at`, and the one-shot internal schedule `harvest:<chatKey>` is cleaned up.
+Standalone idle harvest is gone. Harvest runs only as part of the host-managed compact lifecycle (`compact:<chatKey>`):
+
+1. **Arm compact schedule**: After a user turn, `CadmusBotFamilyDO` upserts `compact:<chatKey>` (`internal: true`, `target: { mode: "fork", chatKey, compact: true }`). Wake is either `now + harvestDelayMs` when context size ≥ 60% of the model window, or `now + COMPACT_IDLE_MS` (default 1 day).
+2. **On fire**: Re-check size/idle. If either qualifies, run harvest over entries since the last `pi.compaction` (or harvest watermark), outside `CompactionTask`:
+   - Snapshot the bot's `MEMORY.md` / skills files, fork at the tip, restrict tools to `HARVEST_TOOLS`, submit `DEFAULT_HARVEST_PROMPT`.
+   - Persist a `HarvestNote` when files change (`harvest.note` event) and advance the watermark.
+3. **Then compact**: `Conversation.compact()` with Cadmus `beforeCompact` summary (Active Task / Calibration, Conversation Summary, Key Facts). pi-durable automatic compaction stays `enabled: false`.

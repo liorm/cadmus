@@ -16,7 +16,7 @@ Cadmus is a cloud-native multi-bot agent runtime built on **Cloudflare Workers**
   - Each bot owns `SOUL.md`, `MEMORY.md`, and `knowledge/<slug>.md` stored in DO SQLite with Compare-And-Swap (`expectedVersion`) optimistic concurrency.
   - When a chat goes idle, a background fork extracts durable facts and knowledge, records unified diffs as a `HarvestNote`, and advances the harvest watermark.
 - **Unified Schedules & Alarms (`ScheduleTask`)**:
-  - Timezone-aware 5-field cron jobs, one-shot `when` timers, and idle harvest timers (`harvest:<chatKey>`) all run through a single durable `cadmus.schedule` task backed by the Durable Object alarm (`ctx.storage.setAlarm`).
+  - Timezone-aware 5-field cron jobs, one-shot `when` timers, and host-managed compaction timers (`compact:<chatKey>`) all run through a single durable `cadmus.schedule` task backed by the Durable Object alarm (`ctx.storage.setAlarm`).
 - **Inter-Bot Collaboration**:
   - Bots in the same family can search, inspect, spawn, and hold durable group chats with sibling bots.
 - **Out-of-Band Runtime Status (`chat.status`)**:

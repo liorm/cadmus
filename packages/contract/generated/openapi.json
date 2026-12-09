@@ -6389,7 +6389,7 @@
 					},
 					"harvest": {
 						"type": "boolean",
-						"description": "Per-chat idle harvest switch. Omitted means on. Group-chat sessions default to off."
+						"description": "Per-chat harvest switch used by the host-managed harvest-before-compact lifecycle. Omitted means on. Group-chat sessions default to off."
 					},
 					"groupStatus": {
 						"anyOf": [
@@ -7746,13 +7746,17 @@
 							},
 							"harvest": {
 								"type": "boolean",
-								"description": "True if this fork is an internal idle harvest task inspecting conversation history."
+								"description": "True if this fork is an internal harvest task inspecting conversation history (legacy idle harvest or pre-compact harvest)."
+							},
+							"compact": {
+								"type": "boolean",
+								"description": "True if this internal schedule runs the host-managed harvest-then-compact lifecycle for the chat."
 							}
 						},
-						"description": "Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting."
+						"description": "Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting or host-managed compaction."
 					}
 				],
-				"description": "Target execution destination and mode for a scheduled task or idle harvest."
+				"description": "Target execution destination and mode for a scheduled task, harvest, or compact lifecycle."
 			},
 			"ScheduleTargetInput": {
 				"anyOf": [
@@ -7805,10 +7809,14 @@
 							},
 							"harvest": {
 								"type": "boolean",
-								"description": "True if this fork is an internal idle harvest task inspecting conversation history."
+								"description": "True if this fork is an internal harvest task inspecting conversation history (legacy idle harvest or pre-compact harvest)."
+							},
+							"compact": {
+								"type": "boolean",
+								"description": "True if this internal schedule runs the host-managed harvest-then-compact lifecycle for the chat."
 							}
 						},
-						"description": "Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting."
+						"description": "Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting or host-managed compaction."
 					}
 				],
 				"description": "Target execution destination and mode when creating a scheduled task."

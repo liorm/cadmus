@@ -723,7 +723,7 @@ export const ChatRecordSchema = Type.Object(
 		harvest: Type.Optional(
 			Type.Boolean({
 				description:
-					"Per-chat idle harvest switch. Omitted means on. Group-chat sessions default to off.",
+					"Per-chat harvest switch used by the host-managed harvest-before-compact lifecycle. Omitted means on. Group-chat sessions default to off.",
 			}),
 		),
 		groupStatus: Type.Optional(
@@ -986,19 +986,25 @@ export const ScheduleTargetSchema = Type.Union(
 				harvest: Type.Optional(
 					Type.Boolean({
 						description:
-							"True if this fork is an internal idle harvest task inspecting conversation history.",
+							"True if this fork is an internal harvest task inspecting conversation history (legacy idle harvest or pre-compact harvest).",
+					}),
+				),
+				compact: Type.Optional(
+					Type.Boolean({
+						description:
+							"True if this internal schedule runs the host-managed harvest-then-compact lifecycle for the chat.",
 					}),
 				),
 			},
 			{
 				description:
-					"Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting.",
+					"Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting or host-managed compaction.",
 			},
 		),
 	],
 	{
 		description:
-			"Target execution destination and mode for a scheduled task or idle harvest.",
+			"Target execution destination and mode for a scheduled task, harvest, or compact lifecycle.",
 	},
 );
 export type ScheduleTarget = Static<typeof ScheduleTargetSchema>;
@@ -1052,13 +1058,19 @@ export const ScheduleTargetInputSchema = Type.Union(
 				harvest: Type.Optional(
 					Type.Boolean({
 						description:
-							"True if this fork is an internal idle harvest task inspecting conversation history.",
+							"True if this fork is an internal harvest task inspecting conversation history (legacy idle harvest or pre-compact harvest).",
+					}),
+				),
+				compact: Type.Optional(
+					Type.Boolean({
+						description:
+							"True if this internal schedule runs the host-managed harvest-then-compact lifecycle for the chat.",
 					}),
 				),
 			},
 			{
 				description:
-					"Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting.",
+					"Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting or host-managed compaction.",
 			},
 		),
 	],

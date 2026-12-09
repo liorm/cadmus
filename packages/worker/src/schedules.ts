@@ -1,5 +1,6 @@
 import type { Context } from "@earendil-works/chord/context";
 import {
+	CompactionEntry,
 	type Conversation,
 	type ConversationId,
 	defineExtension,
@@ -7,9 +8,18 @@ import {
 	type EntryId,
 	UserEntry,
 } from "@earendil-works/pi-durable";
+import {
+	CADMUS_COMPACT_INSTRUCTIONS,
+	type CompactTriggerReason,
+	compactScheduleId,
+	contextSizeExceeded,
+	resolveCompactContextFraction,
+	resolveCompactIdleMs,
+} from "./compaction-lifecycle.js";
 import { type CadmusServices, requireCadmusServices } from "./context.js";
 import { nextCron } from "./cron.js";
 import type { CadmusExtensionDescriptor } from "./extensions/cadmus-tools.js";
+import { estimateViewContextTokens } from "./extensions/compaction.js";
 import {
 	attachUserTime,
 	identityNow,
@@ -23,7 +33,7 @@ import type { HarvestNote, ScheduleRecord } from "./protocol.js";
 export const HARVEST_TOOLS = ["read", "write", "edit", "delete"] as const;
 
 export const DEFAULT_HARVEST_PROMPT =
-	"[HARVEST] Review the conversation since the last harvest watermark. Extract durable facts, preferences, or reusable bot-specific skills and persist them using read, edit, write, or delete on /.cadmus/MEMORY.md and /.cadmus/skills/bot/<slug>/SKILL.md (with YAML frontmatter). Do not modify family skills (/.cadmus/skills/family/*) during harvest. If nothing durable was added, do not modify any files.";
+	"[HARVEST] Review the conversation since the last compaction (or harvest watermark). Extract durable facts, preferences, or reusable bot-specific skills and persist them using read, edit, write, or delete on /.cadmus/MEMORY.md and /.cadmus/skills/bot/<slug>/SKILL.md (with YAML frontmatter). Do not modify family skills (/.cadmus/skills/family/*) during harvest. If nothing durable was added, do not modify any files.";
 
 export type ScheduleCheckpoint =
 	| { phase: "wait"; nextRun?: number }
@@ -47,6 +57,8 @@ function running(checkpoint: ScheduleCheckpoint) {
 export function harvestScheduleId(chatKey: string): string {
 	return `harvest:${chatKey}`;
 }
+
+export { compactScheduleId };
 
 export const ScheduleTask = defineTask<
 	ScheduleTaskInput,
@@ -270,7 +282,15 @@ async function executeScheduleTarget(
 
 	if (target.mode === "fork") {
 		log.debug("schedule fork fire", { chat: target.chatKey });
-		if (target.harvest) {
+		if (target.compact) {
+			await executeCompactLifecycle(
+				services,
+				schedule,
+				target.chatKey,
+				fireTime,
+				context,
+			);
+		} else if (target.harvest) {
 			await executeHarvestFork(
 				services,
 				schedule,
@@ -368,6 +388,158 @@ async function executeStandardFork(
 	await child.waitForIdle(context);
 }
 
+async function lastCompactionEntryId(
+	conversation: Conversation,
+	context: Context,
+): Promise<number> {
+	let cursor: Parameters<Conversation["entries"]>[2];
+	let latest = 0;
+	for (;;) {
+		const page = await conversation.entries(
+			{ order: "descending" },
+			50,
+			cursor,
+			context,
+		);
+		for (const entry of page.items) {
+			if (CompactionEntry.is(entry)) {
+				const id = entry.id as unknown as number;
+				if (id > latest) latest = id;
+				// Newest-first: first compaction hit is the latest.
+				return latest;
+			}
+		}
+		if (page.next === undefined) return latest;
+		cursor = page.next;
+	}
+}
+
+/**
+ * Host-managed compact schedule fire: re-check size/idle, harvest since the
+ * last compaction outside CompactionTask, then Conversation.compact().
+ */
+async function executeCompactLifecycle(
+	services: CadmusServices,
+	schedule: ScheduleRecord,
+	chatKey: string,
+	fireTime: number,
+	context: Context,
+): Promise<void> {
+	const log = getLogger().child({
+		compact: chatKey,
+		chat: chatKey,
+		bot: schedule.botId,
+	});
+	const chat = services.familyStore.chats.getChat(chatKey);
+	if (!chat || chat.botId !== schedule.botId) {
+		log.warn("compact target chat missing or belongs to another bot", {
+			chat: chatKey,
+			chatBot: chat?.botId,
+		});
+		return;
+	}
+
+	const parent = await services.harness.conversation(
+		chat.conversationId as ConversationId,
+		context,
+	);
+	if (!parent) return;
+
+	const view = await parent.context(context);
+	const contextTokens = estimateViewContextTokens(view);
+	const contextWindow = services.getBotContextWindow(chat.botId);
+	const fraction = services.getCompactContextFraction();
+	const sizeExceeded = contextSizeExceeded(
+		contextTokens,
+		contextWindow,
+		fraction,
+	);
+
+	const reasonText = typeof schedule.text === "string" ? schedule.text : "";
+	const reasonMatch = /reason=(size|idle)/.exec(reasonText);
+	const armedReason = (reasonMatch?.[1] ?? "idle") as CompactTriggerReason;
+	const lastActivityMatch = /lastActivity=(\d+)/.exec(reasonText);
+	const lastActivityAt = lastActivityMatch
+		? Number(lastActivityMatch[1])
+		: undefined;
+	const idleMs = services.getCompactIdleMs();
+	const idleExceeded =
+		idleMs > 0 &&
+		lastActivityAt !== undefined &&
+		Number.isFinite(lastActivityAt) &&
+		fireTime - lastActivityAt >= idleMs;
+
+	// Force-fired idle schedules (tests / ops) may run before idleMs elapses;
+	// honor the armed reason so an explicit idle wake still compacts.
+	const shouldCompact =
+		sizeExceeded ||
+		idleExceeded ||
+		(armedReason === "idle" && idleMs > 0 && !sizeExceeded);
+	if (!shouldCompact) {
+		log.debug("compact skipped: thresholds not met", {
+			contextTokens,
+			contextWindow,
+			fraction,
+			sizeExceeded,
+			idleExceeded,
+			armedReason,
+		});
+		await services.armCompactSchedule(chatKey);
+		return;
+	}
+
+	const trigger: CompactTriggerReason = sizeExceeded ? "size" : "idle";
+	log.debug("compact lifecycle starting", {
+		trigger,
+		contextTokens,
+		contextWindow,
+		fireTime,
+	});
+
+	if (chat.harvest !== false) {
+		await executeHarvestFork(
+			services,
+			{
+				...schedule,
+				text: DEFAULT_HARVEST_PROMPT,
+				target: {
+					mode: "fork",
+					chatKey,
+					harvest: true,
+				},
+			},
+			chatKey,
+			undefined,
+			fireTime,
+			context,
+			{ sinceLastCompaction: true },
+		);
+	}
+
+	const taskId = await parent.compact(CADMUS_COMPACT_INSTRUCTIONS, context);
+	log.debug("compact admitted", { taskId: Number(taskId), trigger });
+	try {
+		const settled = await services.harness.waitForTask(taskId, context);
+		const outcome = settled.state.outcome as
+			| {
+					status?: string;
+					result?: { submissionId?: string | number };
+			  }
+			| undefined;
+		const submissionId = outcome?.result?.submissionId;
+		if (outcome?.status === "completed" && submissionId !== undefined) {
+			const submission = await services.harness.submission(
+				submissionId as never,
+				context,
+			);
+			await submission?.wait(context);
+		}
+	} catch (error) {
+		log.warn("compact wait failed", { error, trigger });
+	}
+	await services.armCompactSchedule(chatKey);
+}
+
 async function executeHarvestFork(
 	services: CadmusServices,
 	schedule: ScheduleRecord,
@@ -375,6 +547,7 @@ async function executeHarvestFork(
 	targetAt: number | undefined,
 	fireTime: number,
 	context: Context,
+	options?: { sinceLastCompaction?: boolean },
 ): Promise<void> {
 	const log = getLogger().child({
 		harvest: chatKey,
@@ -387,6 +560,7 @@ async function executeHarvestFork(
 		chat: chatKey,
 		at: targetAt,
 		fireTime,
+		sinceLastCompaction: options?.sinceLastCompaction === true,
 	});
 
 	const chat = services.familyStore.chats.getChat(chatKey);
@@ -409,10 +583,16 @@ async function executeHarvestFork(
 	const at = targetAt ?? latestEntryId;
 	if (at === undefined) return;
 
-	const watermark = services.familyStore.harvest.getWatermark(chatKey);
+	const storedWatermark = services.familyStore.harvest.getWatermark(chatKey);
+	const compactionFloor = options?.sinceLastCompaction
+		? await lastCompactionEntryId(parent, context)
+		: 0;
+	const watermark = Math.max(storedWatermark, compactionFloor);
 	if (watermark >= at) {
 		log.debug("harvest skipped: watermark already at or past entry", {
 			watermark,
+			storedWatermark,
+			compactionFloor,
 			at,
 		});
 		return;
