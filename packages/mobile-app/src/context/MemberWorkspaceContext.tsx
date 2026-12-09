@@ -510,6 +510,7 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 				return;
 			}
 			if (event.type === "turn.tool_call") {
+				const isAskQuestion = event.payload.toolName === "ask_question";
 				setChatStates((prev) => {
 					const current = prev[event.payload.chatKey];
 					return {
@@ -517,6 +518,7 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 						[event.payload.chatKey]: {
 							...current,
 							busy: true,
+							streamText: isAskQuestion ? "" : current?.streamText,
 							toolCallCount: (current?.toolCallCount ?? 0) + 1,
 							lastToolName: event.payload.toolName,
 							activeTool: {
@@ -527,6 +529,12 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 						},
 					};
 				});
+				if (
+					isAskQuestion &&
+					activeChatKeyRef.current === event.payload.chatKey
+				) {
+					void loadBotChat(event.payload.chatKey);
+				}
 				return;
 			}
 			if (event.type === "turn.tool_result") {
@@ -540,6 +548,7 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 						[event.payload.chatKey]: {
 							...current,
 							activeTool: clearActive ? undefined : current.activeTool,
+							streamText: clearActive ? "" : current.streamText,
 						},
 					};
 				});

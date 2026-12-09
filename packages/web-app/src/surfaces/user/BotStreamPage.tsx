@@ -22,6 +22,7 @@ import { ToolCallCard } from "@/components/ToolCallCard";
 import { useCadmus } from "@/context/CadmusContext";
 import { useAutoScroll } from "@/hooks/useAutoScroll";
 import { ASK_QUESTION_TOOL_NAME } from "@/lib/ask-question";
+import { resolveAdminLiveChrome } from "@/lib/awaiting-ask-question";
 import { countTurnsSincePreviousBoundary } from "@/lib/compaction-stream";
 import {
 	formatDurationMs,
@@ -105,9 +106,24 @@ export function BotStreamPage({ botId }: { botId: string }) {
 		compactingChats[chatKey] || live?.status?.compaction?.active,
 	);
 
+	const liveChrome = useMemo(
+		() =>
+			resolveAdminLiveChrome({
+				busy: live?.busy,
+				activeToolName: live?.activeTool?.toolName,
+				activeToolCallId: live?.activeTool?.toolCallId,
+				activeToolArgs: live?.activeTool?.args,
+				streamText: live?.streamText,
+				messages,
+			}),
+		[live, messages],
+	);
+	const { showLiveWorking, awaitingAsk, pendingStreamText, liveAsk } =
+		liveChrome;
+
 	const { scrollRef, handleScroll, scrollToBottom } = useAutoScroll({
 		chatKey,
-		streamingActive: Boolean(live?.busy),
+		streamingActive: showLiveWorking,
 	});
 	const bottomSentinelRef = useRef<HTMLDivElement>(null);
 	const [scrolledUp, setScrolledUp] = useState(false);
@@ -150,8 +166,16 @@ export function BotStreamPage({ botId }: { botId: string }) {
 	const segments = useMemo(() => buildStreamSegments(messages), [messages]);
 
 	const { renderedSegments, trailingLiveTools } = useMemo(
-		() => buildRenderedSegments(messages, segments, live),
-		[live, messages, segments],
+		() =>
+			buildRenderedSegments(
+				messages,
+				segments,
+				// While ask_question is parked, treat the turn as settled for
+				// segment layout so tools flush onto the greeting instead of a
+				// trailing live bubble.
+				showLiveWorking ? live : { ...live, busy: false },
+			),
+		[live, messages, segments, showLiveWorking],
 	);
 
 	function toggleBoundary(key: string) {
@@ -297,7 +321,9 @@ export function BotStreamPage({ botId }: { botId: string }) {
 							</div>
 						) : null}
 
-						{renderedSegments.length === 0 && !live?.busy ? (
+						{renderedSegments.length === 0 &&
+						!showLiveWorking &&
+						!awaitingAsk ? (
 							<div className="my-12 rounded-xl border border-dashed border-border bg-surface/40 p-6 text-left">
 								<div className="mb-3 flex items-center gap-3">
 									<BotBadge bot={bot} className="size-9 shrink-0" />
@@ -545,6 +571,7 @@ export function BotStreamPage({ botId }: { botId: string }) {
 												</button>
 											) : null}
 										</div>
+										<Markdown source={item.message.text} />
 										{attachedTools && attachedTools.length > 0
 											? (() => {
 													const askCalls = attachedTools.filter(
@@ -556,7 +583,7 @@ export function BotStreamPage({ botId }: { botId: string }) {
 													return (
 														<>
 															{askCalls.map((call) => (
-																<div key={call.id} className="mb-2.5">
+																<div key={call.id} className="mt-2.5">
 																	<ToolCallCard
 																		call={call}
 																		bots={bots}
@@ -572,7 +599,7 @@ export function BotStreamPage({ botId }: { botId: string }) {
 																</div>
 															))}
 															{otherCalls.length > 0 && toolsOpen ? (
-																<div className="mb-2.5 rounded-lg bg-surface-raised/50 px-1 py-0.5">
+																<div className="mt-2.5 rounded-lg bg-surface-raised/50 px-1 py-0.5">
 																	{otherCalls.map((call) => (
 																		<ToolCallCard
 																			key={call.id}
@@ -590,21 +617,53 @@ export function BotStreamPage({ botId }: { botId: string }) {
 													);
 												})()
 											: null}
-										<Markdown source={item.message.text} />
 									</div>
 								</div>
 							);
 						})}
 
-						{live?.busy ? (
+						{pendingStreamText ? (
 							<div className="flex flex-col items-start">
+								<div className="min-w-0 max-w-[min(70ch,85%)] rounded-xl border border-border bg-surface px-4 py-2.5 text-[15px] leading-relaxed text-text">
+									<div className="mb-1.5 flex min-h-6 items-center gap-2 text-[11px] text-text-muted">
+										<span className="font-medium text-text/80">{bot.name}</span>
+									</div>
+									<Markdown source={pendingStreamText} />
+								</div>
+							</div>
+						) : null}
+
+						{awaitingAsk &&
+						liveAsk &&
+						!messages.some((m) =>
+							m.toolCalls?.some((c) => c.id === liveAsk.toolCallId),
+						) ? (
+							<div className="flex w-full flex-col items-start gap-1.5">
+								<div className="w-full max-w-[min(70ch,85%)]">
+									<AskQuestionCard
+										toolCallId={liveAsk.toolCallId}
+										args={liveAsk.args}
+										submitting={askSubmittingId === liveAsk.toolCallId}
+										onSubmit={(answer) =>
+											answerAskQuestion(liveAsk.toolCallId, answer)
+										}
+									/>
+								</div>
+							</div>
+						) : null}
+
+						{showLiveWorking ? (
+							<div
+								className="flex flex-col items-start"
+								data-testid="admin-live-working"
+							>
 								<div className="min-w-0 max-w-[min(70ch,85%)] rounded-xl border border-border bg-surface px-4 py-2.5 text-[15px] leading-relaxed text-text">
 									<div className="mb-1.5 flex min-h-6 items-center gap-2 text-[11px] text-text-muted">
 										<span className="font-medium text-text/80">{bot.name}</span>
 										<span className="inline-flex items-center gap-1.5">
 											<span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
 											<span>
-												{live.activeTool
+												{live?.activeTool
 													? `Running ${live.activeTool.toolName}…`
 													: "Thinking…"}
 											</span>
@@ -629,7 +688,7 @@ export function BotStreamPage({ botId }: { botId: string }) {
 											<span>Stop</span>
 										</button>
 									</div>
-									{trailingLiveTools.length > 0 || live.activeTool ? (
+									{trailingLiveTools.length > 0 || live?.activeTool ? (
 										<div className="mb-2.5 space-y-1.5">
 											{trailingLiveTools.map((call) => (
 												<ToolCallCard
@@ -644,42 +703,27 @@ export function BotStreamPage({ botId }: { botId: string }) {
 													}
 												/>
 											))}
-											{live.activeTool &&
+											{live?.activeTool &&
+											live.activeTool.toolName !== ASK_QUESTION_TOOL_NAME &&
 											!trailingLiveTools.some(
 												(c) => c.id === live.activeTool?.toolCallId,
 											) ? (
-												live.activeTool.toolName === ASK_QUESTION_TOOL_NAME ? (
-													<AskQuestionCard
-														toolCallId={live.activeTool.toolCallId}
-														args={live.activeTool.args}
-														submitting={
-															askSubmittingId === live.activeTool.toolCallId
-														}
-														onSubmit={(answer) =>
-															answerAskQuestion(
-																live.activeTool!.toolCallId,
-																answer,
-															)
-														}
+												<div className="flex items-center gap-2 px-2 py-1 text-xs text-text-muted">
+													<span
+														className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent"
+														aria-hidden="true"
 													/>
-												) : (
-													<div className="flex items-center gap-2 px-2 py-1 text-xs text-text-muted">
-														<span
-															className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent"
-															aria-hidden="true"
-														/>
-														<span className="font-mono font-medium text-text">
-															{live.activeTool.toolName}
-														</span>
-														<span className="text-[11px]">running…</span>
-													</div>
-												)
+													<span className="font-mono font-medium text-text">
+														{live.activeTool.toolName}
+													</span>
+													<span className="text-[11px]">running…</span>
+												</div>
 											) : null}
 										</div>
 									) : null}
-									{live.streamText ? (
+									{live?.streamText ? (
 										<Markdown source={live.streamText} />
-									) : trailingLiveTools.length === 0 && !live.activeTool ? (
+									) : trailingLiveTools.length === 0 && !live?.activeTool ? (
 										<span
 											className="inline-block h-4 w-1.5 animate-pulse rounded-sm bg-text-muted/60 align-middle"
 											aria-hidden="true"
