@@ -573,6 +573,11 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 				if (activeChatKeyRef.current === event.payload.chatKey) {
 					void loadBotChat(event.payload.chatKey);
 				}
+				void refreshDirectory();
+				return;
+			}
+			if (event.type === "bot.changed") {
+				void refreshDirectory();
 				return;
 			}
 			if (event.type === "bot.message") {
@@ -582,7 +587,7 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 				});
 			}
 		});
-	}, [client, loadBotChat, patchState]);
+	}, [client, loadBotChat, patchState, refreshDirectory]);
 
 	const setLastBotId = useCallback(
 		(botId: string | undefined) => {

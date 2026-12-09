@@ -22,14 +22,13 @@ import { WorkingStatus } from "@/components/WorkingStatus";
 import { useConnectionStatus } from "@/context/ConnectionStatusContext";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
 import { ASK_QUESTION_TOOL_NAME } from "@/lib/ask-question";
-import { botHue, formatMessageTime } from "@/lib/bot-colors";
+import { botHue } from "@/lib/bot-colors";
 import { cn } from "@/lib/cn";
 import {
 	clearComposerDraft,
 	readComposerDraft,
 	writeComposerDraft,
 } from "@/lib/composer-draft";
-import { imagesFromMessage, type MessageImage } from "@/lib/message-images";
 import { shouldSubmitOnEnter } from "@/lib/mobile-ux";
 import {
 	cacheLastStream,
@@ -43,6 +42,11 @@ import {
 	streamBubbleClass,
 	streamRowGapClass,
 } from "@/lib/stream-bubbles";
+import {
+	buildChronologicalStreamItems,
+	type StreamBubble,
+	type StreamItem,
+} from "@/lib/stream-items";
 import { useStreamScroll } from "@/lib/use-stream-scroll";
 
 const MAX_COMPOSER_HEIGHT_PX = 128;
@@ -109,75 +113,56 @@ export function StreamView({
 		[botId, offline],
 	);
 
-	type Bubble = {
-		id: string;
-		role: "user" | "assistant";
-		body: string;
-		at: string;
-		images: MessageImage[];
-	};
+	const liveAsk =
+		!offline && state?.activeTool?.toolName === ASK_QUESTION_TOOL_NAME
+			? state.activeTool
+			: undefined;
 
-	const visibleMessages = useMemo((): Bubble[] => {
+	const streamItems = useMemo((): StreamItem[] => {
 		if (offline) {
 			return cachedMessages
 				.filter((m) => m.role === "user" || m.role === "assistant")
 				.map((m) => ({
-					id: m.id,
-					role: m.role as "user" | "assistant",
-					body: m.body,
-					at: m.at ?? "",
-					images: [],
+					kind: "bubble" as const,
+					bubble: {
+						id: m.id,
+						role: m.role as "user" | "assistant",
+						body: m.body,
+						at: m.at ?? "",
+						images: [],
+					},
 				}));
 		}
 		if (activeChat.chatKey !== chatKey) {
 			const pending = state?.pendingUser;
 			if (!pending) return [];
-			return [
-				{
-					id: pending.id,
-					role: "user",
-					body: pending.text,
-					at: formatMessageTime(pending.at),
-					images: [],
-				},
-			];
-		}
-		const rows: Bubble[] = [];
-		for (const m of activeChat.messages) {
-			if (m.role !== "user" && m.role !== "assistant") continue;
-			if (!m.visibleToUser) continue;
-			const images = imagesFromMessage(m);
-			if (!m.text.trim() && images.length === 0) continue;
-			rows.push({
-				id: String(m.id),
-				role: m.role,
-				body: m.text,
-				at: formatMessageTime(m.timestamp),
-				images,
+			return buildChronologicalStreamItems({
+				messages: [],
+				pendingUser: pending,
 			});
 		}
-		const pending = state?.pendingUser;
-		if (pending) {
-			const already =
-				rows.some((r) => r.id === pending.id) ||
-				rows.some(
-					(r) =>
-						r.role === "user" &&
-						r.body === pending.text &&
-						r === rows[rows.length - 1],
-				);
-			if (!already) {
-				rows.push({
-					id: pending.id,
-					role: "user",
-					body: pending.text,
-					at: formatMessageTime(pending.at),
-					images: [],
-				});
-			}
-		}
-		return rows;
-	}, [activeChat, cachedMessages, chatKey, offline, state?.pendingUser]);
+		return buildChronologicalStreamItems({
+			messages: activeChat.messages,
+			pendingUser: state?.pendingUser,
+			liveAsk,
+		});
+	}, [
+		activeChat,
+		cachedMessages,
+		chatKey,
+		liveAsk,
+		offline,
+		state?.pendingUser,
+	]);
+
+	const visibleMessages = useMemo((): StreamBubble[] => {
+		return streamItems
+			.filter(
+				(item): item is { kind: "bubble"; bubble: StreamBubble } =>
+					item.kind === "bubble",
+			)
+			.map((item) => item.bubble);
+	}, [streamItems]);
 
 	useEffect(() => {
 		setDraftMsg(readComposerDraft(botId));
@@ -209,34 +194,6 @@ export function StreamView({
 	const streamText = showWorking ? (state?.streamText ?? "") : "";
 	const toolCallCount = showWorking ? (state?.toolCallCount ?? 0) : 0;
 	const lastToolName = showWorking ? state?.lastToolName : undefined;
-	const liveAsk =
-		!offline && state?.activeTool?.toolName === ASK_QUESTION_TOOL_NAME
-			? state.activeTool
-			: undefined;
-
-	const transcriptAsks = useMemo(() => {
-		if (offline || activeChat.chatKey !== chatKey) return [];
-		const rows: Array<{
-			toolCallId: string;
-			args: unknown;
-			resultContent?: string;
-		}> = [];
-		for (const m of activeChat.messages) {
-			if (m.role !== "assistant" || !m.toolCalls) continue;
-			for (const call of m.toolCalls) {
-				if (call.name !== ASK_QUESTION_TOOL_NAME) continue;
-				rows.push({
-					toolCallId: call.id,
-					args: call.arguments,
-					resultContent:
-						typeof call.result?.content === "string"
-							? call.result.content
-							: undefined,
-				});
-			}
-		}
-		return rows;
-	}, [activeChat, chatKey, offline]);
 
 	const answerAskQuestion = useCallback(
 		async (toolCallId: string, answer: AskQuestionAnswer) => {
@@ -259,16 +216,21 @@ export function StreamView({
 	);
 
 	const contentSig = useMemo(() => {
-		const last = visibleMessages.at(-1);
+		const last = streamItems.at(-1);
+		const lastKey =
+			last?.kind === "bubble"
+				? `${last.bubble.id}:${last.bubble.body.length}`
+				: last?.kind === "ask"
+					? `ask:${last.ask.toolCallId}:${last.ask.resultContent?.length ?? 0}`
+					: "";
 		return [
 			chatKey,
-			visibleMessages.length,
-			last?.id ?? "",
-			last?.body.length ?? 0,
+			streamItems.length,
+			lastKey,
 			showWorking ? 1 : 0,
 			streamText.length,
 		].join("|");
-	}, [chatKey, showWorking, streamText.length, visibleMessages]);
+	}, [chatKey, showWorking, streamItems, streamText.length]);
 
 	useLayoutEffect(() => {
 		if (contentSig === contentSigRef.current) return;
@@ -391,102 +353,84 @@ export function StreamView({
 						onScroll={onStreamScroll}
 						className="no-scrollbar scroll-pane h-full overflow-y-auto px-3 py-4 md:px-6 lg:px-8"
 					>
-						{visibleMessages.map((msg, index) => {
-							const mine = msg.role === "user";
-							const { grouped, showTime } = bubbleLayout[index] ?? {
-								grouped: false,
-								showTime: Boolean(msg.at),
-							};
-							return (
-								<div
-									key={msg.id}
-									className={cn(
-										"flex",
-										mine ? "justify-end" : "justify-start",
-										streamRowGapClass(index, grouped),
-									)}
-								>
-									<div className={streamBubbleClass(msg.role, grouped)}>
-										{msg.body.trim() ? (
-											<Markdown
-												source={msg.body}
-												variant={mine ? "onAccent" : "default"}
-											/>
-										) : null}
-										{msg.images.length > 0 ? (
-											<div className="cadmus-md-media">
-												{msg.images.map((image) => (
-													<img
-														key={image.src}
-														src={image.src}
-														alt={image.alt ?? ""}
-														className="cadmus-md-img"
-														loading="lazy"
-														decoding="async"
-													/>
-												))}
+						{(() => {
+							let bubbleIndex = 0;
+							return streamItems.map((item, index) => {
+								if (item.kind === "ask") {
+									const ask = item.ask;
+									return (
+										<div
+											key={`ask-${ask.toolCallId}`}
+											className={cn(
+												"flex justify-start",
+												streamRowGapClass(index, false),
+											)}
+										>
+											<div className="w-full max-w-[min(36rem,100%)]">
+												<AskQuestionCard
+													toolCallId={ask.toolCallId}
+													args={ask.args}
+													resultContent={ask.resultContent}
+													readOnly={Boolean(ask.resultContent)}
+													submitting={askSubmittingId === ask.toolCallId}
+													onSubmit={
+														ask.resultContent
+															? undefined
+															: (answer) =>
+																	answerAskQuestion(ask.toolCallId, answer)
+													}
+												/>
 											</div>
-										) : null}
-										{showTime ? (
-											<div className="stream-bubble-time">{msg.at}</div>
-										) : null}
+										</div>
+									);
+								}
+								const msg = item.bubble;
+								const mine = msg.role === "user";
+								const layout = bubbleLayout[bubbleIndex] ?? {
+									grouped: false,
+									showTime: Boolean(msg.at),
+								};
+								bubbleIndex += 1;
+								return (
+									<div
+										key={msg.id}
+										className={cn(
+											"flex",
+											mine ? "justify-end" : "justify-start",
+											streamRowGapClass(index, layout.grouped),
+										)}
+									>
+										<div
+											className={streamBubbleClass(msg.role, layout.grouped)}
+										>
+											{msg.body.trim() ? (
+												<Markdown
+													source={msg.body}
+													variant={mine ? "onAccent" : "default"}
+												/>
+											) : null}
+											{msg.images.length > 0 ? (
+												<div className="cadmus-md-media">
+													{msg.images.map((image) => (
+														<img
+															key={image.src}
+															src={image.src}
+															alt={image.alt ?? ""}
+															className="cadmus-md-img"
+															loading="lazy"
+															decoding="async"
+														/>
+													))}
+												</div>
+											) : null}
+											{layout.showTime ? (
+												<div className="stream-bubble-time">{msg.at}</div>
+											) : null}
+										</div>
 									</div>
-								</div>
-							);
-						})}
-						{transcriptAsks.map((ask) => {
-							if (
-								liveAsk &&
-								ask.toolCallId === liveAsk.toolCallId &&
-								!ask.resultContent
-							) {
-								return null;
-							}
-							return (
-								<div
-									key={`ask-${ask.toolCallId}`}
-									className={cn(
-										"flex justify-start",
-										streamRowGapClass(visibleMessages.length, true),
-									)}
-								>
-									<div className="w-full max-w-[min(36rem,100%)]">
-										<AskQuestionCard
-											toolCallId={ask.toolCallId}
-											args={ask.args}
-											resultContent={ask.resultContent}
-											readOnly={Boolean(ask.resultContent)}
-											submitting={askSubmittingId === ask.toolCallId}
-											onSubmit={
-												ask.resultContent
-													? undefined
-													: (answer) =>
-															answerAskQuestion(ask.toolCallId, answer)
-											}
-										/>
-									</div>
-								</div>
-							);
-						})}
-						{liveAsk ? (
-							<div
-								className={cn(
-									"flex justify-start",
-									streamRowGapClass(visibleMessages.length, true),
-								)}
-							>
-								<div className="w-full max-w-[min(36rem,100%)]">
-									<AskQuestionCard
-										toolCallId={liveAsk.toolCallId}
-										args={liveAsk.args}
-										submitting={askSubmittingId === liveAsk.toolCallId}
-										onSubmit={(answer) =>
-											answerAskQuestion(liveAsk.toolCallId, answer)
-										}
-									/>
-								</div>
-							</div>
-						) : null}
+								);
+							});
+						})()}
 						{showWorking &&
 						!(
 							liveAsk &&
@@ -496,7 +440,7 @@ export function StreamView({
 							<div
 								className={cn(
 									"flex justify-start",
-									streamRowGapClass(visibleMessages.length, workingGrouped),
+									streamRowGapClass(streamItems.length, workingGrouped),
 								)}
 							>
 								<WorkingStatus

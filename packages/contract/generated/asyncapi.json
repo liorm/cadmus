@@ -1715,6 +1715,56 @@
 				"grant": "tokens.self",
 				"description": "Return the authenticated principal (credential kind, user, account and role) that the server resolved for this request."
 			},
+			"BotChangedEvent": {
+				"type": "object",
+				"required": ["type", "payload"],
+				"properties": {
+					"type": {
+						"type": "string",
+						"const": "bot.changed",
+						"description": "Event type identifier for bot catalog mutations."
+					},
+					"payload": {
+						"type": "object",
+						"required": ["action", "botId", "when"],
+						"properties": {
+							"action": {
+								"anyOf": [
+									{
+										"type": "string",
+										"const": "created",
+										"description": "A bot was added to the family."
+									},
+									{
+										"type": "string",
+										"const": "updated",
+										"description": "An existing bot's configuration changed."
+									},
+									{
+										"type": "string",
+										"const": "deleted",
+										"description": "A bot was removed from the family."
+									}
+								],
+								"description": "Which catalog mutation occurred."
+							},
+							"botId": {
+								"type": "string",
+								"description": "Identifier / slug of the affected bot."
+							},
+							"when": {
+								"type": "number",
+								"description": "Epoch timestamp in milliseconds when the mutation occurred."
+							},
+							"bot": {
+								"$ref": "#/components/schemas/BotRecord"
+							}
+						},
+						"description": "Bot catalog change payload."
+					}
+				},
+				"description": "Broadcast event emitted when a bot is created, updated, or deleted in the family."
+			},
 			"BotCreateCommand": {
 				"type": "object",
 				"required": ["id", "type", "payload"],
@@ -1977,6 +2027,66 @@
 				"maxProperties": 32,
 				"additionalProperties": false,
 				"description": "Metadata patch. A string value sets or overwrites the key; `null` deletes it; omitted keys are unchanged."
+			},
+			"BotRecord": {
+				"type": "object",
+				"required": [
+					"id",
+					"name",
+					"model",
+					"thinking",
+					"timezone",
+					"rootConversationId",
+					"primaryChatKey",
+					"createdAt"
+				],
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "Unique identifier / slug of the bot within the family (e.g. 'assistant', 'researcher')."
+					},
+					"name": {
+						"type": "string",
+						"description": "Human-readable display name of the bot."
+					},
+					"model": {
+						"type": "string",
+						"description": "Default model identifier string used for bot turns (e.g. 'anthropic/claude-3-7-sonnet')."
+					},
+					"thinking": {
+						"$ref": "#/components/schemas/ThinkingLevel"
+					},
+					"tools": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Allowlist of tool names. Omitted means all catalog tools (including file and bash tools; bash requires an active workspace environment at runtime). An empty array allows no gated tools."
+					},
+					"timezone": {
+						"type": "string",
+						"description": "IANA timezone identifier for cron schedules and time context (e.g. 'UTC')."
+					},
+					"rootConversationId": {
+						"type": "number",
+						"description": "Internal numeric ID of the primary root conversation associated with the bot."
+					},
+					"primaryChatKey": {
+						"type": "string",
+						"description": "Primary continuous direct chat routing key (\"bot:<botId>\")."
+					},
+					"createdAt": {
+						"type": "number",
+						"description": "Epoch timestamp in milliseconds when the bot was created."
+					},
+					"toolsEnv": {
+						"$ref": "#/components/schemas/ToolsEnvSetting"
+					},
+					"metadata": {
+						"$ref": "#/components/schemas/BotMetadata"
+					}
+				},
+				"description": "Bot persona configuration defining default model, thinking budget, tool access, timezone, and optional client metadata."
 			},
 			"BotUpdateCommand": {
 				"type": "object",
@@ -4036,6 +4146,9 @@
 					},
 					{
 						"$ref": "#/components/schemas/BotMessageEvent"
+					},
+					{
+						"$ref": "#/components/schemas/BotChangedEvent"
 					},
 					{
 						"$ref": "#/components/schemas/AccountEvent"
