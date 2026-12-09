@@ -1496,7 +1496,7 @@ export const TranscriptMessageViewSchema = Type.Object({
 	entryKind: Type.Optional(
 		Type.String({
 			description:
-				"Underlying durable entry kind (e.g. pi.user, pi.assistant, pi.toolResult, pi.compaction, pi.system, pi.reset).",
+				"Underlying durable entry kind (e.g. pi.user, pi.assistant, pi.tool-result, pi.compaction, pi.system, pi.reset).",
 		}),
 	),
 	visibleToUser: Type.Boolean({
@@ -1585,7 +1585,7 @@ export const RawTranscriptEntrySchema = Type.Object({
 	}),
 	kind: Type.String({
 		description:
-			"Entry kind discriminator (e.g. 'user', 'assistant', 'system', 'toolResult', 'reset', 'compaction').",
+			"Durable entry kind discriminator (e.g. pi.user, pi.assistant, pi.system, pi.tool-result, pi.reset, pi.compaction).",
 	}),
 	model: Type.Optional(
 		Type.Array(Type.Unknown(), {

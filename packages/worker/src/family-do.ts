@@ -3756,9 +3756,11 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		);
 		const ctxView = conv ? await conv.context(context) : undefined;
 		const entryCount = ctxView ? ctxView.entries.length : 0;
-		const totalEntryCount = conv
+		const entryTotals = conv
 			? await this.countConversationEntries(conv, context)
-			: 0;
+			: { total: 0, compactionCount: 0 };
+		const totalEntryCount = entryTotals.total;
+		const compactionCount = entryTotals.compactionCount;
 		const contextTokens = ctxView ? estimateViewContextTokens(ctxView) : 0;
 		const modelRef = parseModelRef(bot.model);
 		const modelInfo =
@@ -3849,6 +3851,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			busy: isChatLiveBusy(live),
 			entryCount,
 			totalEntryCount,
+			compactionCount,
 			compaction,
 			harvestWatermark: watermark,
 			nextWakeAt,
@@ -5486,8 +5489,9 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 	private async countConversationEntries(
 		conv: Conversation,
 		context: Context,
-	): Promise<number> {
+	): Promise<{ total: number; compactionCount: number }> {
 		let total = 0;
+		let compactionCount = 0;
 		let cursor: Cursor | undefined;
 		for (;;) {
 			const page = await conv.entries(
@@ -5497,7 +5501,10 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 				context,
 			);
 			total += page.items.length;
-			if (page.next === undefined) return total;
+			for (const entry of page.items) {
+				if (CompactionEntry.is(entry)) compactionCount += 1;
+			}
+			if (page.next === undefined) return { total, compactionCount };
 			cursor = page.next;
 		}
 	}

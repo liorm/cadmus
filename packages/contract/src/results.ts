@@ -1073,6 +1073,11 @@ export const ChatStatusRecordSchema = Type.Object(
 			description:
 				"Total number of durable transcript entries across all compactions.",
 		}),
+		compactionCount: Type.Number({
+			description:
+				"Number of durable pi.compaction summary entries in the conversation transcript.",
+			minimum: 0,
+		}),
 		compaction: ChatStatusCompactionSchema,
 		harvestWatermark: Type.Number({
 			description:

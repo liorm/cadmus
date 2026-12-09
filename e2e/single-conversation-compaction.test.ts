@@ -202,6 +202,7 @@ describe("Single-conversation bots, continuous history & automatic compaction (I
 				status: {
 					entryCount: number;
 					totalEntryCount: number;
+					compactionCount: number;
 					compaction: {
 						active: boolean;
 						headEntryId?: number;
@@ -223,10 +224,13 @@ describe("Single-conversation bots, continuous history & automatic compaction (I
 			expect(compaction?.headEntryId).toBeDefined();
 			expect(compaction?.firstKeptEntryId).toBeDefined();
 			expect(compaction?.contextWindow).toBe(128_000);
+			expect(typeof compaction?.contextTokens).toBe("number");
+			expect(compaction?.contextTokens).toBeGreaterThan(0);
 			expect(compaction?.policy.enabled).toBe(true);
 			expect(st.frame.result?.status.totalEntryCount).toBeGreaterThanOrEqual(
 				st.frame.result?.status.entryCount ?? 0,
 			);
+			expect(st.frame.result?.status.compactionCount).toBeGreaterThanOrEqual(1);
 
 			// Continuous full transcript includes compaction divider & compacted user turns (visibleToModel=false).
 			const full = await sendRpc<{
@@ -292,14 +296,29 @@ describe("Single-conversation bots, continuous history & automatic compaction (I
 				expect(page1Ids.has(msg.id)).toBe(false);
 			}
 
-			// raw: true returns entries.
-			const withRaw = await sendRpc<{ entries?: unknown[] }>(
-				"chat.get",
-				{ chatKey: "bot:longmem", raw: true, limit: 20 },
-				scope,
-			);
+			// raw: true returns entries, including compaction and any system deltas.
+			const withRaw = await sendRpc<{
+				entries?: Array<{
+					id: number;
+					kind: string;
+					model?: unknown[];
+					data?: unknown;
+					head?: number;
+				}>;
+			}>("chat.get", { chatKey: "bot:longmem", raw: true, limit: 100 }, scope);
 			expect(Array.isArray(withRaw.frame.result?.entries)).toBe(true);
-			expect((withRaw.frame.result?.entries ?? []).length).toBeGreaterThan(0);
+			const rawEntries = withRaw.frame.result?.entries ?? [];
+			expect(rawEntries.length).toBeGreaterThan(0);
+			const rawCompaction = rawEntries.find((e) => e.kind === "pi.compaction");
+			expect(rawCompaction).toBeDefined();
+			expect(rawCompaction?.head).toBe(compaction?.firstKeptEntryId);
+			expect(
+				(rawCompaction?.data as { reason?: string } | undefined)?.reason,
+			).toBeTruthy();
+			expect(Array.isArray(rawCompaction?.model)).toBe(true);
+			const rawKinds = new Set(rawEntries.map((e) => e.kind));
+			expect(rawKinds.has("pi.user")).toBe(true);
+			expect(rawKinds.has("pi.assistant")).toBe(true);
 
 			// chat.reset adds reset divider, marks prior entries visibleToModel=false, keeps user history, resets echo count.
 			const resetRes = await sendRpc(

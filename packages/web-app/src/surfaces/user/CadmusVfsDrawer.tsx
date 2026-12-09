@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ConfigPanel } from "@/components/ConfigPanel";
+import { ContextUsageMeter } from "@/components/ContextUsageMeter";
 import { AddEntityDialog } from "@/components/chrome/AddEntityDialog";
 import { HarvestView } from "@/components/HarvestView";
 import { MarkdownFileView } from "@/components/MarkdownFileView";
@@ -50,17 +51,21 @@ export function CadmusVfsDrawer({
 	open,
 	onClose,
 	bot,
+	chatKey,
 	entries,
 	notes,
 }: {
 	open: boolean;
 	onClose: () => void;
 	bot: BotRecord;
+	chatKey: string;
 	entries: RawTranscriptEntry[];
 	notes: HarvestNote[];
 }) {
 	const navigate = useNavigate();
-	const { client, refreshDirectory } = useCadmus();
+	const { client, refreshDirectory, chatStates, refreshChatStatus } =
+		useCadmus();
+	const chatStatus = chatStates[chatKey]?.status;
 	const [tab, setTab] = useState<VfsTab>("soul");
 	const [skillPaths, setSkillPaths] = useState<string[]>([]);
 	const [selectedSkillPath, setSelectedSkillPath] = useState<string | null>(
@@ -146,6 +151,11 @@ export function CadmusVfsDrawer({
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [open, onClose]);
 
+	useEffect(() => {
+		if (!open || !chatKey) return;
+		void refreshChatStatus(chatKey);
+	}, [open, chatKey, refreshChatStatus]);
+
 	if (!open) return null;
 
 	async function handleCreateSkill(e: React.FormEvent) {
@@ -199,6 +209,10 @@ export function CadmusVfsDrawer({
 						<X className="h-4 w-4" />
 					</button>
 				</header>
+
+				<div className="border-b border-border px-3 py-2">
+					<ContextUsageMeter status={chatStatus} />
+				</div>
 
 				<div
 					role="tablist"

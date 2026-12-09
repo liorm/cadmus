@@ -787,6 +787,7 @@ export function BotStreamPage({ botId }: { botId: string }) {
 				open={vfsOpen}
 				onClose={() => setVfsOpen(false)}
 				bot={bot}
+				chatKey={chatKey}
 				entries={entries}
 				notes={notes}
 			/>
