@@ -18,6 +18,9 @@ export default defineConfig({
 		isolate: false,
 		fileParallelism: true,
 		maxWorkers: 2,
+		// Workerd e2e under coverage + maxWorkers:2 often exceeds Vitest's 5s
+		// default on GitHub runners; keep a generous floor for heavy tools-env cases.
+		testTimeout: 20_000,
 		globalSetup: ["./tests/global-setup.ts"],
 		include: [
 			"e2e/**/*.test.ts",
