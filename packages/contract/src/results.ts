@@ -1226,6 +1226,43 @@ export type TurnInterruptResult = Static<typeof TurnInterruptResultSchema>;
 export type TurnAbortResult = TurnInterruptResult;
 
 /**
+ * Result returned by ask_question.answer confirming the answer was delivered.
+ */
+export const AskQuestionAnswerResultSchema = Type.Object(
+	{
+		ok: Type.Literal(true, {
+			description: "Always true when the answer was accepted and delivered.",
+		}),
+		chatKey: Type.String({
+			description: "Chat session routing key that owned the tool call.",
+		}),
+		toolCallId: Type.String({
+			description: "Tool call id that was completed.",
+		}),
+		answer: Type.Object(
+			{
+				selected: Type.Array(Type.String(), {
+					description: "Selected option ids that were delivered.",
+				}),
+				other: Type.Optional(
+					Type.String({
+						description: "Free-text other answer, when provided.",
+					}),
+				),
+			},
+			{ description: "Normalized answer delivered to the tool." },
+		),
+	},
+	{
+		description:
+			"Result payload returned by ask_question.answer confirming delivery.",
+	},
+);
+export type AskQuestionAnswerResult = Static<
+	typeof AskQuestionAnswerResultSchema
+>;
+
+/**
  * Summary metadata for a single virtual file (/.cadmus/SOUL.md, /.cadmus/MEMORY.md, /.cadmus/skills/bot/<slug>/SKILL.md, or /.cadmus/skills/family/<slug>/SKILL.md).
  */
 export const FileListItemSchema = Type.Object(

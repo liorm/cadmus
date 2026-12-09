@@ -1928,6 +1928,58 @@ export const TurnAbortCommandSchema = Type.Object(
 export type TurnAbortCommand = Static<typeof TurnAbortCommandSchema>;
 
 /**
+ * Command to answer a parked `ask_question` tool call with selected options
+ * and/or free-text "other".
+ */
+export const AskQuestionAnswerCommandSchema = Type.Object(
+	{
+		id: Type.String({
+			minLength: 1,
+			description:
+				"Non-empty unique correlation identifier for this command request.",
+		}),
+		type: Type.Literal("ask_question.answer", {
+			description: "Command type identifier.",
+		}),
+		payload: Type.Object(
+			{
+				chatKey: Type.String({
+					minLength: 1,
+					description: "Chat session routing key that owns the tool call.",
+				}),
+				toolCallId: Type.String({
+					minLength: 1,
+					description:
+						"Tool call id from the matching turn.tool_call / transcript toolCalls entry.",
+				}),
+				selected: Type.Array(Type.String({ minLength: 1 }), {
+					description:
+						"Selected option ids. Empty when answering with only free-text other.",
+				}),
+				other: Type.Optional(
+					Type.String({
+						description:
+							"Optional free-text answer that is not one of the listed options.",
+					}),
+				),
+			},
+			{
+				description:
+					"Answer payload for a parked ask_question tool. At least one of selected (non-empty) or other (non-empty after trim) is required.",
+			},
+		),
+	},
+	{
+		grant: "chat.use",
+		description:
+			"Complete a parked ask_question tool call by submitting the user's selected options and/or free-text other answer.",
+	},
+);
+export type AskQuestionAnswerCommand = Static<
+	typeof AskQuestionAnswerCommandSchema
+>;
+
+/**
  * Command to list virtual files (/.cadmus/SOUL.md, /.cadmus/MEMORY.md, /.cadmus/skills/bot/<slug>/SKILL.md, and /.cadmus/skills/family/<slug>/SKILL.md).
  */
 export const FileListCommandSchema = Type.Object(
@@ -2939,6 +2991,7 @@ export const ClientCommandSchema = Type.Union(
 		TurnSteerCommandSchema,
 		TurnInterruptCommandSchema,
 		TurnAbortCommandSchema,
+		AskQuestionAnswerCommandSchema,
 		FileListCommandSchema,
 		FileReadCommandSchema,
 		FileWriteCommandSchema,

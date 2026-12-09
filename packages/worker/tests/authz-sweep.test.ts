@@ -181,7 +181,7 @@ async function openWs(token: string, who: string) {
 describe("denial sweep over every registered command (issue #3 L237)", () => {
 	it("registry is non-empty and every command grant is in the grant table", () => {
 		const types = listCommandTypes();
-		expect(types.length).toBe(92);
+		expect(types.length).toBe(93);
 		for (const t of types) {
 			const grant = getCommandGrant(t);
 			if (t.startsWith("auth.login.") || t.startsWith("auth.session.")) {
@@ -230,8 +230,8 @@ describe("denial sweep over every registered command (issue #3 L237)", () => {
 	}
 
 	const expectedReport = [
-		"user: 32 denied of 92",
-		"account-admin (no admin mode): 29 denied of 92",
+		"user: 32 denied of 93",
+		"account-admin (no admin mode): 29 denied of 93",
 	];
 	// Independent literals: calls actually sent per transport, not derived
 	// from the denied list the loop iterates. Public login and session

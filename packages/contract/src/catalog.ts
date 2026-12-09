@@ -20,6 +20,7 @@ import {
 	AccountToolsEnvsPairCommandSchema,
 	AccountToolsEnvsUpdateCommandSchema,
 	AccountUpdateCommandSchema,
+	AskQuestionAnswerCommandSchema,
 	AuthElevateCommandSchema,
 	AuthElevationEndCommandSchema,
 	AuthMembershipsListCommandSchema,
@@ -131,6 +132,7 @@ import {
 	AccountToolsEnvsPairResultSchema,
 	AccountToolsEnvsUpdateResultSchema,
 	AccountUpdateResultSchema,
+	AskQuestionAnswerResultSchema,
 	AuthElevateResultSchema,
 	AuthElevationEndResultSchema,
 	AuthMembershipsListResultSchema,
@@ -502,6 +504,10 @@ export const commandCatalog = {
 	"turn.abort": {
 		command: TurnAbortCommandSchema,
 		result: TurnInterruptResultSchema,
+	},
+	"ask_question.answer": {
+		command: AskQuestionAnswerCommandSchema,
+		result: AskQuestionAnswerResultSchema,
 	},
 	"file.list": {
 		command: FileListCommandSchema,

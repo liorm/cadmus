@@ -19,6 +19,7 @@ import {
 } from "./helpers.js";
 
 const MAY_FAIL_OFFLINE = new Set<CommandType>([
+	"ask_question.answer",
 	"account.credentials.oauth.start",
 	"account.credentials.oauth.status",
 	"account.credentials.oauth.submit",
@@ -348,6 +349,11 @@ describe("contract conformance", () => {
 		await call("turn.steer", { chatKey, text: "Continue" });
 		await call("turn.interrupt", { chatKey });
 		await call("turn.abort", { chatKey });
+		await call("ask_question.answer", {
+			chatKey,
+			toolCallId: "missing-ask",
+			selected: ["opt_1"],
+		});
 
 		await call("file.list", { botId: "scribe", category: "notes" });
 		await call("file.write", {

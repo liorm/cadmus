@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { grantsForRole } from "@cadmus/contract/grants";
 import {
+	ASK_QUESTION_TOOL_NAME,
 	BASH_TOOL_NAME,
 	CODE_EXECUTE_TOOL_NAME,
 	effectiveToolNames,
@@ -46,6 +47,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { openDurableObjectSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/cloudflare";
 import { StreamSweepDeadline, syncDurableObjectAlarm } from "./alarms.js";
+import { isChatLiveBusy } from "./ask-question-busy.js";
 import { withinPrincipalBudget } from "./auth-limiter.js";
 import {
 	authorize,
@@ -76,6 +78,11 @@ import {
 } from "./deadlines.js";
 import { getEdgeCache } from "./edge-cache.js";
 import { withElevatedAudit } from "./elevated-audit.js";
+import {
+	AskQuestionAnswerSignal,
+	normalizeAskQuestionAnswer,
+	normalizeAskQuestionArgs,
+} from "./extensions/ask-question-tools.js";
 import {
 	cadmusDefaultExtensions,
 	cadmusExtensionDescriptors,
@@ -687,6 +694,9 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 						return;
 					}
 					this.log().warn("pi-durable extension report", { error });
+				},
+				onWake: () => {
+					void this.syncAlarmInternal().catch(() => {});
 				},
 			},
 			context,
@@ -1505,7 +1515,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 				: {};
 			return {
 				chat: this.decorateChat(chat),
-				busy: Boolean(live?.run),
+				busy: isChatLiveBusy(live),
 				compacting: compaction.active,
 				compaction,
 				messages,
@@ -2791,6 +2801,100 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			},
 			"turn.abort": abortTurn,
 			"turn.interrupt": abortTurn,
+			"ask_question.answer": async (command) => {
+				const chat = this.requireChat(command.payload.chatKey);
+				this.rejectUserPost(command.payload.chatKey);
+				const { harness, context } = await this.ensureHarness();
+				const live = await harness.snapshot(
+					LiveDoc,
+					chat.conversationId as ConversationId,
+					context,
+				);
+				const slot = (live?.tools ?? []).find(
+					(tool) =>
+						tool.callId === command.payload.toolCallId &&
+						tool.name === ASK_QUESTION_TOOL_NAME,
+				);
+				if (!slot?.taskId) {
+					throw new ProtocolValidationError(
+						`No open ask_question call '${command.payload.toolCallId}'`,
+						"not_found",
+					);
+				}
+				if (
+					slot.status !== "sleeping" &&
+					slot.status !== "waiting" &&
+					slot.status !== "running" &&
+					slot.status !== "pending"
+				) {
+					throw new ProtocolValidationError(
+						`ask_question call '${command.payload.toolCallId}' is not awaiting an answer`,
+						"conflict",
+					);
+				}
+				let questionArgs =
+					slot.details !== undefined
+						? normalizeAskQuestionArgs(slot.details)
+						: ({ ok: false, error: "missing details" } as const);
+				if (!questionArgs.ok) {
+					const conv = await harness.conversation(
+						chat.conversationId as ConversationId,
+						context,
+					);
+					const view = conv ? await conv.context(context) : undefined;
+					questionArgs = normalizeAskQuestionArgs(
+						findToolCallArgs(
+							view?.entries ?? [],
+							undefined,
+							command.payload.toolCallId,
+						),
+					);
+				}
+				if (!questionArgs.ok) {
+					throw new ProtocolValidationError(
+						questionArgs.error,
+						"invalid_command",
+					);
+				}
+				const answer = normalizeAskQuestionAnswer(
+					{
+						selected: command.payload.selected,
+						other: command.payload.other,
+					},
+					questionArgs.value,
+				);
+				if (!answer.ok) {
+					throw new ProtocolValidationError(answer.error, "invalid_command");
+				}
+				const signalled = await harness.signal(
+					slot.taskId,
+					AskQuestionAnswerSignal,
+					"done",
+					answer.value,
+					context,
+				);
+				if (signalled !== "delivered" && signalled !== "duplicate") {
+					throw new ProtocolValidationError(
+						`Could not deliver ask_question answer (${signalled})`,
+						"conflict",
+					);
+				}
+				harness.resume();
+				await this.syncAlarmInternal();
+				this.log()
+					.child(chatFields(chat))
+					.info("ask_question answered", {
+						toolCallId: command.payload.toolCallId,
+						selected: answer.value.selected,
+						hasOther: Boolean(answer.value.other),
+					});
+				return {
+					ok: true as const,
+					chatKey: chat.key,
+					toolCallId: command.payload.toolCallId,
+					answer: answer.value,
+				};
+			},
 			"file.list": async (command) => {
 				return this.listBotFiles(
 					command.payload?.botId,
@@ -3715,7 +3819,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			model: bot.model,
 			thinking: effectiveThinking,
 			tools: effectiveTools ? [...effectiveTools] : ("all" as const),
-			busy: Boolean(live?.run),
+			busy: isChatLiveBusy(live),
 			entryCount,
 			totalEntryCount,
 			compaction,
@@ -4281,7 +4385,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 
 		const initialLive = watch.value.docs["pi.live"] as LiveState | undefined;
 		const state: ConversationWatchState = {
-			lastBusy: Boolean(initialLive?.run),
+			lastBusy: isChatLiveBusy(initialLive),
 			lastRunTaskId: initialLive?.run?.taskId,
 			lastEntryId:
 				watch.value.entries.length > 0
@@ -4316,7 +4420,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		state: ConversationWatchState,
 	): void {
 		const live = view.docs["pi.live"] as LiveState | undefined;
-		const busy = Boolean(live?.run);
+		const busy = isChatLiveBusy(live);
 
 		if (busy && !state.lastBusy) {
 			this.streamedAssistantContent.set(chat.conversationId, new Map());

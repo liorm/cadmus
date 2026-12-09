@@ -31,6 +31,12 @@ export type PendingUserMessage = {
 	at: number;
 };
 
+export type ActiveToolState = {
+	toolCallId: string;
+	toolName: string;
+	args?: unknown;
+};
+
 export type ChatLiveState = {
 	busy?: boolean;
 	streamText?: string;
@@ -42,6 +48,8 @@ export type ChatLiveState = {
 	/** Tool calls observed on the live turn (for in-progress feedback). */
 	toolCallCount?: number;
 	lastToolName?: string;
+	/** Live tool currently executing / parked (for ask_question UI). */
+	activeTool?: ActiveToolState;
 };
 
 export type ActiveChatState = {
@@ -408,6 +416,7 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 							streamText: busy ? current?.streamText : "",
 							toolCallCount: busy ? current?.toolCallCount : 0,
 							lastToolName: busy ? current?.lastToolName : undefined,
+							activeTool: busy ? current?.activeTool : undefined,
 							pendingUser: busy ? current?.pendingUser : undefined,
 						},
 					};
@@ -441,9 +450,33 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 							busy: true,
 							toolCallCount: (current?.toolCallCount ?? 0) + 1,
 							lastToolName: event.payload.toolName,
+							activeTool: {
+								toolCallId: event.payload.toolCallId,
+								toolName: event.payload.toolName,
+								args: event.payload.args,
+							},
 						},
 					};
 				});
+				return;
+			}
+			if (event.type === "turn.tool_result") {
+				setChatStates((prev) => {
+					const current = prev[event.payload.chatKey];
+					if (!current) return prev;
+					const clearActive =
+						current.activeTool?.toolCallId === event.payload.toolCallId;
+					return {
+						...prev,
+						[event.payload.chatKey]: {
+							...current,
+							activeTool: clearActive ? undefined : current.activeTool,
+						},
+					};
+				});
+				if (activeChatKeyRef.current === event.payload.chatKey) {
+					void loadBotChat(event.payload.chatKey);
+				}
 				return;
 			}
 			if (event.type === "turn.completed") {
@@ -459,6 +492,7 @@ export function MemberWorkspaceProvider({ children }: { children: ReactNode }) {
 							streamText: "",
 							toolCallCount: 0,
 							lastToolName: undefined,
+							activeTool: undefined,
 							pendingUser: undefined,
 							lastBotText: failed
 								? current?.lastBotText

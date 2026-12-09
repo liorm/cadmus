@@ -81,7 +81,11 @@ export async function syncDurableObjectAlarm(
 
 	for (const task of inspection.tasks) {
 		const wake =
-			scheduledWakeTime(task, familyStore) ?? compactionRetryWakeTime(task);
+			scheduledWakeTime(task, familyStore) ??
+			compactionRetryWakeTime(task) ??
+			(task.state.kind === "sleeping" && typeof task.state.until === "number"
+				? task.state.until
+				: undefined);
 		if (wake !== undefined && (earliest === undefined || wake < earliest)) {
 			earliest = wake;
 		}
