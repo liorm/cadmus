@@ -21,6 +21,7 @@
 
 :root,
 [data-theme="dark"] {
+	color-scheme: dark;
 	--bg: #0b0c0e;
 	--surface: #12141a;
 	--surface-raised: #1a1d25;
@@ -44,6 +45,7 @@
 }
 
 [data-theme="light"] {
+	color-scheme: light;
 	--bg: #f4f4f2;
 	--surface: #ffffff;
 	--surface-raised: #f0f0ec;
@@ -65,6 +67,7 @@
 }
 
 [data-theme="sepia"] {
+	color-scheme: light;
 	--bg: #f3ead8;
 	--surface: #faf4e6;
 	--surface-raised: #f0e6d0;
@@ -92,6 +95,18 @@ html,
 body,
 #root {
 	height: 100%;
+	height: var(--vvh, 100dvh);
+	overflow: hidden;
+	overscroll-behavior: none;
+}
+
+html,
+body {
+	-webkit-touch-callout: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
 }
 
 body {
@@ -104,6 +119,22 @@ body {
 	color: var(--text);
 	-webkit-font-smoothing: antialiased;
 	text-rendering: optimizeLegibility;
+}
+
+a,
+img {
+	-webkit-user-drag: none;
+}
+
+/* Re-enable native text selection & callout where users read, copy, or type. */
+input,
+textarea,
+[contenteditable="true"],
+.cadmus-md,
+.select-text {
+	-webkit-user-select: text;
+	user-select: text;
+	-webkit-touch-callout: default;
 }
 
 button,
@@ -164,6 +195,20 @@ textarea {
 
 .anim-bar-in {
 	animation: bar-in 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.anim-slide-up,
+	.anim-push-in,
+	.anim-bar-in,
+	.animate-pulse {
+		animation: none;
+	}
+}
+
+.scroll-pane {
+	overscroll-behavior-y: contain;
+	-webkit-overflow-scrolling: touch;
 }
 
 @keyframes working-dot {
@@ -323,6 +368,8 @@ textarea {
 	display: flex;
 	flex-direction: column;
 	gap: 0.5rem;
+	min-width: 0;
+	max-width: 100%;
 	overflow-wrap: anywhere;
 }
 
@@ -396,6 +443,7 @@ textarea {
 	margin: 0;
 	padding: 0.75rem;
 	overflow-x: auto;
+	overscroll-behavior-x: contain;
 	border-radius: 0.75rem;
 	background: var(--md-code-bg);
 	border: 1px solid var(--border);
@@ -408,12 +456,14 @@ textarea {
 
 .cadmus-md-table-wrap {
 	overflow-x: auto;
+	overscroll-behavior-x: contain;
 }
 
 .cadmus-md-table {
 	border-collapse: collapse;
 	width: 100%;
 	font-size: 0.9em;
+	overflow-wrap: normal;
 }
 
 .cadmus-md-table th,

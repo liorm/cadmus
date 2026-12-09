@@ -4,9 +4,16 @@ import { BotEditSheet } from "@/components/BotEditSheet";
 import { BotUsageSummary } from "@/components/BotUsageSummary";
 import { useMemberWorkspace } from "@/context/MemberWorkspaceContext";
 import { botHue } from "@/lib/bot-colors";
+import { cn } from "@/lib/cn";
 import { usePrototypeUi } from "@/lib/prototype-state";
 
-export function BotSettingsPanel({ botId }: { botId: string }) {
+export function BotSettingsPanel({
+	botId,
+	inSheet = false,
+}: {
+	botId: string;
+	inSheet?: boolean;
+}) {
 	const { botById } = useMemberWorkspace();
 	const { botDraft } = usePrototypeUi();
 	const bot = botById(botId);
@@ -25,8 +32,13 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 
 	return (
 		<>
-			<div className="flex h-full min-h-0 w-full flex-col">
-				<header className="border-b border-border px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:pt-4">
+			<div className={cn("flex w-full flex-col", !inSheet && "h-full min-h-0")}>
+				<header
+					className={cn(
+						"border-b border-border px-4 pb-3",
+						inSheet ? "pt-1" : "pt-[max(0.75rem,env(safe-area-inset-top))]",
+					)}
+				>
 					<div className="flex items-center justify-between gap-2">
 						<p className="text-xs font-medium tracking-wide text-muted uppercase">
 							Bot
@@ -34,7 +46,7 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 						<button
 							type="button"
 							onClick={() => setEditOpen(true)}
-							className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-raised hover:text-text"
+							className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-raised hover:text-text active:scale-95"
 							aria-label="Edit"
 							title="Edit"
 						>
@@ -60,7 +72,13 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 					</div>
 				</header>
 
-				<div className="no-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-4">
+				<div
+					className={cn(
+						"space-y-6 px-4 py-4",
+						!inSheet &&
+							"no-scrollbar scroll-pane min-h-0 flex-1 overflow-y-auto",
+					)}
+				>
 					<section>
 						<p className="text-xs font-medium tracking-wide text-muted uppercase">
 							Identity
@@ -68,11 +86,11 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
 						<dl className="mt-3 space-y-2 text-sm">
 							<div className="flex justify-between gap-2">
 								<dt className="text-muted">Id</dt>
-								<dd className="font-mono text-text">{bot.id}</dd>
+								<dd className="select-text font-mono text-text">{bot.id}</dd>
 							</div>
 							<div className="flex justify-between gap-2">
 								<dt className="text-muted">Timezone</dt>
-								<dd className="text-text">{bot.timezone}</dd>
+								<dd className="select-text text-text">{bot.timezone}</dd>
 							</div>
 						</dl>
 					</section>
