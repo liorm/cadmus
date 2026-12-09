@@ -43,22 +43,25 @@ describe("first-run helpers", () => {
 	});
 
 	it("embeds greeting and options for faux/echo", () => {
-		const prompt = buildFirstRunPrompt(
-			"You schedule reminders and calendar routines.",
-			"Ada",
-		);
+		const soul =
+			"You are a scheduler who loves reminders and calendar routines.";
+		const prompt = buildFirstRunPrompt(soul, "Ada");
 		expect(prompt.startsWith("[FIRST_RUN]")).toBe(true);
 		const payload = parseFirstRunFocusPayload(prompt);
 		expect(payload?.greeting).toBe(
-			"Hi — I'm Ada. Before we get started, what should I focus on?",
+			"Hi — I'm Ada. Nice to meet you — what would you like me to focus on?",
 		);
+		expect(payload?.question).toBe("What would you like me to focus on?");
+		// Soul addresses the bot; never leak that second-person voice to the human.
+		expect(payload?.greeting.toLowerCase()).not.toContain("you are a");
+		expect(payload?.question.toLowerCase()).not.toContain("you are a");
 		expect(payload?.options).toHaveLength(3);
 		expect(payload?.options.map((o) => o.id)).toEqual([
 			"reminders",
 			"routines",
 			"planning",
 		]);
-		expect(buildFirstRunGreeting("Ada")).toContain("Ada");
+		expect(buildFirstRunGreeting("Ada", soul)).not.toMatch(/you are a/i);
 	});
 
 	it("honors firstRun override and CADMUS_BOT_FIRST_RUN", () => {
