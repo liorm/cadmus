@@ -1161,6 +1161,12 @@ export const BotCreateCommandSchema = Type.Object(
 							"Optional initial long-term memory markdown content (/.cadmus/MEMORY.md content).",
 					}),
 				),
+				firstRun: Type.Optional(
+					Type.Boolean({
+						description:
+							"When true, kick off the create-time greeting + ask_question focus turn. When false, skip it. When omitted, follows CADMUS_BOT_FIRST_RUN (default on).",
+					}),
+				),
 				toolsEnv: Type.Optional(ToolsEnvSettingSchema),
 				timezone: Type.Optional(
 					Type.String({

@@ -56,6 +56,7 @@ export default defineConfig({
 					CADMUS_ENCRYPTION_KEY: "test-cadmus-encryption-key-32bytes!",
 					CADMUS_DEFAULT_TIMEZONE: "UTC",
 					CADMUS_HARVEST_DELAY_MS: "200",
+					CADMUS_BOT_FIRST_RUN: "0",
 					GOOGLE_CLIENT_ID: "test-google-client.apps.googleusercontent.com",
 					GOOGLE_CLIENT_SECRET: "test-google-client-secret",
 					CADMUS_BOOTSTRAP_SUPER_ADMIN_EMAIL: "boss@example.com",

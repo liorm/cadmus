@@ -61,6 +61,9 @@ export interface BotStore {
 	getBot(botId: string): BotRecord | undefined;
 	upsertBot(bot: BotRecord): void;
 	deleteBot(botId: string): void;
+	/** True after create-time first-run bootstrap was admitted (idempotent gate). */
+	hasFirstRunStarted(botId: string): boolean;
+	markFirstRunStarted(botId: string, startedAt?: number): void;
 }
 
 export interface BotFileStore {

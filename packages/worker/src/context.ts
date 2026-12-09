@@ -29,6 +29,7 @@ export interface CadmusServices {
 		tools?: string[];
 		soul?: string;
 		memory?: string;
+		firstRun?: boolean;
 		skills?: {
 			slug: string;
 			description: string;
