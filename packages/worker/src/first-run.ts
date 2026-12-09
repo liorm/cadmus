@@ -144,11 +144,12 @@ function scheduleOptions(): AskQuestionOption[] {
  */
 export function buildFirstRunFocusOptions(
 	soul: string,
-	botName?: string,
+	_botName?: string,
 ): AskQuestionArgs {
 	const text = soul.trim().toLowerCase();
-	const name = botName?.trim() || "your assistant";
-	const question = `What should ${name} focus on first?`;
+	void _botName;
+	// Speak to the human ("you" / "me"), never paste soul lines like "You are…".
+	const question = "What would you like me to focus on?";
 
 	let options = DEFAULT_OPTIONS;
 	if (
@@ -174,10 +175,14 @@ export function buildFirstRunFocusOptions(
 	};
 }
 
+/**
+ * User-facing greeting. Never quote SOUL.md — that file addresses the bot
+ * ("You are a …"), which reads as if the human were the bot.
+ */
 export function buildFirstRunGreeting(botName: string, _soul?: string): string {
 	const name = botName.trim() || "your assistant";
 	void _soul;
-	return `Hi — I'm ${name}. Before we get started, what should I focus on?`;
+	return `Hi — I'm ${name}. Nice to meet you — what would you like me to focus on?`;
 }
 
 export type FirstRunFocusPayload = AskQuestionArgs & { greeting: string };
@@ -192,9 +197,11 @@ export function buildFirstRunPrompt(soul: string, botName: string): string {
 	const payload: FirstRunFocusPayload = { ...focus, greeting };
 	return [
 		FIRST_RUN_MARKER,
-		"This is your first turn with a new human. Stay in character from your soul.",
+		"This is your first turn with a new human.",
+		"Speak to them as the human user (you/your). Refer to yourself as I/me.",
+		'Your soul shapes tone and options only — never paste or paraphrase soul lines such as "You are a …" at the user.',
 		`Greet them warmly in one or two short sentences (similar to: ${JSON.stringify(greeting)}).`,
-		'Then call ask_question exactly once with type "single", a clear focus question, and exactly 3 options tailored to your soul.',
+		'Then call ask_question exactly once with type "single", a clear focus question addressed to the human (e.g. "What would you like me to focus on?"), and exactly 3 options tailored to your soul.',
 		"Prefer the embedded focus_options below unless your soul clearly calls for a better trio.",
 		"The UI also offers a free-text other answer — do not add an Other option yourself.",
 		"After they answer, acknowledge the choice briefly and record it in /.cadmus/MEMORY.md if useful.",

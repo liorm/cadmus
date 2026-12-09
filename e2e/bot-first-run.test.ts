@@ -96,7 +96,9 @@ describe("bot first-run greeting", () => {
 					m.role === "assistant" &&
 					m.toolCalls?.some((c) => c.name === "ask_question"),
 			);
-			expect(assistant?.text).toMatch(/Focus Bot|focus/i);
+			expect(assistant?.text).toMatch(/Focus Bot|focus on/i);
+			expect(assistant?.text ?? "").not.toMatch(/you are a/i);
+			expect(String(args.question ?? "")).toMatch(/you like me to focus/i);
 			expect(
 				assistant?.toolCalls?.find((c) => c.id === toolCall.payload.toolCallId),
 			).toBeTruthy();
