@@ -279,7 +279,28 @@ class SqliteBotStore implements BotStore {
 			`DELETE FROM cadmus_chats WHERE key LIKE ?`,
 			`peer:${botId}:%`,
 		);
+		this.sql.exec(`DELETE FROM cadmus_bot_first_run WHERE bot_id = ?`, botId);
 		this.sql.exec(`DELETE FROM cadmus_bots WHERE id = ?`, botId);
+	}
+
+	hasFirstRunStarted(botId: string): boolean {
+		const rows = this.sql
+			.exec<{ bot_id: string }>(
+				`SELECT bot_id FROM cadmus_bot_first_run WHERE bot_id = ?`,
+				botId,
+			)
+			.toArray();
+		return rows.length > 0;
+	}
+
+	markFirstRunStarted(botId: string, startedAt = Date.now()): void {
+		this.sql.exec(
+			`INSERT INTO cadmus_bot_first_run (bot_id, started_at)
+       VALUES (?, ?)
+       ON CONFLICT(bot_id) DO NOTHING`,
+			botId,
+			startedAt,
+		);
 	}
 
 	private mapRow(row: {
@@ -2039,6 +2060,11 @@ export class SqliteFamilyStore implements FamilyStore {
         metadata_json TEXT,
         root_conversation_id INTEGER NOT NULL,
         created_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS cadmus_bot_first_run (
+        bot_id TEXT PRIMARY KEY REFERENCES cadmus_bots(id) ON DELETE CASCADE,
+        started_at INTEGER NOT NULL
       );
 
       CREATE TABLE IF NOT EXISTS cadmus_bot_souls (

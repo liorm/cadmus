@@ -35,6 +35,12 @@ import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
 import type { ModelRef } from "@earendil-works/pi-durable";
 import { stripUserTime } from "./extensions/identity.js";
+import {
+	buildFirstRunFocusOptions,
+	buildFirstRunGreeting,
+	isFirstRunPrompt,
+	parseFirstRunFocusPayload,
+} from "./first-run.js";
 import { extractGroupReply } from "./group-chat/limits.js";
 import type { CredentialInput, ModelTier, ThinkingLevel } from "./protocol.js";
 import type { AdminStore } from "./store/admin-interface.js";
@@ -799,6 +805,7 @@ function matchToolDirectives(text: string): { name: string; json: string }[] {
  * 2. Tool directives in user prompt: `[tool:<toolName> <jsonArgs>]`
  * 3. Harvest fork prompts (`[HARVEST]` prefix): extracts `[remember: <fact>]` or `[learn:<slug> <body...>]`
  * 4. Bot search judge prompts (`[SEARCH_BOT_JUDGE]` prefix): matches query keywords against candidate blocks
+ * 5. Create-time first-run prompts (`[FIRST_RUN]` prefix): greets and calls ask_question with embedded options
  */
 export function echoResponse(
 	context: TranscriptContext,
@@ -895,6 +902,9 @@ export function echoResponse(
 	// 1. If a toolResult occurred after the last user message, summarize it and finish the turn
 	// (Even if pi-durable appended a positional system section update after the toolResult)
 	if (lastToolResult && lastToolResult.role === "toolResult") {
+		if (isFirstRunPrompt(userText)) {
+			return handleFirstRunToolResult(lastToolResult, userCount);
+		}
 		const resultText = extractMessageText(lastToolResult.content);
 		const cleanedText = userText.includes("[group ")
 			? ""
@@ -906,6 +916,11 @@ export function echoResponse(
 	// 2. Check if this is a SearchBotTask judge call
 	if (userText.startsWith("[SEARCH_BOT_JUDGE]")) {
 		return handleSearchBotJudge(userText);
+	}
+
+	// 2a. Create-time first-run bootstrap: greet + ask_question with embedded options
+	if (isFirstRunPrompt(userText)) {
+		return handleFirstRunPrompt(userText);
 	}
 
 	// 2b. Recreate specific offline prompts such as "what can you do?"
@@ -1057,6 +1072,66 @@ function handleSearchBotJudge(prompt: string): AssistantMessage {
 	candidates.sort((a, b) => b.score - a.score);
 	return fauxAssistantMessage(
 		JSON.stringify({ matches: candidates.map((c) => c.id) }),
+	);
+}
+
+function handleFirstRunPrompt(userText: string): AssistantMessage {
+	const payload = parseFirstRunFocusPayload(userText);
+	const focus = payload ?? {
+		...buildFirstRunFocusOptions(""),
+		greeting: buildFirstRunGreeting("Cadmus", ""),
+	};
+	return fauxAssistantMessage(
+		[
+			fauxText(focus.greeting),
+			fauxToolCall("ask_question", {
+				question: focus.question,
+				type: focus.type,
+				options: focus.options,
+			}),
+		],
+		{ stopReason: "toolUse" },
+	);
+}
+
+function handleFirstRunToolResult(
+	lastToolResult: { content?: unknown; toolName?: string },
+	userCount: number,
+): AssistantMessage {
+	const resultText = extractMessageText(lastToolResult.content);
+	const toolName = lastToolResult.toolName ?? "";
+	if (toolName === "write" || toolName === "edit") {
+		return fauxAssistantMessage(
+			`echo(${userCount}): Recorded your focus. Ready when you are.`,
+		);
+	}
+	let summary = resultText;
+	try {
+		const parsed = JSON.parse(resultText) as {
+			selected?: string[];
+			other?: string;
+		};
+		const parts: string[] = [];
+		if (Array.isArray(parsed.selected) && parsed.selected.length > 0) {
+			parts.push(`focus=${parsed.selected.join(",")}`);
+		}
+		if (typeof parsed.other === "string" && parsed.other.trim()) {
+			parts.push(`other=${parsed.other.trim()}`);
+		}
+		if (parts.length > 0) summary = parts.join("; ");
+	} catch {
+		// keep raw
+	}
+	const memoryLine = `- First-run focus: ${summary}\n`;
+	return fauxAssistantMessage(
+		[
+			fauxText(`Got it — I'll focus on that. (echo(${userCount}): ${summary})`),
+			fauxToolCall("write", {
+				path: "/.cadmus/MEMORY.md",
+				content: memoryLine,
+			}),
+		],
+		{ stopReason: "toolUse" },
 	);
 }
 

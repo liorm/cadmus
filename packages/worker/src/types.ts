@@ -18,6 +18,11 @@ export interface Env {
 	CADMUS_ENCRYPTION_KEY?: string;
 	CADMUS_DEFAULT_TIMEZONE?: string;
 	CADMUS_HARVEST_DELAY_MS?: string;
+	/**
+	 * Create-time first-run greeting. Unset/true enables it; "0"/"false" disables.
+	 * Tests set "0" so existing suites are not blocked by a parked ask_question.
+	 */
+	CADMUS_BOT_FIRST_RUN?: string;
 	/** Per-turn deadline in ms. Unset uses kind defaults. 0 means no limit. */
 	CADMUS_TURN_MS?: string;
 	/** Autonomous run deadline in ms. Unset uses kind defaults. 0 means no limit. */

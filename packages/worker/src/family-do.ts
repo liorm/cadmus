@@ -109,6 +109,12 @@ import {
 	skillVfsPath,
 } from "./extensions/vfs.js";
 import {
+	buildFirstRunPrompt,
+	firstRunRequestId,
+	isFirstRunPrompt,
+	shouldRunFirstRunBootstrap,
+} from "./first-run.js";
+import {
 	driveGroupChat,
 	GroupReplyTimeout,
 	groupWakeText,
@@ -2404,7 +2410,10 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 				return { bots: this.familyStore.bots.listBots() };
 			},
 			"bot.create": async (command) => {
-				const bot = await this.createBotInternal(command.payload);
+				const bot = await this.createBotInternal({
+					...command.payload,
+					firstRun: command.payload.firstRun,
+				});
 				return { bot };
 			},
 			"bot.get": async (command) => {
@@ -3846,6 +3855,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		tools?: string[];
 		soul?: string;
 		memory?: string;
+		firstRun?: boolean;
 		toolsEnv?: ToolsEnvSetting | null;
 		timezone?: string;
 		metadata?: BotRecord["metadata"];
@@ -4005,7 +4015,81 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			session: bot.rootConversationId,
 		});
 
+		if (
+			shouldRunFirstRunBootstrap(input.firstRun, this.env.CADMUS_BOT_FIRST_RUN)
+		) {
+			await this.kickoffFirstRunBootstrap(bot);
+		}
+
 		return bot;
+	}
+
+	/**
+	 * Start the create-time greeting + ask_question turn. Returns once the
+	 * ask_question tool is parked (or the turn settles without parking) so the
+	 * primary chat already shows the card when the client opens it. The rest of
+	 * the turn (answer → acknowledge → memory) continues via waitUntil.
+	 */
+	private async kickoffFirstRunBootstrap(bot: BotRecord): Promise<void> {
+		if (this.familyStore.bots.hasFirstRunStarted(bot.id)) return;
+		this.familyStore.bots.markFirstRunStarted(bot.id);
+
+		const soul = this.familyStore.files.getSoul(bot.id);
+		const text = buildFirstRunPrompt(soul, bot.name);
+		const requestId = firstRunRequestId(bot.id);
+		const chatKey = bot.primaryChatKey;
+
+		const turnPromise = this.submitChatTurnInternal({
+			chatKey,
+			text,
+			requestId,
+			whenBusy: "queue",
+		}).catch((error) => {
+			this.log()
+				.child({ bot: bot.id, chat: chatKey })
+				.warn("first-run bootstrap turn failed", { error });
+		});
+		this.ctx.waitUntil(turnPromise);
+
+		const parked = await this.waitForFirstRunParked(chatKey, 45_000);
+		this.log()
+			.child({ bot: bot.id, chat: chatKey })
+			.info("first-run bootstrap admitted", { parked });
+	}
+
+	private async waitForFirstRunParked(
+		chatKey: string,
+		timeoutMs: number,
+	): Promise<boolean> {
+		const chat = this.familyStore.chats.getChat(chatKey);
+		if (!chat) return false;
+		const { harness, context } = await this.ensureHarness();
+		const deadline = Date.now() + timeoutMs;
+		while (Date.now() < deadline) {
+			const live = await harness.snapshot(
+				LiveDoc,
+				chat.conversationId as ConversationId,
+				context,
+			);
+			const parked = (live?.tools ?? []).some(
+				(slot) =>
+					slot.name === ASK_QUESTION_TOOL_NAME &&
+					(slot.status === "sleeping" || slot.status === "waiting"),
+			);
+			if (parked) {
+				await this.syncAlarmInternal();
+				return true;
+			}
+			if (!isChatLiveBusy(live)) {
+				// Turn settled without parking (model ignored instructions).
+				return false;
+			}
+			await new Promise((r) => setTimeout(r, 25));
+		}
+		this.log()
+			.child({ chat: chatKey })
+			.warn("first-run bootstrap timed out waiting for ask_question");
+		return false;
 	}
 
 	private rejectUserPost(chatKey: string): void {
@@ -4796,10 +4880,37 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			this.familyStore.schedules.deleteSchedule(harvestId);
 		}
 
-		const whenBusyMode =
+		let whenBusyMode: "followUp" | "steer" | "reject" =
 			!input.whenBusy || input.whenBusy === "queue"
 				? "followUp"
-				: input.whenBusy;
+				: input.whenBusy === "steer"
+					? "steer"
+					: "reject";
+
+		// A parked ask_question keeps the chat busy. Prefer steering a fresh user
+		// message over queuing behind the park (including first-run bootstrap).
+		if (
+			whenBusyMode === "followUp" &&
+			!isFirstRunPrompt(input.text) &&
+			!continueTurn &&
+			!harvestTurn
+		) {
+			const live = await harness.snapshot(
+				LiveDoc,
+				chat.conversationId as ConversationId,
+				context,
+			);
+			const parkedAskOnly =
+				!live?.run &&
+				(live?.tools ?? []).some(
+					(slot) =>
+						slot.name === ASK_QUESTION_TOOL_NAME &&
+						(slot.status === "sleeping" || slot.status === "waiting"),
+				);
+			if (parkedAskOnly) {
+				whenBusyMode = "steer";
+			}
+		}
 
 		log.debug("chat input admitted", { chars: input.text.length });
 
@@ -5469,14 +5580,16 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 				const msg = entry.model?.[0];
 				if (!msg) continue;
 				lastUserEntryId = id;
+				const userText = stripUserTime(messageContentToText(msg.content));
 				const blocks = presentUserBlocks(msg.content);
 				messages.push({
 					id,
 					role: "user",
 					entryKind: entry.kind,
-					visibleToUser: true,
+					// Create-time bootstrap prompt is model-only.
+					visibleToUser: !isFirstRunPrompt(userText),
 					visibleToModel,
-					text: stripUserTime(messageContentToText(msg.content)),
+					text: userText,
 					...(blocks.length > 0 ? { blocks } : {}),
 					...(typeof msg.timestamp === "number"
 						? { timestamp: msg.timestamp }

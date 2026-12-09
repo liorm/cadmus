@@ -18,6 +18,9 @@ export default defineConfig({
 		isolate: false,
 		fileParallelism: true,
 		maxWorkers: 2,
+		// Workerd e2e under coverage + maxWorkers:2 often exceeds Vitest's 5s
+		// default on GitHub runners; keep a generous floor for heavy tools-env cases.
+		testTimeout: 20_000,
 		globalSetup: ["./tests/global-setup.ts"],
 		include: [
 			"e2e/**/*.test.ts",
@@ -56,6 +59,7 @@ export default defineConfig({
 					CADMUS_ENCRYPTION_KEY: "test-cadmus-encryption-key-32bytes!",
 					CADMUS_DEFAULT_TIMEZONE: "UTC",
 					CADMUS_HARVEST_DELAY_MS: "200",
+					CADMUS_BOT_FIRST_RUN: "0",
 					GOOGLE_CLIENT_ID: "test-google-client.apps.googleusercontent.com",
 					GOOGLE_CLIENT_SECRET: "test-google-client-secret",
 					CADMUS_BOOTSTRAP_SUPER_ADMIN_EMAIL: "boss@example.com",

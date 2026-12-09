@@ -2,6 +2,38 @@ import { describe, expect, it } from "bun:test";
 import type { TranscriptMessageView } from "@cadmus/contract/types";
 import { buildRenderedSegments, buildStreamSegments } from "./stream-segments";
 
+describe("buildStreamSegments", () => {
+	it("skips messages marked not visible to the user", () => {
+		const messages: TranscriptMessageView[] = [
+			{
+				id: 1,
+				role: "user",
+				entryKind: "pi.user",
+				visibleToUser: false,
+				visibleToModel: true,
+				text: "[FIRST_RUN]\nhidden bootstrap",
+				timestamp: 1000,
+			},
+			{
+				id: 2,
+				role: "assistant",
+				entryKind: "pi.assistant",
+				visibleToUser: true,
+				visibleToModel: true,
+				text: "Hi — what should I focus on?",
+				timestamp: 1100,
+			},
+		];
+		const segments = buildStreamSegments(messages);
+		expect(segments).toHaveLength(1);
+		expect(segments[0]?.kind).toBe("item");
+		if (segments[0]?.kind !== "item") return;
+		expect(segments[0].item.type).toBe("assistant");
+		if (segments[0].item.type !== "assistant") return;
+		expect(segments[0].item.message.text).toContain("focus");
+	});
+});
+
 describe("buildRenderedSegments", () => {
 	it("attaches prior client tool calls and inline serverTool calls to the same assistant message", () => {
 		const messages: TranscriptMessageView[] = [
