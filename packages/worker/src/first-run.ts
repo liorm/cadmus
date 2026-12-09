@@ -174,22 +174,10 @@ export function buildFirstRunFocusOptions(
 	};
 }
 
-export function buildFirstRunGreeting(botName: string, soul: string): string {
+export function buildFirstRunGreeting(botName: string, _soul?: string): string {
 	const name = botName.trim() || "your assistant";
-	const trimmed = soul.trim();
-	if (!trimmed) {
-		return `Hi — I'm ${name}. Before we dive in, what should I focus on?`;
-	}
-	const firstLine =
-		trimmed
-			.split(/\n/)
-			.map((line) => line.trim())
-			.find((line) => line.length > 0 && !line.startsWith("#")) ?? "";
-	const vibe =
-		firstLine.length > 0 && firstLine.length <= 120
-			? ` ${firstLine.replace(/\s+/g, " ")}`
-			: "";
-	return `Hi — I'm ${name}.${vibe ? ` ${vibe}` : ""} Before we get started, what should I focus on?`;
+	void _soul;
+	return `Hi — I'm ${name}. Before we get started, what should I focus on?`;
 }
 
 export type FirstRunFocusPayload = AskQuestionArgs & { greeting: string };

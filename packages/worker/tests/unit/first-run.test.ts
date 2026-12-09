@@ -49,14 +49,16 @@ describe("first-run helpers", () => {
 		);
 		expect(prompt.startsWith("[FIRST_RUN]")).toBe(true);
 		const payload = parseFirstRunFocusPayload(prompt);
-		expect(payload?.greeting).toContain("Ada");
+		expect(payload?.greeting).toBe(
+			"Hi — I'm Ada. Before we get started, what should I focus on?",
+		);
 		expect(payload?.options).toHaveLength(3);
 		expect(payload?.options.map((o) => o.id)).toEqual([
 			"reminders",
 			"routines",
 			"planning",
 		]);
-		expect(buildFirstRunGreeting("Ada", "")).toContain("Ada");
+		expect(buildFirstRunGreeting("Ada")).toContain("Ada");
 	});
 
 	it("honors firstRun override and CADMUS_BOT_FIRST_RUN", () => {
