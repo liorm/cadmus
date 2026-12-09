@@ -46,6 +46,7 @@ export function buildStreamSegments(
 	for (let i = 0; i < messages.length; i++) {
 		const msg = messages[i];
 		if (!msg) continue;
+		if (msg.visibleToUser === false) continue;
 		if (msg.role === "compaction" || msg.role === "reset") {
 			flushBuffer();
 			segments.push({ kind: "boundary", message: msg, index: i });

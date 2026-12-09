@@ -561,6 +561,7 @@ export function CadmusProvider({
 									role: string;
 									text: string;
 									timestamp?: number;
+									visibleToUser?: boolean;
 								}>;
 							}>("chat.get", { chatKey: chat.key, limit: 20 }),
 						]);
@@ -576,7 +577,10 @@ export function CadmusProvider({
 							(message) => message.role === "assistant" && message.text.trim(),
 						);
 						const firstUser = messages?.find(
-							(message) => message.role === "user" && message.text.trim(),
+							(message) =>
+								message.role === "user" &&
+								message.visibleToUser !== false &&
+								message.text.trim(),
 						);
 						if (lastAssistant) {
 							patchState(chat.key, {
@@ -1013,10 +1017,17 @@ export function CadmusProvider({
 			let text = (state?.lastUserText ?? stored?.lastUserText)?.trim();
 			if (!text) {
 				const detail = await client.callRpc<{
-					messages?: Array<{ role: string; text: string }>;
+					messages?: Array<{
+						role: string;
+						text: string;
+						visibleToUser?: boolean;
+					}>;
 				}>("chat.get", { chatKey });
 				const lastUser = detail.result?.messages?.findLast(
-					(message) => message.role === "user" && message.text.trim(),
+					(message) =>
+						message.role === "user" &&
+						message.visibleToUser !== false &&
+						message.text.trim(),
 				);
 				text = lastUser?.text.trim();
 			}
