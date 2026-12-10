@@ -1161,7 +1161,6 @@ export interface D1AdminStoreOptions {
 	db: D1Database;
 	encryptionKey?: string;
 	defaultTimezone?: string;
-	defaultCompactSettleDelayMs?: number;
 	edgeCache?: EdgeCache;
 	bootstrapEmail?: string;
 	deployEnv?: string;
@@ -1172,7 +1171,7 @@ export class D1AdminStore implements AdminStore {
 	readonly #db: D1Database;
 	readonly #encryptionKey: string;
 	readonly #defaultTimezone: string;
-	readonly #defaultCompactSettleDelayMs: number;
+	readonly #legacyHarvestDelayMs: number;
 	readonly #edgeCache?: EdgeCache;
 	readonly #bootstrapEmail?: string;
 	readonly #deployEnv?: string;
@@ -1191,8 +1190,7 @@ export class D1AdminStore implements AdminStore {
 		this.#encryptionKey =
 			options.encryptionKey || "default-cadmus-encryption-key-32b";
 		this.#defaultTimezone = options.defaultTimezone || "UTC";
-		this.#defaultCompactSettleDelayMs =
-			options.defaultCompactSettleDelayMs ?? 60_000;
+		this.#legacyHarvestDelayMs = 60_000;
 		this.#edgeCache = options.edgeCache;
 		this.#bootstrapEmail = options.bootstrapEmail;
 		this.#deployEnv = options.deployEnv;
@@ -2031,7 +2029,6 @@ export class D1AdminStore implements AdminStore {
 		defaults?: {
 			name?: string;
 			timezone?: string;
-			compactSettleDelayMs?: number;
 		},
 	): Promise<FamilyRecord> {
 		await this.initialize();
@@ -2043,22 +2040,13 @@ export class D1AdminStore implements AdminStore {
 		const name = defaults?.name ?? familyId;
 		const timezone =
 			defaults?.timezone ?? account?.timezone ?? this.#defaultTimezone;
-		const compactSettleDelayMs =
-			defaults?.compactSettleDelayMs ?? this.#defaultCompactSettleDelayMs;
+		const harvestDelayMs = this.#legacyHarvestDelayMs;
 		await this.#db
 			.prepare(
 				`INSERT OR IGNORE INTO cadmus_families (account_id, family_id, name, do_name, timezone, harvest_delay_ms, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
 			)
-			.bind(
-				accountId,
-				familyId,
-				name,
-				doName,
-				timezone,
-				compactSettleDelayMs,
-				now,
-			)
+			.bind(accountId, familyId, name, doName, timezone, harvestDelayMs, now)
 			.run();
 		return (
 			(await this.getFamily(accountId, familyId)) ?? {
@@ -2067,7 +2055,6 @@ export class D1AdminStore implements AdminStore {
 				name,
 				doName,
 				timezone,
-				compactSettleDelayMs,
 				createdAt: now,
 			}
 		);
@@ -2079,7 +2066,6 @@ export class D1AdminStore implements AdminStore {
 			familyId?: string;
 			name: string;
 			timezone?: string;
-			compactSettleDelayMs?: number;
 		},
 	): Promise<FamilyRecord> {
 		await this.initialize();
@@ -2097,8 +2083,7 @@ export class D1AdminStore implements AdminStore {
 		const account = await this.getAccount(accountId);
 		const timezone =
 			input.timezone ?? account?.timezone ?? this.#defaultTimezone;
-		const compactSettleDelayMs =
-			input.compactSettleDelayMs ?? this.#defaultCompactSettleDelayMs;
+		const harvestDelayMs = this.#legacyHarvestDelayMs;
 		await this.#db
 			.prepare(
 				`INSERT INTO cadmus_families (account_id, family_id, name, do_name, timezone, harvest_delay_ms, created_at)
@@ -2110,7 +2095,7 @@ export class D1AdminStore implements AdminStore {
 				input.name.trim(),
 				doName,
 				timezone,
-				compactSettleDelayMs,
+				harvestDelayMs,
 				now,
 			)
 			.run();
@@ -2120,7 +2105,6 @@ export class D1AdminStore implements AdminStore {
 			name: input.name.trim(),
 			doName,
 			timezone,
-			compactSettleDelayMs,
 			createdAt: now,
 		};
 		if (this.#edgeCache) {
@@ -2141,10 +2125,7 @@ export class D1AdminStore implements AdminStore {
 			patch.name !== undefined ? patch.name.trim() : existing.name;
 		const nextTz =
 			patch.timezone !== undefined ? patch.timezone.trim() : existing.timezone;
-		const nextDelay =
-			patch.compactSettleDelayMs !== undefined
-				? patch.compactSettleDelayMs
-				: existing.compactSettleDelayMs;
+		const nextDelay = this.#legacyHarvestDelayMs;
 		const nextLeader =
 			patch.teamLeaderBotId !== undefined
 				? patch.teamLeaderBotId
@@ -2164,7 +2145,6 @@ export class D1AdminStore implements AdminStore {
 			...existing,
 			name: nextName,
 			timezone: nextTz,
-			compactSettleDelayMs: nextDelay,
 		};
 		if (nextLeader) {
 			updated.teamLeaderBotId = nextLeader;
@@ -2441,7 +2421,6 @@ function toFamilyRecord(row: FamilySqlRow): FamilyRecord {
 		name: row.name,
 		doName: row.do_name,
 		timezone: row.timezone,
-		compactSettleDelayMs: row.harvest_delay_ms,
 		createdAt: row.created_at,
 	};
 	if (row.team_leader_bot_id) {

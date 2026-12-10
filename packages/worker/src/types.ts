@@ -18,21 +18,15 @@ export interface Env {
 	CADMUS_ENCRYPTION_KEY?: string;
 	CADMUS_DEFAULT_TIMEZONE?: string;
 	/**
-	 * Settle delay after a turn before size-triggered compact may run
-	 * (default 60000). Family `compactSettleDelayMs` overrides per family.
-	 * `0` disables size-triggered arming.
-	 */
-	CADMUS_COMPACT_SETTLE_DELAY_MS?: string;
-	/**
-	 * Host-managed compaction idle threshold in ms (default 86400000 = 1 day).
+	 * Platform default for new bots' compactIdleMs (default 86400000 = 1 day).
 	 * Test suites may lower this; production should leave unset.
 	 */
 	CADMUS_COMPACT_IDLE_MS?: string;
 	/**
-	 * Absolute estimated-context token threshold for size-based compaction
-	 * (default 150000). Test suites may lower this.
+	 * Platform default for new bots' compactMaxContextTokens (default 150000).
+	 * Test suites may lower this.
 	 */
-	CADMUS_COMPACT_SIZE_TOKENS?: string;
+	CADMUS_COMPACT_MAX_CONTEXT_TOKENS?: string;
 	/**
 	 * Create-time first-run greeting. Unset/true enables it; "0"/"false" disables.
 	 * Tests set "0" so existing suites are not blocked by a parked ask_question.

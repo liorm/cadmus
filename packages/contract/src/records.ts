@@ -424,10 +424,6 @@ export const FamilyRecordSchema = Type.Object(
 			description:
 				"Default IANA timezone identifier for this family (e.g. 'America/Los_Angeles').",
 		}),
-		compactSettleDelayMs: Type.Number({
-			description:
-				"Short settle delay in milliseconds after a turn before a size-triggered compact may run. Prevents mid-turn compaction. 0 disables size-triggered compact arming (idle compact still applies).",
-		}),
 		teamLeaderBotId: Type.Optional(
 			Type.String({
 				minLength: 1,
@@ -539,12 +535,22 @@ export const BotRecordSchema = Type.Object(
 		createdAt: Type.Number({
 			description: "Epoch timestamp in milliseconds when the bot was created.",
 		}),
+		compactIdleMs: Type.Number({
+			minimum: 1,
+			description:
+				"Idle duration in milliseconds before host-managed compaction runs when context is under the max-context threshold. Default 86400000 (1 day).",
+		}),
+		compactMaxContextTokens: Type.Number({
+			minimum: 1,
+			description:
+				"Estimated context token count at or above which size-triggered compaction runs at turn end. Default 150000.",
+		}),
 		toolsEnv: Type.Optional(ToolsEnvSettingSchema),
 		metadata: Type.Optional(BotMetadataSchema),
 	},
 	{
 		description:
-			"Bot persona configuration defining default model, thinking budget, tool access, timezone, and optional client metadata.",
+			"Bot persona configuration defining default model, thinking budget, tool access, timezone, compaction knobs, and optional client metadata.",
 	},
 );
 export type BotRecord = Static<typeof BotRecordSchema>;

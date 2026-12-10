@@ -134,8 +134,6 @@ describe("Structured Logging System (`src/log.ts`)", () => {
 				accountId: uniqueAccountId("logs"),
 				familyId: "default",
 			};
-
-			await sendRpc("family.update", { compactSettleDelayMs: 5000 }, scope);
 			await sendRpc("bot.create", { slug: "log-bot", name: "Log Bot" }, scope);
 			await sendRpc(
 				"turn.submit",

@@ -289,6 +289,8 @@ describe("resolveConversationExtensionsAndTools for google", () => {
 		model: "google/gemini-4-hydrogen",
 		thinking: "medium",
 		timezone: "UTC",
+		compactIdleMs: 86_400_000,
+		compactMaxContextTokens: 150_000,
 		rootConversationId: 1,
 		primaryChatKey: "bot:helper",
 		createdAt: 1,

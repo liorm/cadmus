@@ -37,7 +37,6 @@ describe("catalog tools and runtime bash env gating", () => {
 
 	it("create, narrow allowlist, restore catalog, and reset to omitted set", async () => {
 		const options = await scope("round-trip");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await sendRpc<{ bot: { tools?: string[] } }>(
 			"bot.create",
 			{ slug: "assistant", name: "Assistant", model: "faux/echo" },
@@ -165,7 +164,6 @@ describe("catalog tools and runtime bash env gating", () => {
 
 	it("create_bot with omitted tools grants full catalog, while explicit [bash] restricts to bash", async () => {
 		const options = await scope("create-bot");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"bot.create",
 			{ slug: "caller", name: "Caller", model: "faux/echo" },
@@ -267,7 +265,6 @@ describe("catalog tools and runtime bash env gating", () => {
 
 	it("keeps bash registered when toolsEnv is disabled, guides the model, and fails cleanly at runtime", async () => {
 		const options = await scope("env-off");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"bot.create",
 			{

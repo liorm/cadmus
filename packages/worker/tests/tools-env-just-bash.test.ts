@@ -43,7 +43,6 @@ function toolIsError(events: ServerEvent[]): boolean | undefined {
 describe("just-bash tools env DO & D1 internals", () => {
 	it("verifies DO namespaceBytes, listStorageTables, and deregister storage cleanup", async () => {
 		const options = scope("dereg-jb");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await sendRpc<{
 			env: { envId: string; kind: string };
 		}>(
@@ -113,7 +112,6 @@ describe("just-bash tools env DO & D1 internals", () => {
 	it("isolates families until sharedWorkspace is set, including the byte cap", async () => {
 		const accountId = uniqueAccountId("env-share");
 		const alpha = { accountId, familyId: "default" };
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, alpha);
 		const createdFamily = await sendRpc(
 			"family.create",
 			{ familyId: "beta", name: "Beta" },
@@ -121,8 +119,6 @@ describe("just-bash tools env DO & D1 internals", () => {
 		);
 		expect(createdFamily.frame.ok).toBe(true);
 		const beta = { accountId, familyId: "beta" };
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, beta);
-
 		for (const options of [alpha, beta]) {
 			await sendRpc(
 				"bot.create",
@@ -261,10 +257,8 @@ describe("just-bash tools env DO & D1 internals", () => {
 	it("counts usage per family and records application errors without disconnecting", async () => {
 		const accountId = uniqueAccountId("env-usage");
 		const alpha = { accountId, familyId: "default" };
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, alpha);
 		await sendRpc("family.create", { familyId: "beta", name: "Beta" }, alpha);
 		const beta = { accountId, familyId: "beta" };
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, beta);
 		for (const options of [alpha, beta]) {
 			await sendRpc(
 				"bot.create",
@@ -323,7 +317,6 @@ describe("just-bash tools env DO & D1 internals", () => {
 
 	it("runs a schedule fork on the chat namespace and omits coding tools from harvest", async () => {
 		const options = scope("fork");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"bot.create",
 			{
@@ -396,8 +389,6 @@ describe("just-bash tools env DO & D1 internals", () => {
 				"chat:bot:assistant",
 			),
 		).toBe(0);
-
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"turn.submit",
 			{ chatKey: "bot:assistant", text: "please harvest this" },
@@ -458,7 +449,6 @@ describe("just-bash tools env DO & D1 internals", () => {
 
 	it("drops the unused store when persist flips and deletes removed bot namespaces", async () => {
 		const options = scope("persist");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await sendRpc<{ env: { envId: string; persist: boolean } }>(
 			"account.toolsEnvs.create",
 			{ kind: "just-bash", persist: true, label: "Disk" },
@@ -533,7 +523,6 @@ describe("just-bash tools env DO & D1 internals", () => {
 
 	it("does not clear a prefix-sharing account default when deleting another env", async () => {
 		const options = scope("d1like");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await env.CADMUS_ADMIN_DB.prepare(
 			`INSERT INTO cadmus_tools_envs (
           account_id, env_id, kind, label, workspace_path, persist,

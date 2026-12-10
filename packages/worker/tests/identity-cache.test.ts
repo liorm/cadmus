@@ -54,11 +54,7 @@ describe("identity prompt cache", () => {
 		installIdentityClock(() => now);
 		const sink = installProviderRequestCapture();
 		try {
-			const family = await sendRpc(
-				"family.update",
-				{ compactSettleDelayMs: 0, timezone: "UTC" },
-				scope,
-			);
+			const family = await sendRpc("family.update", { timezone: "UTC" }, scope);
 			expect(family.frame.ok).toBe(true);
 			const created = await sendRpc(
 				"bot.create",

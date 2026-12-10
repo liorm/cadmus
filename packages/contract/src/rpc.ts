@@ -449,7 +449,7 @@ export type FamilyCreateRpc = Rpc<FamilyCreateCommand, FamilyCreateResult>;
 /** RPC contract for `family.get`: retrieves metadata for a bot family. */
 export type FamilyGetRpc = Rpc<FamilyGetCommand, FamilyGetResult>;
 
-/** RPC contract for `family.update`: updates bot family settings (name, timezone, compact settle delay). */
+/** RPC contract for `family.update`: updates bot family settings (name, timezone, Team Leader). */
 export type FamilyUpdateRpc = Rpc<FamilyUpdateCommand, FamilyUpdateResult>;
 
 /** RPC contract for `family.delete`: permanently deletes a bot family. */

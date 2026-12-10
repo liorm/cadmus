@@ -883,12 +883,6 @@ export const FamilyCreateCommandSchema = Type.Object(
 							"Optional default IANA timezone identifier for this family (defaults to account timezone).",
 					}),
 				),
-				compactSettleDelayMs: Type.Optional(
-					Type.Number({
-						description:
-							"Optional settle delay in milliseconds after a turn before size-triggered compaction may run (defaults to 60000ms). 0 disables size-triggered arming.",
-					}),
-				),
 			},
 			{
 				description: "Configuration parameters for creating a new bot family.",
@@ -971,12 +965,6 @@ export const FamilyUpdateCommandSchema = Type.Object(
 							"Optional updated default IANA timezone identifier for this family.",
 					}),
 				),
-				compactSettleDelayMs: Type.Optional(
-					Type.Number({
-						description:
-							"Optional updated compact settle delay in milliseconds. 0 disables size-triggered compact arming.",
-					}),
-				),
 				teamLeaderBotId: Type.Optional(
 					Type.Union([Type.String({ minLength: 1 }), Type.Null()], {
 						description:
@@ -993,7 +981,7 @@ export const FamilyUpdateCommandSchema = Type.Object(
 	{
 		grant: "family.manage",
 		description:
-			"Update bot family settings including display name, timezone, compact settle delay, or Team Leader bot.",
+			"Update bot family settings including display name, timezone, or Team Leader bot.",
 	},
 );
 export type FamilyUpdateCommand = Static<typeof FamilyUpdateCommandSchema>;
@@ -1176,6 +1164,20 @@ export const BotCreateCommandSchema = Type.Object(
 							"Optional IANA timezone identifier for this bot (defaults to the family timezone when omitted).",
 					}),
 				),
+				compactIdleMs: Type.Optional(
+					Type.Number({
+						minimum: 1,
+						description:
+							"Optional idle duration in milliseconds before host-managed compaction when under the max-context threshold (defaults to 86400000 / 1 day).",
+					}),
+				),
+				compactMaxContextTokens: Type.Optional(
+					Type.Number({
+						minimum: 1,
+						description:
+							"Optional estimated context token threshold for size-triggered compaction at turn end (defaults to 150000).",
+					}),
+				),
 				metadata: Type.Optional(BotMetadataSchema),
 				skills: Type.Optional(
 					Type.Array(
@@ -1311,6 +1313,20 @@ export const BotUpdateCommandSchema = Type.Object(
 							"Optional updated IANA timezone identifier for cron schedules and time context.",
 					}),
 				),
+				compactIdleMs: Type.Optional(
+					Type.Number({
+						minimum: 1,
+						description:
+							"Optional updated idle duration in milliseconds before host-managed compaction when under the max-context threshold.",
+					}),
+				),
+				compactMaxContextTokens: Type.Optional(
+					Type.Number({
+						minimum: 1,
+						description:
+							"Optional updated estimated context token threshold for size-triggered compaction at turn end.",
+					}),
+				),
 				metadata: Type.Optional(BotMetadataPatchSchema),
 			},
 			{
@@ -1322,7 +1338,7 @@ export const BotUpdateCommandSchema = Type.Object(
 	{
 		grant: "bot.write",
 		description:
-			"Update an existing bot's model, thinking budget, tool access, display name, soul, timezone, or metadata.",
+			"Update an existing bot's model, thinking budget, tool access, display name, soul, timezone, compaction knobs, or metadata.",
 	},
 );
 export type BotUpdateCommand = Static<typeof BotUpdateCommandSchema>;

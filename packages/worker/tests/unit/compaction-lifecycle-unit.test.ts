@@ -3,32 +3,40 @@ import {
 	buildCadmusCompactionSummary,
 	contextSizeExceeded,
 	DEFAULT_COMPACT_IDLE_MS,
-	DEFAULT_COMPACT_SIZE_TOKENS,
+	DEFAULT_COMPACT_MAX_CONTEXT_TOKENS,
+	normalizeCompactIdleMs,
+	normalizeCompactMaxContextTokens,
 	resolveCompactIdleMs,
-	resolveCompactSizeTokens,
+	resolveCompactMaxContextTokens,
 } from "../../src/compaction-lifecycle.js";
 
 describe("compaction lifecycle defaults & summary", () => {
 	it("keeps the documented idle and absolute size defaults", () => {
 		expect(DEFAULT_COMPACT_IDLE_MS).toBe(86_400_000);
-		expect(DEFAULT_COMPACT_SIZE_TOKENS).toBe(150_000);
+		expect(DEFAULT_COMPACT_MAX_CONTEXT_TOKENS).toBe(150_000);
 		expect(resolveCompactIdleMs(undefined, "test")).toBe(
 			DEFAULT_COMPACT_IDLE_MS,
 		);
-		expect(resolveCompactSizeTokens(undefined, "test")).toBe(
-			DEFAULT_COMPACT_SIZE_TOKENS,
+		expect(resolveCompactMaxContextTokens(undefined, "test")).toBe(
+			DEFAULT_COMPACT_MAX_CONTEXT_TOKENS,
 		);
 		expect(contextSizeExceeded(150_000, 150_000)).toBe(true);
 		expect(contextSizeExceeded(149_999, 150_000)).toBe(false);
 		expect(contextSizeExceeded(200_000, 0)).toBe(false);
 	});
 
-	it("clamps test size/idle overrides and ignores non-numeric strings", () => {
+	it("clamps test size/idle overrides and normalizes bot values", () => {
 		expect(resolveCompactIdleMs("5000", "test")).toBe(5000);
 		expect(resolveCompactIdleMs("nope", "test")).toBe(DEFAULT_COMPACT_IDLE_MS);
-		expect(resolveCompactSizeTokens("70000", "test")).toBe(70_000);
-		expect(resolveCompactSizeTokens("abc", "test")).toBe(
-			DEFAULT_COMPACT_SIZE_TOKENS,
+		expect(resolveCompactMaxContextTokens("70000", "test")).toBe(70_000);
+		expect(resolveCompactMaxContextTokens("abc", "test")).toBe(
+			DEFAULT_COMPACT_MAX_CONTEXT_TOKENS,
+		);
+		expect(normalizeCompactIdleMs(3_600_000)).toBe(3_600_000);
+		expect(normalizeCompactIdleMs(0)).toBe(DEFAULT_COMPACT_IDLE_MS);
+		expect(normalizeCompactMaxContextTokens(50_000)).toBe(50_000);
+		expect(normalizeCompactMaxContextTokens(-1)).toBe(
+			DEFAULT_COMPACT_MAX_CONTEXT_TOKENS,
 		);
 	});
 

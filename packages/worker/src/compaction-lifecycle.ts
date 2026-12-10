@@ -4,6 +4,9 @@
  * Auto pi-durable compaction is disabled; Cadmus arms an internal
  * `compact:<chatKey>` ScheduleTask and, when size or idle thresholds are met,
  * harvests since the last compaction then calls Conversation.compact().
+ *
+ * Size-triggered compact is armed at turn end with no settle timer (delay 0)
+ * so harvest/compact never starts mid-turn. Idle uses the bot's compactIdleMs.
  */
 
 import type { Message } from "@earendil-works/pi-ai";
@@ -14,16 +17,13 @@ export const DEFAULT_COMPACT_IDLE_MS = 86_400_000;
 
 /**
  * Absolute estimated-context token count that triggers size-based compaction
- * (aggressive default: compact once the live context is this large).
+ * at turn end (aggressive default: compact once the live context is this large).
  */
-export const DEFAULT_COMPACT_SIZE_TOKENS = 150_000;
+export const DEFAULT_COMPACT_MAX_CONTEXT_TOKENS = 150_000;
 
-/**
- * Short pause after a turn before a size-triggered compact actually runs, so we
- * never start harvest/compact mid-turn. Family setting `compactSettleDelayMs`
- * (env default 60s). `0` disables size-triggered arming.
- */
-export const DEFAULT_COMPACT_SETTLE_DELAY_MS = 60_000;
+/** Upper clamps for bot compaction knobs (contract minimum is 1). */
+export const MAX_COMPACT_IDLE_MS = 365 * 86_400_000;
+export const MAX_COMPACT_MAX_CONTEXT_TOKENS = 10_000_000;
 
 /**
  * Instructions passed to Conversation.compact() so any model summarizer path
@@ -58,20 +58,58 @@ export function resolveCompactIdleMs(
 	raw: string | undefined,
 	deployEnv: unknown,
 ): number {
-	const overridden = resolveClampedTestInt(raw, deployEnv, 0, 365 * 86_400_000);
+	const overridden = resolveClampedTestInt(
+		raw,
+		deployEnv,
+		1,
+		MAX_COMPACT_IDLE_MS,
+	);
 	if (overridden !== null) return overridden;
-	const parsed = parseClampedInt(raw, 0, 365 * 86_400_000);
+	const parsed = parseClampedInt(raw, 1, MAX_COMPACT_IDLE_MS);
 	return parsed ?? DEFAULT_COMPACT_IDLE_MS;
 }
 
-export function resolveCompactSizeTokens(
+export function resolveCompactMaxContextTokens(
 	raw: string | undefined,
 	deployEnv: unknown,
 ): number {
-	const overridden = resolveClampedTestInt(raw, deployEnv, 0, 10_000_000);
+	const overridden = resolveClampedTestInt(
+		raw,
+		deployEnv,
+		1,
+		MAX_COMPACT_MAX_CONTEXT_TOKENS,
+	);
 	if (overridden !== null) return overridden;
-	const parsed = parseClampedInt(raw, 0, 10_000_000);
-	return parsed ?? DEFAULT_COMPACT_SIZE_TOKENS;
+	const parsed = parseClampedInt(raw, 1, MAX_COMPACT_MAX_CONTEXT_TOKENS);
+	return parsed ?? DEFAULT_COMPACT_MAX_CONTEXT_TOKENS;
+}
+
+/** Normalize a bot-provided idle duration; falls back to platform default. */
+export function normalizeCompactIdleMs(value: number | undefined): number {
+	if (
+		typeof value === "number" &&
+		Number.isFinite(value) &&
+		value >= 1 &&
+		value <= MAX_COMPACT_IDLE_MS
+	) {
+		return Math.floor(value);
+	}
+	return DEFAULT_COMPACT_IDLE_MS;
+}
+
+/** Normalize a bot-provided max-context threshold; falls back to platform default. */
+export function normalizeCompactMaxContextTokens(
+	value: number | undefined,
+): number {
+	if (
+		typeof value === "number" &&
+		Number.isFinite(value) &&
+		value >= 1 &&
+		value <= MAX_COMPACT_MAX_CONTEXT_TOKENS
+	) {
+		return Math.floor(value);
+	}
+	return DEFAULT_COMPACT_MAX_CONTEXT_TOKENS;
 }
 
 export function contextSizeExceeded(
@@ -121,59 +159,55 @@ export function buildCadmusCompactionSummary(input: {
 	const facts: string[] = [];
 
 	for (const message of input.messages) {
-		if (message.role === "system") continue;
-		const text = messagePlainText(message).trim();
-		if (!text) continue;
-		const line = truncate(text, 240);
-		if (message.role === "user") {
-			userSnippets.push(line);
+		const text = messagePlainText(message);
+		if (!text.trim()) continue;
+		const role = message.role;
+		if (role === "user" || role === "assistant") {
+			const line = truncate(text, 240);
 			if (CALIBRATION_PATTERNS.some((re) => re.test(text))) {
-				calibration.push(`- User: ${line}`);
+				calibration.push(`- (${role}) ${line}`);
 			}
-			const remember = /\[remember:\s*([^\]]+)\]/i.exec(text);
-			if (remember?.[1]) {
-				facts.push(`- ${truncate(remember[1], 200)}`);
-			}
-		} else if (message.role === "assistant") {
-			assistantSnippets.push(line);
-			if (CALIBRATION_PATTERNS.some((re) => re.test(text))) {
-				calibration.push(`- Assistant: ${line}`);
+			if (role === "user") userSnippets.push(line);
+			else assistantSnippets.push(line);
+			const remember = /\[remember:\s*([^\]]+)\]/gi;
+			for (const match of text.matchAll(remember)) {
+				const fact = match[1]?.trim();
+				if (fact) facts.push(`- ${truncate(fact, 160)}`);
 			}
 		}
 	}
 
-	if (input.instructions?.trim()) {
-		// Keep host instructions visible inside the summary for auditability.
-		calibration.unshift(
-			`- Compact guidance: ${truncate(input.instructions, 200)}`,
-		);
-	}
-
-	const firstUser = userSnippets[0];
-	const lastUser = userSnippets[userSnippets.length - 1];
-	const progress = [
-		`- Summarized ${userSnippets.length} user turns and ${assistantSnippets.length} assistant turns.`,
-		firstUser ? `- Initial topic: ${firstUser}` : undefined,
-		lastUser && lastUser !== firstUser
-			? `- Latest request: ${lastUser}`
-			: undefined,
-	].filter((line): line is string => Boolean(line));
-
-	const calibrationBody =
+	const calibrationBlock =
 		calibration.length > 0
-			? calibration.join("\n")
+			? calibration.slice(0, 12).join("\n")
 			: "None captured in this window.";
-	const factsBody =
-		facts.length > 0 ? facts.join("\n") : "None captured in this window.";
+	const summaryBits = [
+		userSnippets.length
+			? `User topics: ${userSnippets.slice(0, 6).join("; ")}`
+			: null,
+		assistantSnippets.length
+			? `Assistant outcomes: ${assistantSnippets.slice(0, 6).join("; ")}`
+			: null,
+	].filter(Boolean);
+	const conversationBlock =
+		summaryBits.length > 0
+			? summaryBits.join("\n")
+			: "No substantive turns in this window.";
+	const factsBlock =
+		facts.length > 0 ? facts.slice(0, 12).join("\n") : "None captured.";
 
-	return [
+	const parts = [
 		"## Active Task / Calibration",
-		calibrationBody,
+		calibrationBlock,
 		"",
 		"## Conversation Summary",
-		progress.join("\n"),
+		conversationBlock,
 		"",
 		"## Key Facts",
-		factsBody,
-	].join("\n");
+		factsBlock,
+	];
+	if (input.instructions?.trim()) {
+		parts.push("", `Compact guidance: ${input.instructions.trim()}`);
+	}
+	return parts.join("\n");
 }

@@ -15,6 +15,17 @@ import { Button } from "@/components/ui/button";
 import { useCadmus } from "@/context/CadmusContext";
 import { allowlistCount } from "@/lib/allowlist-count";
 import { type BotPaletteSlot, botColor } from "@/lib/bot-color";
+import {
+	DEFAULT_COMPACT_IDLE_MS,
+	DEFAULT_COMPACT_MAX_CONTEXT_TOKENS,
+	type IdleUnit,
+	idleMsToUnitValue,
+	idleUnitValueToMs,
+	kToTokens,
+	parsePositiveNumber,
+	preferIdleUnit,
+	tokensToK,
+} from "@/lib/compact-settings";
 import type { LoadPhase } from "@/lib/load-state";
 import {
 	clampThinkingForModel,
@@ -51,6 +62,21 @@ export function ConfigPanel({
 	const [configAttempt, setConfigAttempt] = useState(0);
 	const [envOpen, setEnvOpen] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState(false);
+	const idleMs = bot.compactIdleMs ?? DEFAULT_COMPACT_IDLE_MS;
+	const [idleUnit, setIdleUnit] = useState<IdleUnit>(() =>
+		preferIdleUnit(idleMs),
+	);
+	const [idleValue, setIdleValue] = useState(() =>
+		String(idleMsToUnitValue(idleMs, preferIdleUnit(idleMs))),
+	);
+	const [maxContextK, setMaxContextK] = useState(() =>
+		String(
+			tokensToK(
+				bot.compactMaxContextTokens ?? DEFAULT_COMPACT_MAX_CONTEXT_TOKENS,
+			),
+		),
+	);
+	const [compactError, setCompactError] = useState<string | null>(null);
 	const slot = botColor(bot);
 	const envNames = Object.fromEntries(
 		envs.map((env) => [env.envId, env.label?.trim() || env.envId]),
@@ -135,6 +161,35 @@ export function ConfigPanel({
 	async function setToolsEnv(toolsEnv: ToolsEnvSetting) {
 		await patch({ toolsEnv });
 		setEnvOpen(false);
+	}
+
+	useEffect(() => {
+		const nextIdle = bot.compactIdleMs ?? DEFAULT_COMPACT_IDLE_MS;
+		const unit = preferIdleUnit(nextIdle);
+		setIdleUnit(unit);
+		setIdleValue(String(idleMsToUnitValue(nextIdle, unit)));
+		setMaxContextK(
+			String(
+				tokensToK(
+					bot.compactMaxContextTokens ?? DEFAULT_COMPACT_MAX_CONTEXT_TOKENS,
+				),
+			),
+		);
+		setCompactError(null);
+	}, [bot.compactIdleMs, bot.compactMaxContextTokens]);
+
+	async function saveCompaction() {
+		const idleNum = parsePositiveNumber(idleValue);
+		const maxKNum = parsePositiveNumber(maxContextK);
+		if (idleNum === undefined || maxKNum === undefined) {
+			setCompactError("Enter positive idle duration and max context values.");
+			return;
+		}
+		setCompactError(null);
+		await patch({
+			compactIdleMs: idleUnitValueToMs(idleNum, idleUnit),
+			compactMaxContextTokens: kToTokens(maxKNum),
+		});
 	}
 
 	return (
@@ -281,6 +336,64 @@ export function ConfigPanel({
 							</Button>
 						) : null}
 					</div>
+				</div>
+			</section>
+			<section className="mb-4">
+				<h2 className="mb-2 text-[length:var(--fs-xs)] font-semibold uppercase tracking-wide text-text-muted">
+					Compaction
+				</h2>
+				<div className="space-y-3 rounded-md border border-border bg-surface px-3 py-3">
+					<label className="flex flex-col gap-1">
+						<span className="font-semibold">Idle before compact</span>
+						<div className="flex gap-2">
+							<input
+								type="number"
+								min={0.01}
+								step="any"
+								value={idleValue}
+								onChange={(e) => setIdleValue(e.target.value)}
+								className="min-h-tap w-full rounded-md border border-border bg-bg px-3 text-[length:var(--fs-base)] text-text outline-none"
+								aria-label="Idle duration before compaction"
+							/>
+							<select
+								value={idleUnit}
+								onChange={(e) => setIdleUnit(e.target.value as IdleUnit)}
+								className="min-h-tap min-w-[6.5rem] rounded-md border border-border bg-bg px-2 text-[length:var(--fs-base)] text-text outline-none"
+								aria-label="Idle duration unit"
+							>
+								<option value="hours">hours</option>
+								<option value="days">days</option>
+							</select>
+						</div>
+					</label>
+					<label className="flex flex-col gap-1">
+						<span className="font-semibold">Max context before compact</span>
+						<div className="flex items-center gap-2">
+							<input
+								type="number"
+								min={0.1}
+								step="any"
+								value={maxContextK}
+								onChange={(e) => setMaxContextK(e.target.value)}
+								className="min-h-tap w-full rounded-md border border-border bg-bg px-3 text-[length:var(--fs-base)] text-text outline-none"
+								aria-label="Max context in thousands of tokens"
+							/>
+							<span className="shrink-0 text-[length:var(--fs-sm)] text-text-muted">
+								k tokens
+							</span>
+						</div>
+						<span className="text-[length:var(--fs-sm)] text-text-muted">
+							Size compact runs at turn end once context reaches this bar.
+						</span>
+					</label>
+					{compactError ? (
+						<p className="text-[length:var(--fs-sm)] text-danger">
+							{compactError}
+						</p>
+					) : null}
+					<Button type="button" onClick={() => void saveCompaction()}>
+						Save compaction
+					</Button>
 				</div>
 			</section>
 			<Button

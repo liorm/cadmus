@@ -17,6 +17,17 @@ import {
 	botEditSubmitLabel,
 } from "@/lib/bot-edit-model";
 import { cn } from "@/lib/cn";
+import {
+	DEFAULT_COMPACT_IDLE_MS,
+	DEFAULT_COMPACT_MAX_CONTEXT_TOKENS,
+	type IdleUnit,
+	idleMsToUnitValue,
+	idleUnitValueToMs,
+	kToTokens,
+	parsePositiveNumber,
+	preferIdleUnit,
+	tokensToK,
+} from "@/lib/compact-settings";
 import { pickDefaultModelRef } from "@/lib/model-options";
 import { usePrototypeUi } from "@/lib/prototype-state";
 
@@ -62,6 +73,25 @@ export function BotEditSheet(props: BotEditSheetProps) {
 	const [name, setName] = useState(() => initialName(mode, bot));
 	const [hue, setHue] = useState(() => initialHue(mode, bot));
 	const [model, setModel] = useState(() => initialModel(mode, bot, []));
+	const initialIdleMs =
+		mode === "edit" && bot
+			? (bot.compactIdleMs ?? DEFAULT_COMPACT_IDLE_MS)
+			: DEFAULT_COMPACT_IDLE_MS;
+	const [idleUnit, setIdleUnit] = useState<IdleUnit>(() =>
+		preferIdleUnit(initialIdleMs),
+	);
+	const [idleValue, setIdleValue] = useState(() =>
+		String(idleMsToUnitValue(initialIdleMs, preferIdleUnit(initialIdleMs))),
+	);
+	const [maxContextK, setMaxContextK] = useState(() =>
+		String(
+			tokensToK(
+				mode === "edit" && bot
+					? (bot.compactMaxContextTokens ?? DEFAULT_COMPACT_MAX_CONTEXT_TOKENS)
+					: DEFAULT_COMPACT_MAX_CONTEXT_TOKENS,
+			),
+		),
+	);
 	const [models, setModels] = useState<ModelInfo[]>([]);
 	const [modelsReady, setModelsReady] = useState(false);
 	const [modelsError, setModelsError] = useState<string | undefined>();
@@ -72,6 +102,23 @@ export function BotEditSheet(props: BotEditSheetProps) {
 		if (mode === "edit" && !bot) return;
 		setName(initialName(mode, bot));
 		setHue(initialHue(mode, bot));
+		const idleMs =
+			mode === "edit" && bot
+				? (bot.compactIdleMs ?? DEFAULT_COMPACT_IDLE_MS)
+				: DEFAULT_COMPACT_IDLE_MS;
+		const unit = preferIdleUnit(idleMs);
+		setIdleUnit(unit);
+		setIdleValue(String(idleMsToUnitValue(idleMs, unit)));
+		setMaxContextK(
+			String(
+				tokensToK(
+					mode === "edit" && bot
+						? (bot.compactMaxContextTokens ??
+								DEFAULT_COMPACT_MAX_CONTEXT_TOKENS)
+						: DEFAULT_COMPACT_MAX_CONTEXT_TOKENS,
+				),
+			),
+		);
 	}, [bot, mode]);
 
 	useEffect(() => {
@@ -112,22 +159,37 @@ export function BotEditSheet(props: BotEditSheetProps) {
 
 	const title = botEditSheetTitle(mode);
 	const heading = name.trim() || (mode === "create" ? "New bot" : "Bot");
-	const canSubmit = name.trim().length > 0 && !busy;
+	const parsedIdle = parsePositiveNumber(idleValue);
+	const parsedMaxK = parsePositiveNumber(maxContextK);
+	const canSubmit =
+		name.trim().length > 0 &&
+		parsedIdle !== undefined &&
+		parsedMaxK !== undefined &&
+		!busy;
 
 	async function handleSubmit(event: FormEvent) {
 		event.preventDefault();
 		const trimmed = name.trim();
-		if (!trimmed || busy) return;
+		const idleNum = parsePositiveNumber(idleValue);
+		const maxKNum = parsePositiveNumber(maxContextK);
+		if (!trimmed || busy || idleNum === undefined || maxKNum === undefined) {
+			setError("Idle duration and max context must be positive numbers.");
+			return;
+		}
 		setBusy(true);
 		setError(undefined);
 		const color = colorTokenFromHue(hue);
 		const modelPayload = model.trim() || undefined;
+		const compactIdleMs = idleUnitValueToMs(idleNum, idleUnit);
+		const compactMaxContextTokens = kToTokens(maxKNum);
 
 		try {
 			if (mode === "create") {
 				const res = await client.callRpc<{ bot: BotRecord }>("bot.create", {
 					name: trimmed,
 					...(modelPayload ? { model: modelPayload } : {}),
+					compactIdleMs,
+					compactMaxContextTokens,
 					metadata: { color },
 				});
 				if (!res.ok || !res.result?.bot) {
@@ -162,6 +224,8 @@ export function BotEditSheet(props: BotEditSheetProps) {
 				botId,
 				name: trimmed,
 				...(modelPayload ? { model: modelPayload } : {}),
+				compactIdleMs,
+				compactMaxContextTokens,
 				metadata: { color },
 			});
 			if (!res.ok) {
@@ -293,6 +357,71 @@ export function BotEditSheet(props: BotEditSheetProps) {
 												Model used for this bot
 											</p>
 										)}
+									</div>
+								);
+							}
+
+							if (section.id === "compaction") {
+								return (
+									<div key={section.id} className="space-y-4">
+										<p className="text-sm font-medium text-muted">
+											{section.label}
+										</p>
+										<label className="block">
+											<span className="text-sm text-muted">
+												Idle before compact
+											</span>
+											<div className="mt-2 flex gap-2">
+												<input
+													type="number"
+													min={0.01}
+													step="any"
+													value={idleValue}
+													onChange={(e) => setIdleValue(e.target.value)}
+													disabled={busy}
+													inputMode="decimal"
+													className="w-full rounded-2xl border border-border bg-ink-wash px-3.5 py-2.5 text-base text-text outline-none disabled:opacity-60"
+													aria-label="Idle duration before compaction"
+												/>
+												<select
+													value={idleUnit}
+													onChange={(e) =>
+														setIdleUnit(e.target.value as IdleUnit)
+													}
+													disabled={busy}
+													className="min-w-[6.5rem] rounded-2xl border border-border bg-ink-wash px-3 py-2.5 text-base text-text outline-none disabled:opacity-60"
+													aria-label="Idle duration unit"
+												>
+													<option value="hours">hours</option>
+													<option value="days">days</option>
+												</select>
+											</div>
+										</label>
+										<label className="block">
+											<span className="text-sm text-muted">
+												Max context before compact
+											</span>
+											<div className="mt-2 flex items-center gap-2">
+												<input
+													type="number"
+													min={0.1}
+													step="any"
+													value={maxContextK}
+													onChange={(e) => setMaxContextK(e.target.value)}
+													disabled={busy}
+													inputMode="decimal"
+													className="w-full rounded-2xl border border-border bg-ink-wash px-3.5 py-2.5 text-base text-text outline-none disabled:opacity-60"
+													aria-label="Max context in thousands of tokens"
+												/>
+												<span className="shrink-0 text-sm text-muted">
+													k tokens
+												</span>
+											</div>
+											<p className="mt-2 text-sm text-muted">
+												Size compact runs at turn end once context reaches this
+												bar. Idle compact waits the duration above.
+											</p>
+										</label>
 									</div>
 								);
 							}

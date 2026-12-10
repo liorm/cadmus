@@ -406,9 +406,6 @@ export class CadmusEnvDO extends DurableObject<Env> {
 			db: this.env.CADMUS_ADMIN_DB,
 			encryptionKey: this.env.CADMUS_ENCRYPTION_KEY,
 			defaultTimezone: this.env.CADMUS_DEFAULT_TIMEZONE ?? "UTC",
-			defaultCompactSettleDelayMs: Number(
-				this.env.CADMUS_COMPACT_SETTLE_DELAY_MS ?? 60_000,
-			),
 		});
 	}
 

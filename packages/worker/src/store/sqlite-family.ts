@@ -204,10 +204,13 @@ class SqliteBotStore implements BotStore {
 				timezone?: string | null;
 				tools_env_json?: string | null;
 				metadata_json?: string | null;
+				compact_idle_ms?: number | null;
+				compact_max_context_tokens?: number | null;
 				root_conversation_id: number;
 				created_at: number;
 			}>(
-				`SELECT id, name, model, thinking, tools_json, timezone, tools_env_json, metadata_json, root_conversation_id, created_at
+				`SELECT id, name, model, thinking, tools_json, timezone, tools_env_json, metadata_json,
+            compact_idle_ms, compact_max_context_tokens, root_conversation_id, created_at
          FROM cadmus_bots
          ORDER BY created_at ASC, id ASC`,
 			)
@@ -226,10 +229,13 @@ class SqliteBotStore implements BotStore {
 				timezone?: string | null;
 				tools_env_json?: string | null;
 				metadata_json?: string | null;
+				compact_idle_ms?: number | null;
+				compact_max_context_tokens?: number | null;
 				root_conversation_id: number;
 				created_at: number;
 			}>(
-				`SELECT id, name, model, thinking, tools_json, timezone, tools_env_json, metadata_json, root_conversation_id, created_at
+				`SELECT id, name, model, thinking, tools_json, timezone, tools_env_json, metadata_json,
+            compact_idle_ms, compact_max_context_tokens, root_conversation_id, created_at
          FROM cadmus_bots
          WHERE id = ?`,
 				botId,
@@ -250,8 +256,11 @@ class SqliteBotStore implements BotStore {
 				? JSON.stringify(bot.metadata)
 				: null;
 		this.sql.exec(
-			`INSERT INTO cadmus_bots (id, name, model, thinking, tools_json, timezone, tools_env_json, metadata_json, root_conversation_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			`INSERT INTO cadmus_bots (
+         id, name, model, thinking, tools_json, timezone, tools_env_json, metadata_json,
+         compact_idle_ms, compact_max_context_tokens, root_conversation_id, created_at
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          name = excluded.name,
          model = excluded.model,
@@ -260,6 +269,8 @@ class SqliteBotStore implements BotStore {
          timezone = excluded.timezone,
          tools_env_json = excluded.tools_env_json,
          metadata_json = excluded.metadata_json,
+         compact_idle_ms = excluded.compact_idle_ms,
+         compact_max_context_tokens = excluded.compact_max_context_tokens,
          root_conversation_id = excluded.root_conversation_id`,
 			bot.id,
 			bot.name,
@@ -269,6 +280,8 @@ class SqliteBotStore implements BotStore {
 			bot.timezone,
 			toolsEnvJson,
 			metadataJson,
+			bot.compactIdleMs,
+			bot.compactMaxContextTokens,
 			bot.rootConversationId,
 			bot.createdAt,
 		);
@@ -312,6 +325,8 @@ class SqliteBotStore implements BotStore {
 		timezone?: string | null;
 		tools_env_json?: string | null;
 		metadata_json?: string | null;
+		compact_idle_ms?: number | null;
+		compact_max_context_tokens?: number | null;
 		root_conversation_id: number;
 		created_at: number;
 	}): BotRecord {
@@ -321,6 +336,15 @@ class SqliteBotStore implements BotStore {
 			model: row.model,
 			thinking: row.thinking as ThinkingLevel,
 			timezone: row.timezone ?? "UTC",
+			compactIdleMs:
+				row.compact_idle_ms != null && Number(row.compact_idle_ms) >= 1
+					? Number(row.compact_idle_ms)
+					: 86_400_000,
+			compactMaxContextTokens:
+				row.compact_max_context_tokens != null &&
+				Number(row.compact_max_context_tokens) >= 1
+					? Number(row.compact_max_context_tokens)
+					: 150_000,
 			rootConversationId: Number(row.root_conversation_id),
 			primaryChatKey: primaryChatKey(row.id),
 			createdAt: Number(row.created_at),
@@ -2058,6 +2082,8 @@ export class SqliteFamilyStore implements FamilyStore {
         timezone TEXT NOT NULL DEFAULT 'UTC',
         tools_env_json TEXT,
         metadata_json TEXT,
+        compact_idle_ms INTEGER NOT NULL DEFAULT 86400000,
+        compact_max_context_tokens INTEGER NOT NULL DEFAULT 150000,
         root_conversation_id INTEGER NOT NULL,
         created_at INTEGER NOT NULL
       );
@@ -2284,6 +2310,16 @@ export class SqliteFamilyStore implements FamilyStore {
         ON cadmus_usage_events(timestamp_ms, bot_id, model_ref);
     `);
 		ensureBotColumn(this.sql, "metadata_json", "TEXT");
+		ensureBotColumn(
+			this.sql,
+			"compact_idle_ms",
+			"INTEGER NOT NULL DEFAULT 86400000",
+		);
+		ensureBotColumn(
+			this.sql,
+			"compact_max_context_tokens",
+			"INTEGER NOT NULL DEFAULT 150000",
+		);
 		ensureChatColumn(this.sql, "harvest_enabled", "INTEGER NOT NULL DEFAULT 1");
 		ensureChatColumn(this.sql, "kind", "TEXT NOT NULL DEFAULT 'direct'");
 		ensureChatColumn(this.sql, "deleted_at", "INTEGER");

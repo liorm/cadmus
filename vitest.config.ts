@@ -58,11 +58,9 @@ export default defineConfig({
 					CADMUS_PUBLIC_URL: "https://example.com",
 					CADMUS_ENCRYPTION_KEY: "test-cadmus-encryption-key-32bytes!",
 					CADMUS_DEFAULT_TIMEZONE: "UTC",
-					CADMUS_COMPACT_SETTLE_DELAY_MS: "200",
-					// Keep idle compact far away in tests; size tests use family settle delay.
+					// Platform defaults for new bots; size tests override per-bot max context.
 					CADMUS_COMPACT_IDLE_MS: "86400000",
-					// Below faux/echo filler size so host size-trigger tests can fire.
-					CADMUS_COMPACT_SIZE_TOKENS: "50000",
+					CADMUS_COMPACT_MAX_CONTEXT_TOKENS: "150000",
 					CADMUS_BOT_FIRST_RUN: "0",
 					GOOGLE_CLIENT_ID: "test-google-client.apps.googleusercontent.com",
 					GOOGLE_CLIENT_SECRET: "test-google-client-secret",

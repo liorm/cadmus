@@ -77,7 +77,6 @@ export interface StoredToolsEnv {
 export interface FamilySettingsPatch {
 	name?: string;
 	timezone?: string;
-	compactSettleDelayMs?: number;
 	/** Non-empty bot id sets the Team Leader. null clears it. Omit to leave unchanged. */
 	teamLeaderBotId?: string | null;
 }
@@ -393,7 +392,6 @@ export interface AdminStore {
 		defaults?: {
 			name?: string;
 			timezone?: string;
-			compactSettleDelayMs?: number;
 		},
 	): Promise<FamilyRecord>;
 	createFamily(
@@ -402,7 +400,6 @@ export interface AdminStore {
 			familyId?: string;
 			name: string;
 			timezone?: string;
-			compactSettleDelayMs?: number;
 		},
 	): Promise<FamilyRecord>;
 	updateFamily(

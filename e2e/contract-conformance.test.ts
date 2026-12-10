@@ -312,7 +312,6 @@ describe("contract conformance", () => {
 		await call("family.usage", { range: "30d" });
 		await call("family.update", {
 			name: "Conformance renamed",
-			compactSettleDelayMs: 60000,
 		});
 		const extra = await call("family.create", {
 			familyId: extraFamilyId,

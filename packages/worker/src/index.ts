@@ -128,16 +128,12 @@ const routes = {
 		if (webResponse) return webResponse;
 
 		const defaultTimezone = env.CADMUS_DEFAULT_TIMEZONE ?? "UTC";
-		const defaultCompactSettleDelayMs = Number(
-			env.CADMUS_COMPACT_SETTLE_DELAY_MS ?? 60_000,
-		);
 		const edgeCache = getEdgeCache(env);
 
 		const adminStore = new D1AdminStore({
 			db: env.CADMUS_ADMIN_DB,
 			encryptionKey: env.CADMUS_ENCRYPTION_KEY,
 			defaultTimezone,
-			defaultCompactSettleDelayMs,
 			edgeCache,
 			bootstrapEmail: env.CADMUS_BOOTSTRAP_SUPER_ADMIN_EMAIL,
 			deployEnv: env.CADMUS_DEPLOY_ENV,
@@ -229,7 +225,6 @@ const routes = {
 				accountId,
 				requestedFamilyId,
 				defaultTimezone,
-				defaultCompactSettleDelayMs,
 			);
 			if (!family) {
 				reqLog.warn("websocket upgrade rejected: family not found");
@@ -263,7 +258,6 @@ const routes = {
 				accountId,
 				requestedFamilyId,
 				defaultTimezone,
-				defaultCompactSettleDelayMs,
 			);
 			if (!family) {
 				reqLog.warn("sse stream rejected: family not found");
@@ -324,7 +318,6 @@ const routes = {
 				raw,
 				reqLog,
 				defaultTimezone,
-				defaultCompactSettleDelayMs,
 				principalFromScope(scope),
 			);
 		}
@@ -347,7 +340,6 @@ const routes = {
 				prepared.prepared.raw,
 				reqLog,
 				defaultTimezone,
-				defaultCompactSettleDelayMs,
 				principalFromScope(scope),
 				true,
 			);
@@ -405,7 +397,6 @@ async function dispatchDecodedCommand(
 	raw: string,
 	reqLog: Logger,
 	defaultTimezone: string,
-	defaultCompactSettleDelayMs: number,
 	principal: Principal,
 	ensureJsonContentType = false,
 ): Promise<Response> {
@@ -447,8 +438,6 @@ async function dispatchDecodedCommand(
 					familyId: command.payload.familyId,
 					name: command.payload.name,
 					timezone: command.payload.timezone ?? defaultTimezone,
-					compactSettleDelayMs:
-						command.payload.compactSettleDelayMs ?? defaultCompactSettleDelayMs,
 				});
 				reqLog.info("created bot family", {
 					family: family.familyId,
@@ -465,7 +454,6 @@ async function dispatchDecodedCommand(
 						familyId: family.familyId,
 						name: family.name,
 						timezone: family.timezone,
-						compactSettleDelayMs: family.compactSettleDelayMs,
 					}),
 				});
 				return family;
@@ -491,7 +479,6 @@ async function dispatchDecodedCommand(
 		accountId,
 		payloadFamilyId,
 		defaultTimezone,
-		defaultCompactSettleDelayMs,
 	);
 	if (!family) {
 		reqLog.warn("rpc command rejected: family not found", {
@@ -532,7 +519,6 @@ async function resolveOrEnsureFamily(
 	accountId: string,
 	familyId: string,
 	_defaultTimezone: string,
-	defaultCompactSettleDelayMs: number,
 ) {
 	const cached = await edgeCache.getFamily(accountId, familyId);
 	if (cached) return cached;
@@ -545,7 +531,6 @@ async function resolveOrEnsureFamily(
 	if (familyId === "default" || familyId === "default-family") {
 		const ensured = await adminStore.ensureFamily(accountId, familyId, {
 			name: "Default Family",
-			compactSettleDelayMs: defaultCompactSettleDelayMs,
 		});
 		await edgeCache.setFamily(accountId, familyId, ensured);
 		return ensured;
@@ -561,7 +546,6 @@ async function forwardToFamilyDO(
 		name: string;
 		doName: string;
 		timezone: string;
-		compactSettleDelayMs: number;
 	},
 	principal: Principal,
 	originalRequest: Request,
@@ -582,10 +566,6 @@ async function forwardToFamilyDO(
 	headers.set("X-Cadmus-Account-Id", family.accountId);
 	headers.set("X-Cadmus-Family-Id", family.familyId);
 	headers.set("X-Cadmus-Timezone", family.timezone);
-	headers.set(
-		"X-Cadmus-Compact-Settle-Delay-Ms",
-		String(family.compactSettleDelayMs),
-	);
 	const originHeader = originalRequest.headers.get("origin");
 	if (originHeader) {
 		headers.set("X-Cadmus-Origin", originHeader);

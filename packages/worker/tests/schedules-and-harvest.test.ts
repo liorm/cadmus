@@ -8,9 +8,6 @@ describe("Unified ScheduleTask (Cron, When & Host Compact) & DO Alarm Driver", (
 		const accountId = uniqueAccountId("sched");
 		const familyId = "default";
 		const scope = { accountId, familyId };
-
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, scope);
-
 		await sendRpc(
 			"bot.create",
 			{ slug: "timer-bot", name: "Timer Bot", model: "faux/echo" },
@@ -65,9 +62,6 @@ describe("Unified ScheduleTask (Cron, When & Host Compact) & DO Alarm Driver", (
 		const accountId = uniqueAccountId("harvest");
 		const familyId = "default";
 		const scope = { accountId, familyId };
-
-		await sendRpc("family.update", { compactSettleDelayMs: 5000 }, scope);
-
 		await sendRpc(
 			"bot.create",
 			{ slug: "harvester", name: "Harvester Bot", model: "faux/echo" },
@@ -153,9 +147,6 @@ describe("Unified ScheduleTask (Cron, When & Host Compact) & DO Alarm Driver", (
 		const accountId = uniqueAccountId("bot-delete-cascade");
 		const familyId = "default";
 		const scope = { accountId, familyId };
-
-		await sendRpc("family.update", { compactSettleDelayMs: 5000 }, scope);
-
 		await sendRpc(
 			"bot.create",
 			{ slug: " doomed-bot ", name: "Doomed Bot", model: "faux/echo" },
@@ -257,8 +248,6 @@ describe("Unified ScheduleTask (Cron, When & Host Compact) & DO Alarm Driver", (
 		const accountId = uniqueAccountId("harvest-no-family");
 		const familyId = "default";
 		const scope = { accountId, familyId };
-
-		await sendRpc("family.update", { compactSettleDelayMs: 5000 }, scope);
 		await sendRpc(
 			"bot.create",
 			{ slug: "harvester", name: "Harvester Bot", model: "faux/echo" },

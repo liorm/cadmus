@@ -132,7 +132,6 @@ describe("daemon websocket tools env", () => {
 
 	it("serves bash, read, write, and edit through one scripted peer", async () => {
 		const options = await scope("tools");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const secret = await registerDaemon(options);
 		const envId = secret.envId;
 		await sendRpc(
@@ -226,7 +225,6 @@ describe("daemon websocket tools env", () => {
 
 	it("rejects daemon upgrades before generic auth", async () => {
 		const options = await scope("auth");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const other = await registerDaemon(options, {
 			confineToWorkspace: false,
 		});
@@ -290,8 +288,6 @@ describe("daemon websocket tools env", () => {
 		const beta = { ...alpha, familyId: "beta" };
 		await ensureFamily(alpha, "alpha", "Alpha");
 		await ensureFamily(alpha, "beta", "Beta");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, alpha);
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, beta);
 		const secret = await registerDaemon(alpha);
 		const envId = secret.envId;
 		for (const options of [alpha, beta]) {
@@ -345,7 +341,6 @@ describe("daemon websocket tools env", () => {
 		expect(snap.lastError).toBe("socket_closed");
 
 		const other = await scope("outsider");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, other);
 		const foreign = await sendRpc(
 			"bot.create",
 			{
@@ -368,7 +363,6 @@ describe("daemon websocket tools env", () => {
 
 	it("does not run a protocol command from the daemon socket", async () => {
 		const options = await scope("cmd");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const secret = await registerDaemon(options);
 		const envId = secret.envId;
 		await sendRpc(
@@ -401,7 +395,6 @@ describe("daemon websocket tools env", () => {
 
 	it("deregisters only the targeted daemon", async () => {
 		const options = await scope("revoke");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const target = await registerDaemon(options);
 		const envId = target.envId;
 		const keptDaemon = await registerDaemon(options);
@@ -478,7 +471,6 @@ describe("daemon websocket tools env", () => {
 
 	it("keeps a non-zero exit connected and fails fast while disconnected", async () => {
 		const options = await scope("exit");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const secret = await registerDaemon(options);
 		const envId = secret.envId;
 		await sendRpc(
@@ -555,7 +547,6 @@ describe("daemon websocket tools env", () => {
 
 	it("closes an oversized daemon frame before parsing it", async () => {
 		const options = await scope("size");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const secret = await registerDaemon(options);
 		const envId = secret.envId;
 		const upgraded = await ScriptedDaemon.upgrade({
@@ -574,8 +565,6 @@ describe("daemon websocket tools env", () => {
 		const beta = { ...alpha, familyId: "beta" };
 		await ensureFamily(alpha, "alpha", "Alpha");
 		await ensureFamily(alpha, "beta", "Beta");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, alpha);
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, beta);
 		const secret = await registerDaemon(alpha);
 		const envId = secret.envId;
 		for (const options of [alpha, beta]) {
@@ -639,7 +628,6 @@ describe("daemon websocket tools env", () => {
 
 	it("classifies peer errors separately from transport failures", async () => {
 		const options = await scope("class");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const secret = await registerDaemon(options);
 		const envId = secret.envId;
 		await sendRpc(
@@ -739,8 +727,6 @@ describe("daemon websocket tools env", () => {
 		const beta = { ...alpha, familyId: "beta" };
 		await ensureFamily(alpha, "alpha", "Alpha");
 		await ensureFamily(alpha, "beta", "Beta");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, alpha);
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, beta);
 		const secret = await registerDaemon(alpha);
 		const envId = secret.envId;
 		for (const options of [alpha, beta]) {
@@ -854,7 +840,6 @@ describe("daemon websocket tools env", () => {
 
 	it("sends cleanup when the env is deleted or persist flips, not when one bot unbinds", async () => {
 		const options = await scope("clean");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const secret = await registerDaemon(options, { persist: false });
 		const envId = secret.envId;
 		await sendRpc(
@@ -925,7 +910,6 @@ describe("daemon websocket tools env", () => {
 
 	async function setupConfinedPeer(label: string) {
 		const options = await scope(label);
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const secret = await registerDaemon(options, { confineToWorkspace: true });
 		const envId = secret.envId;
 		const upgraded = await ScriptedDaemon.upgrade({
@@ -955,7 +939,6 @@ describe("daemon websocket tools env", () => {
 
 	it("enforces confinement capability on daemon upgrade", async () => {
 		const options = await scope("jail-up");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const secret = await registerDaemon(options, { confineToWorkspace: true });
 		const envId = secret.envId;
 		const blocked = await ScriptedDaemon.upgrade({
@@ -1030,7 +1013,6 @@ describe("daemon websocket tools env", () => {
 
 	it("lists daemon connection fields from account.toolsEnvs.list and chat.status", async () => {
 		const options = await scope("list");
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const secret = await registerDaemon(options);
 		const envId = secret.envId;
 		await sendRpc(

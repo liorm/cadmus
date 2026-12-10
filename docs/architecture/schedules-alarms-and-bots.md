@@ -11,8 +11,8 @@ All timed work inside a Bot Family—recurring cron jobs, one-shot wakeups, and 
 
 ### Host-managed compaction (`compact:<chatKey>`)
 pi-durable automatic compaction is **disabled** (`CompactionSettings.enabled: false`). After each user turn Cadmus arms an internal schedule `compact:<chatKey>`:
-- **Size trigger**: estimated context tokens ≥ `COMPACT_SIZE_TOKENS` (default **150_000**) → wake after `compactSettleDelayMs` (short pause so we never compact mid-turn; `0` disables size arming).
-- **Idle trigger**: otherwise wake after `COMPACT_IDLE_MS` (default **1 day**).
+- **Size trigger**: estimated context tokens ≥ the bot's `compactMaxContextTokens` (default **150_000**) → arm for immediate wake at turn end (no settle timer; the turn has already finished).
+- **Idle trigger**: otherwise wake after the bot's `compactIdleMs` (default **1 day**).
 On fire, if size or idle still qualifies, Cadmus runs harvest over entries since the last `pi.compaction` (outside `CompactionTask`), then `Conversation.compact()` with a `beforeCompact` summary that retains Active Task / Calibration instructions. There is no standalone idle harvest schedule.
 
 ### Schedule Kinds & Targets

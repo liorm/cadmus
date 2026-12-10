@@ -2835,10 +2835,6 @@
 									"timezone": {
 										"type": "string",
 										"description": "Optional default IANA timezone identifier for this family (defaults to account timezone)."
-									},
-									"compactSettleDelayMs": {
-										"type": "number",
-										"description": "Optional settle delay in milliseconds after a turn before size-triggered compaction may run (defaults to 60000ms). 0 disables size-triggered arming."
 									}
 								},
 								"description": "Configuration parameters for creating a new bot family."
@@ -2927,7 +2923,7 @@
 			"post": {
 				"operationId": "family.update",
 				"x-cadmus-grant": "family.manage",
-				"summary": "Update bot family settings including display name, timezone, compact settle delay, or Team Leader bot.",
+				"summary": "Update bot family settings including display name, timezone, or Team Leader bot.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -2946,10 +2942,6 @@
 									"timezone": {
 										"type": "string",
 										"description": "Optional updated default IANA timezone identifier for this family."
-									},
-									"compactSettleDelayMs": {
-										"type": "number",
-										"description": "Optional updated compact settle delay in milliseconds. 0 disables size-triggered compact arming."
 									},
 									"teamLeaderBotId": {
 										"anyOf": [
@@ -3244,6 +3236,16 @@
 										"minLength": 1,
 										"description": "Optional IANA timezone identifier for this bot (defaults to the family timezone when omitted)."
 									},
+									"compactIdleMs": {
+										"type": "number",
+										"minimum": 1,
+										"description": "Optional idle duration in milliseconds before host-managed compaction when under the max-context threshold (defaults to 86400000 / 1 day)."
+									},
+									"compactMaxContextTokens": {
+										"type": "number",
+										"minimum": 1,
+										"description": "Optional estimated context token threshold for size-triggered compaction at turn end (defaults to 150000)."
+									},
 									"metadata": { "$ref": "#/components/schemas/BotMetadata" },
 									"skills": {
 										"type": "array",
@@ -3361,7 +3363,7 @@
 			"post": {
 				"operationId": "bot.update",
 				"x-cadmus-grant": "bot.write",
-				"summary": "Update an existing bot's model, thinking budget, tool access, display name, soul, timezone, or metadata.",
+				"summary": "Update an existing bot's model, thinking budget, tool access, display name, soul, timezone, compaction knobs, or metadata.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -3406,6 +3408,16 @@
 										"type": "string",
 										"minLength": 1,
 										"description": "Optional updated IANA timezone identifier for cron schedules and time context."
+									},
+									"compactIdleMs": {
+										"type": "number",
+										"minimum": 1,
+										"description": "Optional updated idle duration in milliseconds before host-managed compaction when under the max-context threshold."
+									},
+									"compactMaxContextTokens": {
+										"type": "number",
+										"minimum": 1,
+										"description": "Optional updated estimated context token threshold for size-triggered compaction at turn end."
 									},
 									"metadata": {
 										"$ref": "#/components/schemas/BotMetadataPatch"
@@ -6173,7 +6185,9 @@
 					"timezone",
 					"rootConversationId",
 					"primaryChatKey",
-					"createdAt"
+					"createdAt",
+					"compactIdleMs",
+					"compactMaxContextTokens"
 				],
 				"properties": {
 					"id": {
@@ -6210,10 +6224,20 @@
 						"type": "number",
 						"description": "Epoch timestamp in milliseconds when the bot was created."
 					},
+					"compactIdleMs": {
+						"type": "number",
+						"minimum": 1,
+						"description": "Idle duration in milliseconds before host-managed compaction runs when context is under the max-context threshold. Default 86400000 (1 day)."
+					},
+					"compactMaxContextTokens": {
+						"type": "number",
+						"minimum": 1,
+						"description": "Estimated context token count at or above which size-triggered compaction runs at turn end. Default 150000."
+					},
 					"toolsEnv": { "$ref": "#/components/schemas/ToolsEnvSetting" },
 					"metadata": { "$ref": "#/components/schemas/BotMetadata" }
 				},
-				"description": "Bot persona configuration defining default model, thinking budget, tool access, timezone, and optional client metadata."
+				"description": "Bot persona configuration defining default model, thinking budget, tool access, timezone, compaction knobs, and optional client metadata."
 			},
 			"BotUpdateResult": {
 				"type": "object",
@@ -6981,7 +7005,6 @@
 					"name",
 					"doName",
 					"timezone",
-					"compactSettleDelayMs",
 					"createdAt"
 				],
 				"properties": {
@@ -7004,10 +7027,6 @@
 					"timezone": {
 						"type": "string",
 						"description": "Default IANA timezone identifier for this family (e.g. 'America/Los_Angeles')."
-					},
-					"compactSettleDelayMs": {
-						"type": "number",
-						"description": "Short settle delay in milliseconds after a turn before a size-triggered compact may run. Prevents mid-turn compaction. 0 disables size-triggered compact arming (idle compact still applies)."
 					},
 					"teamLeaderBotId": {
 						"type": "string",

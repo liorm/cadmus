@@ -146,8 +146,7 @@ describe("Single-conversation bots, continuous history & host-managed compaction
 
 	it("does not auto-compact while host schedule is unfired, then harvests/compacts on alarm with events, pagination, and pre-reset history", async () => {
 		const scope = await adminScope("default");
-		// compactSettleDelayMs: 0 disables size-triggered wake; idle stays at 1 day in vitest.
-		await sendRpc("family.update", { compactSettleDelayMs: 0 }, scope);
+		// Default bot compactMaxContextTokens (150k) keeps size wake off for short chats; idle is 1 day.
 		await sendRpc(
 			"bot.create",
 			{ slug: "longmem", name: "Long Memory", model: "faux/echo" },
