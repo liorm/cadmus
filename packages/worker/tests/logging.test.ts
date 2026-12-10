@@ -119,7 +119,7 @@ describe("Structured Logging System (`src/log.ts`)", () => {
 		}
 	});
 
-	it("emits structured logs across Worker routing, CadmusBotFamilyDO turns, chat.status, and idle harvest", async () => {
+	it("emits structured logs across Worker routing, CadmusBotFamilyDO turns, chat.status, and compact lifecycle", async () => {
 		const lines: string[] = [];
 		const stream = new Writable({
 			write(chunk, _enc, callback) {
@@ -134,8 +134,6 @@ describe("Structured Logging System (`src/log.ts`)", () => {
 				accountId: uniqueAccountId("logs"),
 				familyId: "default",
 			};
-
-			await sendRpc("family.update", { harvestDelayMs: 5000 }, scope);
 			await sendRpc("bot.create", { slug: "log-bot", name: "Log Bot" }, scope);
 			await sendRpc(
 				"turn.submit",
@@ -145,17 +143,17 @@ describe("Structured Logging System (`src/log.ts`)", () => {
 				},
 				scope,
 			);
-			// Second turn before harvest fires: reschedules harvest, should NOT log "harvest armed" again
+			// Second turn before compact fires: reschedules compact, should NOT log "compact armed" again
 			await sendRpc(
 				"turn.submit",
 				{
 					chatKey: "bot:log-bot",
-					text: "Second turn before harvest",
+					text: "Second turn before compact",
 				},
 				scope,
 			);
 			const armedCount = lines.filter((line) =>
-				line.includes("DEBUG harvest armed"),
+				line.includes("DEBUG compact armed"),
 			).length;
 			expect(armedCount).toBe(1);
 
@@ -164,7 +162,7 @@ describe("Structured Logging System (`src/log.ts`)", () => {
 			await sendRpc(
 				"schedule.update",
 				{
-					id: "harvest:bot:log-bot",
+					id: "compact:bot:log-bot",
 					kind: "absolute",
 					input: Date.now() - 10,
 				},
@@ -176,7 +174,7 @@ describe("Structured Logging System (`src/log.ts`)", () => {
 			const stub = env.CADMUS_BOT_FAMILY.get(doId);
 			await runDurableObjectAlarm(stub);
 
-			const deadline = Date.now() + 2000;
+			const deadline = Date.now() + 5000;
 			while (
 				Date.now() < deadline &&
 				!lines.join("").includes("DEBUG harvest wrote knowledge")
@@ -190,7 +188,8 @@ describe("Structured Logging System (`src/log.ts`)", () => {
 			expect(combined).toContain("chat=bot:log-bot");
 			expect(combined).toContain("DEBUG chat input admitted");
 			expect(combined).toContain("DEBUG chat turn settled");
-			expect(combined).toContain("DEBUG harvest armed");
+			expect(combined).toContain("DEBUG compact armed");
+			expect(combined).toContain("DEBUG compact lifecycle starting");
 			expect(combined).toContain("DEBUG harvest fired");
 			expect(combined).toContain("DEBUG schedule firing");
 			expect(combined).toContain("DEBUG command");

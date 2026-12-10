@@ -27,7 +27,8 @@ This document contains everything an autonomous coding agent needs to understand
 
 4. **Unified Schedule & Idle Harvest Mechanism (`ScheduleTask`)**:
    - Do **not** introduce a separate `HarvestTask`.
-   - Cron schedules, one-shot `when` timers, and idle harvest timers (`id = "harvest:<chatKey>"`, `internal = true`, `kind = "when"`, `target = { mode: "fork", chatKey, at, harvest: true }`) all execute through the single [`ScheduleTask`](packages/worker/src/schedules.ts) (`cadmus.schedule`, phases: `wait` -> `run`).
+   - Cron schedules, one-shot `when` timers, and host-managed compaction timers (`id = "compact:<chatKey>"`, `internal = true`, `target = { mode: "fork", chatKey, compact: true }`) all execute through the single [`ScheduleTask`](packages/worker/src/schedules.ts) (`cadmus.schedule`, phases: `wait` -> `run`).
+   - pi-durable automatic compaction is off (`CompactionSettings.enabled: false`). On compact fire, Cadmus harvests entries since the last compaction (outside `CompactionTask`) then calls `Conversation.compact()` with a custom `beforeCompact` summary.
    - [`syncDurableObjectAlarm`](packages/worker/src/alarms.ts) inspects `harness.inspect(BACKGROUND_CONTEXT)` and enabled schedules in `FamilyStore` to program `ctx.storage.setAlarm(nextWake)`.
 
 5. **Agent CLI (`packages/cli/`)**:
@@ -143,7 +144,7 @@ bun run check:all
 
 ### Test timing
 
-Do not sleep for a fixed multi-second gap in e2e. Wait until the event or condition you care about, with a bounded deadline. A check that something did **not** happen still has to wait, and that wait must be several times the interval so a late timer on a 2-vCPU runner is not a false pass. Timing knobs are Worker bindings (`CADMUS_HARVEST_DELAY_MS`, `CADMUS_HEARTBEAT_MS` in `vitest.config.ts`). Leave the binding unset in production so the code default stays in force. Parse overrides in one place: non-numeric values use the default, and numbers are clamped. `bun run test` includes `e2e/contract-conformance.test.ts` and runs files in parallel with `maxWorkers: 2` (one miniflare per worker). `bun run test:conformance` still runs the bun conformance tests and that file by itself. `check:all` runs the bun conformance tests as their own stage and the vitest file only inside `bun run test`, after the static stages, so the web build does not share the CPUs with workerd.
+Do not sleep for a fixed multi-second gap in e2e. Wait until the event or condition you care about, with a bounded deadline. A check that something did **not** happen still has to wait, and that wait must be several times the interval so a late timer on a 2-vCPU runner is not a false pass. Timing knobs are Worker bindings (`CADMUS_COMPACT_IDLE_MS`, `CADMUS_HEARTBEAT_MS` in `vitest.config.ts`). Leave the binding unset in production so the code default stays in force. Parse overrides in one place: non-numeric values use the default, and numbers are clamped. `bun run test` includes `e2e/contract-conformance.test.ts` and runs files in parallel with `maxWorkers: 2` (one miniflare per worker). `bun run test:conformance` still runs the bun conformance tests and that file by itself. `check:all` runs the bun conformance tests as their own stage and the vitest file only inside `bun run test`, after the static stages, so the web build does not share the CPUs with workerd.
 
 ### Web app rendering evidence
 

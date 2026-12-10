@@ -2835,10 +2835,6 @@
 									"timezone": {
 										"type": "string",
 										"description": "Optional default IANA timezone identifier for this family (defaults to account timezone)."
-									},
-									"harvestDelayMs": {
-										"type": "number",
-										"description": "Optional idle delay in milliseconds before running background memory harvesting (defaults to 60000ms)."
 									}
 								},
 								"description": "Configuration parameters for creating a new bot family."
@@ -2927,7 +2923,7 @@
 			"post": {
 				"operationId": "family.update",
 				"x-cadmus-grant": "family.manage",
-				"summary": "Update bot family settings including display name, timezone, idle harvest delay, or Team Leader bot.",
+				"summary": "Update bot family settings including display name, timezone, or Team Leader bot.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -2946,10 +2942,6 @@
 									"timezone": {
 										"type": "string",
 										"description": "Optional updated default IANA timezone identifier for this family."
-									},
-									"harvestDelayMs": {
-										"type": "number",
-										"description": "Optional updated idle harvest delay in milliseconds."
 									},
 									"teamLeaderBotId": {
 										"anyOf": [
@@ -3244,6 +3236,16 @@
 										"minLength": 1,
 										"description": "Optional IANA timezone identifier for this bot (defaults to the family timezone when omitted)."
 									},
+									"compactIdleMs": {
+										"type": "number",
+										"minimum": 1,
+										"description": "Optional idle duration in milliseconds before host-managed compaction when under the max-context threshold (defaults to 86400000 / 1 day)."
+									},
+									"compactMaxContextTokens": {
+										"type": "number",
+										"minimum": 1,
+										"description": "Optional estimated context token threshold for size-triggered compaction at turn end (defaults to 150000)."
+									},
 									"metadata": { "$ref": "#/components/schemas/BotMetadata" },
 									"skills": {
 										"type": "array",
@@ -3361,7 +3363,7 @@
 			"post": {
 				"operationId": "bot.update",
 				"x-cadmus-grant": "bot.write",
-				"summary": "Update an existing bot's model, thinking budget, tool access, display name, soul, timezone, or metadata.",
+				"summary": "Update an existing bot's model, thinking budget, tool access, display name, soul, timezone, compaction knobs, or metadata.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -3406,6 +3408,16 @@
 										"type": "string",
 										"minLength": 1,
 										"description": "Optional updated IANA timezone identifier for cron schedules and time context."
+									},
+									"compactIdleMs": {
+										"type": "number",
+										"minimum": 1,
+										"description": "Optional updated idle duration in milliseconds before host-managed compaction when under the max-context threshold."
+									},
+									"compactMaxContextTokens": {
+										"type": "number",
+										"minimum": 1,
+										"description": "Optional updated estimated context token threshold for size-triggered compaction at turn end."
 									},
 									"metadata": {
 										"$ref": "#/components/schemas/BotMetadataPatch"
@@ -6173,7 +6185,9 @@
 					"timezone",
 					"rootConversationId",
 					"primaryChatKey",
-					"createdAt"
+					"createdAt",
+					"compactIdleMs",
+					"compactMaxContextTokens"
 				],
 				"properties": {
 					"id": {
@@ -6210,10 +6224,20 @@
 						"type": "number",
 						"description": "Epoch timestamp in milliseconds when the bot was created."
 					},
+					"compactIdleMs": {
+						"type": "number",
+						"minimum": 1,
+						"description": "Idle duration in milliseconds before host-managed compaction runs when context is under the max-context threshold. Default 86400000 (1 day)."
+					},
+					"compactMaxContextTokens": {
+						"type": "number",
+						"minimum": 1,
+						"description": "Estimated context token count at or above which size-triggered compaction runs at turn end. Default 150000."
+					},
 					"toolsEnv": { "$ref": "#/components/schemas/ToolsEnvSetting" },
 					"metadata": { "$ref": "#/components/schemas/BotMetadata" }
 				},
-				"description": "Bot persona configuration defining default model, thinking budget, tool access, timezone, and optional client metadata."
+				"description": "Bot persona configuration defining default model, thinking budget, tool access, timezone, compaction knobs, and optional client metadata."
 			},
 			"BotUpdateResult": {
 				"type": "object",
@@ -6389,7 +6413,7 @@
 					},
 					"harvest": {
 						"type": "boolean",
-						"description": "Per-chat idle harvest switch. Omitted means on. Group-chat sessions default to off."
+						"description": "Per-chat harvest switch used by the host-managed harvest-before-compact lifecycle. Omitted means on. Group-chat sessions default to off."
 					},
 					"groupStatus": {
 						"anyOf": [
@@ -6981,7 +7005,6 @@
 					"name",
 					"doName",
 					"timezone",
-					"harvestDelayMs",
 					"createdAt"
 				],
 				"properties": {
@@ -7004,10 +7027,6 @@
 					"timezone": {
 						"type": "string",
 						"description": "Default IANA timezone identifier for this family (e.g. 'America/Los_Angeles')."
-					},
-					"harvestDelayMs": {
-						"type": "number",
-						"description": "Idle delay in milliseconds after conversation activity before running background memory/knowledge harvesting."
 					},
 					"teamLeaderBotId": {
 						"type": "string",
@@ -7746,13 +7765,17 @@
 							},
 							"harvest": {
 								"type": "boolean",
-								"description": "True if this fork is an internal idle harvest task inspecting conversation history."
+								"description": "True if this fork is an internal harvest task inspecting conversation history (legacy idle harvest or pre-compact harvest)."
+							},
+							"compact": {
+								"type": "boolean",
+								"description": "True if this internal schedule runs the host-managed harvest-then-compact lifecycle for the chat."
 							}
 						},
-						"description": "Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting."
+						"description": "Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting or host-managed compaction."
 					}
 				],
-				"description": "Target execution destination and mode for a scheduled task or idle harvest."
+				"description": "Target execution destination and mode for a scheduled task, harvest, or compact lifecycle."
 			},
 			"ScheduleTargetInput": {
 				"anyOf": [
@@ -7805,10 +7828,14 @@
 							},
 							"harvest": {
 								"type": "boolean",
-								"description": "True if this fork is an internal idle harvest task inspecting conversation history."
+								"description": "True if this fork is an internal harvest task inspecting conversation history (legacy idle harvest or pre-compact harvest)."
+							},
+							"compact": {
+								"type": "boolean",
+								"description": "True if this internal schedule runs the host-managed harvest-then-compact lifecycle for the chat."
 							}
 						},
-						"description": "Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting."
+						"description": "Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting or host-managed compaction."
 					}
 				],
 				"description": "Target execution destination and mode when creating a scheduled task."

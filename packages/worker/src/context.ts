@@ -20,7 +20,15 @@ export interface CadmusServices {
 	readonly familyStore: FamilyStore;
 	harness: Harness;
 	getTimezone(): string;
-	getHarvestDelayMs(): number;
+	/** Platform default idle threshold in ms (used when seeding new bots). */
+	getDefaultCompactIdleMs(): number;
+	/** Platform default max-context tokens (used when seeding new bots). */
+	getDefaultCompactMaxContextTokens(): number;
+	/**
+	 * Arms or refreshes the host-managed `compact:<chatKey>` schedule after a
+	 * turn or a compact lifecycle that left the chat idle.
+	 */
+	armCompactSchedule(chatKey: string): Promise<void>;
 	createBot(input: {
 		slug?: string;
 		name: string;
@@ -38,6 +46,8 @@ export interface CadmusServices {
 		}[];
 		toolsEnv?: ToolsEnvSetting | null;
 		timezone?: string;
+		compactIdleMs?: number;
+		compactMaxContextTokens?: number;
 		metadata?: BotRecord["metadata"];
 	}): Promise<BotRecord>;
 	prepareConversationTools(conversationId: number): Promise<void>;

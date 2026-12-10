@@ -424,10 +424,6 @@ export const FamilyRecordSchema = Type.Object(
 			description:
 				"Default IANA timezone identifier for this family (e.g. 'America/Los_Angeles').",
 		}),
-		harvestDelayMs: Type.Number({
-			description:
-				"Idle delay in milliseconds after conversation activity before running background memory/knowledge harvesting.",
-		}),
 		teamLeaderBotId: Type.Optional(
 			Type.String({
 				minLength: 1,
@@ -539,12 +535,22 @@ export const BotRecordSchema = Type.Object(
 		createdAt: Type.Number({
 			description: "Epoch timestamp in milliseconds when the bot was created.",
 		}),
+		compactIdleMs: Type.Number({
+			minimum: 1,
+			description:
+				"Idle duration in milliseconds before host-managed compaction runs when context is under the max-context threshold. Default 86400000 (1 day).",
+		}),
+		compactMaxContextTokens: Type.Number({
+			minimum: 1,
+			description:
+				"Estimated context token count at or above which size-triggered compaction runs at turn end. Default 150000.",
+		}),
 		toolsEnv: Type.Optional(ToolsEnvSettingSchema),
 		metadata: Type.Optional(BotMetadataSchema),
 	},
 	{
 		description:
-			"Bot persona configuration defining default model, thinking budget, tool access, timezone, and optional client metadata.",
+			"Bot persona configuration defining default model, thinking budget, tool access, timezone, compaction knobs, and optional client metadata.",
 	},
 );
 export type BotRecord = Static<typeof BotRecordSchema>;
@@ -723,7 +729,7 @@ export const ChatRecordSchema = Type.Object(
 		harvest: Type.Optional(
 			Type.Boolean({
 				description:
-					"Per-chat idle harvest switch. Omitted means on. Group-chat sessions default to off.",
+					"Per-chat harvest switch used by the host-managed harvest-before-compact lifecycle. Omitted means on. Group-chat sessions default to off.",
 			}),
 		),
 		groupStatus: Type.Optional(
@@ -986,19 +992,25 @@ export const ScheduleTargetSchema = Type.Union(
 				harvest: Type.Optional(
 					Type.Boolean({
 						description:
-							"True if this fork is an internal idle harvest task inspecting conversation history.",
+							"True if this fork is an internal harvest task inspecting conversation history (legacy idle harvest or pre-compact harvest).",
+					}),
+				),
+				compact: Type.Optional(
+					Type.Boolean({
+						description:
+							"True if this internal schedule runs the host-managed harvest-then-compact lifecycle for the chat.",
 					}),
 				),
 			},
 			{
 				description:
-					"Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting.",
+					"Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting or host-managed compaction.",
 			},
 		),
 	],
 	{
 		description:
-			"Target execution destination and mode for a scheduled task or idle harvest.",
+			"Target execution destination and mode for a scheduled task, harvest, or compact lifecycle.",
 	},
 );
 export type ScheduleTarget = Static<typeof ScheduleTargetSchema>;
@@ -1052,13 +1064,19 @@ export const ScheduleTargetInputSchema = Type.Union(
 				harvest: Type.Optional(
 					Type.Boolean({
 						description:
-							"True if this fork is an internal idle harvest task inspecting conversation history.",
+							"True if this fork is an internal harvest task inspecting conversation history (legacy idle harvest or pre-compact harvest).",
+					}),
+				),
+				compact: Type.Optional(
+					Type.Boolean({
+						description:
+							"True if this internal schedule runs the host-managed harvest-then-compact lifecycle for the chat.",
 					}),
 				),
 			},
 			{
 				description:
-					"Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting.",
+					"Fork an existing chat at a specific watermark, typically for background memory/knowledge harvesting or host-managed compaction.",
 			},
 		),
 	],

@@ -57,7 +57,6 @@ describe("schedule tools over a bot turn", () => {
 
 	it("creates, lists, updates, and deletes schedules from the bot", async () => {
 		const account = await scope("sched-tools");
-		await sendRpc("family.update", { harvestDelayMs: 60_000 }, account);
 		await sendRpc(
 			"bot.create",
 			{ slug: "timer", name: "Timer", model: "faux/echo" },
@@ -142,6 +141,7 @@ describe("schedule tools over a bot turn", () => {
 		);
 		expect(listedReply).toContain(id);
 		expect(listedReply).toContain(hourlyId);
+		expect(listedReply).not.toContain("compact:bot:timer");
 		expect(listedReply).not.toContain("harvest:bot:timer");
 
 		const renamed = await tool(
@@ -219,13 +219,13 @@ describe("schedule tools over a bot turn", () => {
 		);
 		const internal = await listed(account, "timer", true);
 		expect(
-			internal.some((item) => item.id === "harvest:bot:timer" && item.internal),
+			internal.some((item) => item.id === "compact:bot:timer" && item.internal),
 		).toBe(true);
+		expect(internal.some((item) => item.id.startsWith("harvest:"))).toBe(false);
 	}, 60_000);
 
 	it("rejects bad timing, foreign chats, and internal schedules", async () => {
 		const account = await scope("sched-tools-err");
-		await sendRpc("family.update", { harvestDelayMs: 60_000 }, account);
 		await sendRpc(
 			"bot.create",
 			{ slug: "timer", name: "Timer", model: "faux/echo" },
@@ -347,18 +347,18 @@ describe("schedule tools over a bot turn", () => {
 			{ chatKey: "bot:timer", text: "Hello" },
 			account,
 		);
-		const harvestUpdate = await tool(
+		const compactUpdate = await tool(
 			account,
 			"bot:timer",
-			'[tool:schedule_update {"id":"harvest:bot:timer","text":"nope"}]',
+			'[tool:schedule_update {"id":"compact:bot:timer","text":"nope"}]',
 		);
-		expect(harvestUpdate).toContain("not found");
-		const harvestDelete = await tool(
+		expect(compactUpdate).toContain("not found");
+		const compactDelete = await tool(
 			account,
 			"bot:timer",
-			'[tool:schedule_delete {"id":"harvest:bot:timer"}]',
+			'[tool:schedule_delete {"id":"compact:bot:timer"}]',
 		);
-		expect(harvestDelete).toContain("not found");
+		expect(compactDelete).toContain("not found");
 
 		const missingDelete = await tool(
 			account,

@@ -399,9 +399,6 @@ describe("Bots, Virtual Files (/.cadmus/SOUL.md, /.cadmus/MEMORY.md, /.cadmus/sk
 
 	it("cascade-deletes chats and schedules on bot.delete so a recreated bot with the same slug starts clean", async () => {
 		const scope = await adminScope("default");
-
-		await sendRpc("family.update", { harvestDelayMs: 5000 }, scope);
-
 		// 1. Create bot "scribe" and a peer bot "helper"
 		await sendRpc(
 			"bot.create",

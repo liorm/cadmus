@@ -244,7 +244,6 @@ export async function runToolsEnvUserFlow(input: {
 		input.kind === "local-daemon" ? await DaemonLink.open(testId) : undefined;
 	const sink = installProviderToolCapture();
 	try {
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
 		const baseUrl = link?.baseUrl;
 		const created = await sendRpc<{
 			env: { envId: string };

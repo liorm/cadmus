@@ -77,7 +77,6 @@ export interface StoredToolsEnv {
 export interface FamilySettingsPatch {
 	name?: string;
 	timezone?: string;
-	harvestDelayMs?: number;
 	/** Non-empty bot id sets the Team Leader. null clears it. Omit to leave unchanged. */
 	teamLeaderBotId?: string | null;
 }
@@ -390,7 +389,10 @@ export interface AdminStore {
 	ensureFamily(
 		accountId: string,
 		familyId: string,
-		defaults?: { name?: string; timezone?: string; harvestDelayMs?: number },
+		defaults?: {
+			name?: string;
+			timezone?: string;
+		},
 	): Promise<FamilyRecord>;
 	createFamily(
 		accountId: string,
@@ -398,7 +400,6 @@ export interface AdminStore {
 			familyId?: string;
 			name: string;
 			timezone?: string;
-			harvestDelayMs?: number;
 		},
 	): Promise<FamilyRecord>;
 	updateFamily(

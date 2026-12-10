@@ -1161,7 +1161,6 @@ export interface D1AdminStoreOptions {
 	db: D1Database;
 	encryptionKey?: string;
 	defaultTimezone?: string;
-	defaultHarvestDelayMs?: number;
 	edgeCache?: EdgeCache;
 	bootstrapEmail?: string;
 	deployEnv?: string;
@@ -1172,7 +1171,7 @@ export class D1AdminStore implements AdminStore {
 	readonly #db: D1Database;
 	readonly #encryptionKey: string;
 	readonly #defaultTimezone: string;
-	readonly #defaultHarvestDelayMs: number;
+	readonly #legacyHarvestDelayMs: number;
 	readonly #edgeCache?: EdgeCache;
 	readonly #bootstrapEmail?: string;
 	readonly #deployEnv?: string;
@@ -1191,7 +1190,7 @@ export class D1AdminStore implements AdminStore {
 		this.#encryptionKey =
 			options.encryptionKey || "default-cadmus-encryption-key-32b";
 		this.#defaultTimezone = options.defaultTimezone || "UTC";
-		this.#defaultHarvestDelayMs = options.defaultHarvestDelayMs ?? 60_000;
+		this.#legacyHarvestDelayMs = 60_000;
 		this.#edgeCache = options.edgeCache;
 		this.#bootstrapEmail = options.bootstrapEmail;
 		this.#deployEnv = options.deployEnv;
@@ -2027,7 +2026,10 @@ export class D1AdminStore implements AdminStore {
 	async ensureFamily(
 		accountId: string,
 		familyId: string,
-		defaults?: { name?: string; timezone?: string; harvestDelayMs?: number },
+		defaults?: {
+			name?: string;
+			timezone?: string;
+		},
 	): Promise<FamilyRecord> {
 		await this.initialize();
 		const existing = await this.getFamily(accountId, familyId);
@@ -2038,8 +2040,7 @@ export class D1AdminStore implements AdminStore {
 		const name = defaults?.name ?? familyId;
 		const timezone =
 			defaults?.timezone ?? account?.timezone ?? this.#defaultTimezone;
-		const harvestDelayMs =
-			defaults?.harvestDelayMs ?? this.#defaultHarvestDelayMs;
+		const harvestDelayMs = this.#legacyHarvestDelayMs;
 		await this.#db
 			.prepare(
 				`INSERT OR IGNORE INTO cadmus_families (account_id, family_id, name, do_name, timezone, harvest_delay_ms, created_at)
@@ -2054,7 +2055,6 @@ export class D1AdminStore implements AdminStore {
 				name,
 				doName,
 				timezone,
-				harvestDelayMs,
 				createdAt: now,
 			}
 		);
@@ -2066,7 +2066,6 @@ export class D1AdminStore implements AdminStore {
 			familyId?: string;
 			name: string;
 			timezone?: string;
-			harvestDelayMs?: number;
 		},
 	): Promise<FamilyRecord> {
 		await this.initialize();
@@ -2084,7 +2083,7 @@ export class D1AdminStore implements AdminStore {
 		const account = await this.getAccount(accountId);
 		const timezone =
 			input.timezone ?? account?.timezone ?? this.#defaultTimezone;
-		const harvestDelayMs = input.harvestDelayMs ?? this.#defaultHarvestDelayMs;
+		const harvestDelayMs = this.#legacyHarvestDelayMs;
 		await this.#db
 			.prepare(
 				`INSERT INTO cadmus_families (account_id, family_id, name, do_name, timezone, harvest_delay_ms, created_at)
@@ -2106,7 +2105,6 @@ export class D1AdminStore implements AdminStore {
 			name: input.name.trim(),
 			doName,
 			timezone,
-			harvestDelayMs,
 			createdAt: now,
 		};
 		if (this.#edgeCache) {
@@ -2127,10 +2125,7 @@ export class D1AdminStore implements AdminStore {
 			patch.name !== undefined ? patch.name.trim() : existing.name;
 		const nextTz =
 			patch.timezone !== undefined ? patch.timezone.trim() : existing.timezone;
-		const nextDelay =
-			patch.harvestDelayMs !== undefined
-				? patch.harvestDelayMs
-				: existing.harvestDelayMs;
+		const nextDelay = this.#legacyHarvestDelayMs;
 		const nextLeader =
 			patch.teamLeaderBotId !== undefined
 				? patch.teamLeaderBotId
@@ -2150,7 +2145,6 @@ export class D1AdminStore implements AdminStore {
 			...existing,
 			name: nextName,
 			timezone: nextTz,
-			harvestDelayMs: nextDelay,
 		};
 		if (nextLeader) {
 			updated.teamLeaderBotId = nextLeader;
@@ -2427,7 +2421,6 @@ function toFamilyRecord(row: FamilySqlRow): FamilyRecord {
 		name: row.name,
 		doName: row.do_name,
 		timezone: row.timezone,
-		harvestDelayMs: row.harvest_delay_ms,
 		createdAt: row.created_at,
 	};
 	if (row.team_leader_bot_id) {

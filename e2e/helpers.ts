@@ -1,4 +1,4 @@
-import { SELF } from "cloudflare:test";
+import { env, runDurableObjectAlarm, SELF } from "cloudflare:test";
 import {
 	CadmusClient,
 	type CadmusClientOptions,
@@ -418,6 +418,17 @@ export async function workerFetch(
  */
 export function uniqueAccountId(prefix = "acct"): string {
 	return `${prefix}-${crypto.randomUUID()}`;
+}
+
+/** Fire the Bot Family Durable Object alarm for `cadmus:${accountId}:${familyId}`. */
+export async function runFamilyAlarm(
+	accountId: string,
+	familyId = "default",
+): Promise<void> {
+	const stub = env.CADMUS_BOT_FAMILY.get(
+		env.CADMUS_BOT_FAMILY.idFromName(`cadmus:${accountId}:${familyId}`),
+	);
+	await runDurableObjectAlarm(stub);
 }
 
 export interface RpcOptions {

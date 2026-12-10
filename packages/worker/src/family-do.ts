@@ -63,6 +63,14 @@ import {
 	type CommandHandlerMap,
 	callCommandHandler,
 } from "./command-handlers.js";
+import {
+	compactScheduleId,
+	contextSizeExceeded,
+	normalizeCompactIdleMs,
+	normalizeCompactMaxContextTokens,
+	resolveCompactIdleMs,
+	resolveCompactMaxContextTokens,
+} from "./compaction-lifecycle.js";
 import { type CadmusServices, createCadmusContext } from "./context.js";
 import {
 	computeInSeconds,
@@ -166,11 +174,7 @@ import {
 	type TranscriptToolCallView,
 	type TurnBlock,
 } from "./protocol.js";
-import {
-	DEFAULT_HARVEST_PROMPT,
-	harvestScheduleId,
-	ScheduleTask,
-} from "./schedules.js";
+import { harvestScheduleId, ScheduleTask } from "./schedules.js";
 import { defaultJsonShim, type ProtocolShim } from "./shim.js";
 import { D1AdminStore, toDoName } from "./store/d1-admin.js";
 import {
@@ -214,10 +218,12 @@ export interface FamilyMeta {
 	familyId: string;
 	name: string;
 	timezone: string;
-	harvestDelayMs: number;
 	/** Null when this family has no Team Leader. */
 	teamLeaderBotId: string | null;
 }
+
+/** Dormant legacy value written to cadmus_family_meta.harvest_delay_ms. */
+const LEGACY_FAMILY_HARVEST_DELAY_MS = 60_000;
 
 function toToolRegs(
 	names: readonly string[] | undefined,
@@ -277,9 +283,6 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			db: env.CADMUS_ADMIN_DB,
 			encryptionKey: env.CADMUS_ENCRYPTION_KEY,
 			defaultTimezone: env.CADMUS_DEFAULT_TIMEZONE,
-			defaultHarvestDelayMs: env.CADMUS_HARVEST_DELAY_MS
-				? Number(env.CADMUS_HARVEST_DELAY_MS)
-				: 60_000,
 			edgeCache,
 			bootstrapEmail: env.CADMUS_BOOTSTRAP_SUPER_ADMIN_EMAIL,
 			deployEnv: env.CADMUS_DEPLOY_ENV,
@@ -391,7 +394,6 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 								name: "Default Family",
 								doName: toDoName(accountId, "default"),
 								timezone: this.env.CADMUS_DEFAULT_TIMEZONE ?? "UTC",
-								harvestDelayMs: 60_000,
 								createdAt: Date.now(),
 							},
 						];
@@ -541,7 +543,6 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 				familyId: rows[0].family_id,
 				name: rows[0].name,
 				timezone: rows[0].timezone,
-				harvestDelayMs: Number(rows[0].harvest_delay_ms),
 				teamLeaderBotId: rows[0].team_leader_bot_id ?? null,
 			};
 		}
@@ -550,7 +551,6 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			familyId: "default",
 			name: "Default Family",
 			timezone: this.env.CADMUS_DEFAULT_TIMEZONE ?? "UTC",
-			harvestDelayMs: Number(this.env.CADMUS_HARVEST_DELAY_MS ?? 60_000),
 			teamLeaderBotId: null,
 		};
 	}
@@ -562,7 +562,6 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			familyId: meta.familyId ?? current.familyId,
 			name: meta.name ?? current.name,
 			timezone: meta.timezone ?? current.timezone,
-			harvestDelayMs: meta.harvestDelayMs ?? current.harvestDelayMs,
 			teamLeaderBotId:
 				meta.teamLeaderBotId !== undefined
 					? meta.teamLeaderBotId
@@ -582,7 +581,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			updated.familyId,
 			updated.name,
 			updated.timezone,
-			updated.harvestDelayMs,
+			LEGACY_FAMILY_HARVEST_DELAY_MS,
 			updated.teamLeaderBotId,
 		);
 		return updated;
@@ -618,7 +617,10 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			familyStore: this.familyStore,
 			harness: undefined as unknown as Harness,
 			getTimezone: () => this.getFamilyMeta().timezone,
-			getHarvestDelayMs: () => this.getFamilyMeta().harvestDelayMs,
+			getDefaultCompactIdleMs: () => this.getDefaultCompactIdleMs(),
+			getDefaultCompactMaxContextTokens: () =>
+				this.getDefaultCompactMaxContextTokens(),
+			armCompactSchedule: (chatKey) => this.armCompactScheduleInternal(chatKey),
 			createBot: (input) => this.createBotInternal(input),
 			createChat: (input) => this.createChatInternal(input),
 			submitChatTurn: (input) => this.submitChatTurnInternal(input),
@@ -746,15 +748,11 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		const headerAccount = request.headers.get("X-Cadmus-Account-Id");
 		const headerFamily = request.headers.get("X-Cadmus-Family-Id");
 		const headerTz = request.headers.get("X-Cadmus-Timezone");
-		const headerHarvestDelay = request.headers.get("X-Cadmus-Harvest-Delay-Ms");
-		if (headerAccount || headerFamily || headerTz || headerHarvestDelay) {
+		if (headerAccount || headerFamily || headerTz) {
 			this.setFamilyMeta({
 				...(headerAccount ? { accountId: headerAccount } : {}),
 				...(headerFamily ? { familyId: headerFamily } : {}),
 				...(headerTz ? { timezone: headerTz } : {}),
-				...(headerHarvestDelay
-					? { harvestDelayMs: Number(headerHarvestDelay) }
-					: {}),
 			});
 		}
 
@@ -764,7 +762,6 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			await this.ensureHarness();
 			this.log().debug("family DO configured", {
 				timezone: updated.timezone,
-				harvestDelayMs: updated.harvestDelayMs,
 			});
 			return Response.json({ ok: true, family: updated });
 		}
@@ -2336,7 +2333,6 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					familyId: command.payload.familyId,
 					name: command.payload.name,
 					timezone: command.payload.timezone ?? meta.timezone,
-					harvestDelayMs: command.payload.harvestDelayMs ?? meta.harvestDelayMs,
 				});
 				return { family };
 			},
@@ -2397,9 +2393,6 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					...(command.payload.timezone !== undefined
 						? { timezone: command.payload.timezone }
 						: {}),
-					...(command.payload.harvestDelayMs !== undefined
-						? { harvestDelayMs: command.payload.harvestDelayMs }
-						: {}),
 					...(command.payload.teamLeaderBotId !== undefined
 						? { teamLeaderBotId: command.payload.teamLeaderBotId }
 						: {}),
@@ -2410,7 +2403,6 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					{
 						name: updated.name,
 						timezone: updated.timezone,
-						harvestDelayMs: updated.harvestDelayMs,
 						teamLeaderBotId: updated.teamLeaderBotId,
 					},
 				);
@@ -2475,12 +2467,47 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					);
 					assertBotMetadata(metadata);
 				}
+				if (command.payload.compactIdleMs !== undefined) {
+					if (
+						!(
+							typeof command.payload.compactIdleMs === "number" &&
+							Number.isFinite(command.payload.compactIdleMs) &&
+							command.payload.compactIdleMs >= 1
+						)
+					) {
+						throw new ProtocolValidationError(
+							"compactIdleMs must be a positive number of milliseconds",
+							"invalid_request",
+						);
+					}
+				}
+				if (command.payload.compactMaxContextTokens !== undefined) {
+					if (
+						!(
+							typeof command.payload.compactMaxContextTokens === "number" &&
+							Number.isFinite(command.payload.compactMaxContextTokens) &&
+							command.payload.compactMaxContextTokens >= 1
+						)
+					) {
+						throw new ProtocolValidationError(
+							"compactMaxContextTokens must be a positive token count",
+							"invalid_request",
+						);
+					}
+				}
 				const updated: BotRecord = {
 					...existing,
 					name: command.payload.name ?? existing.name,
 					model: modelStr,
 					thinking: thinkingStr,
 					timezone: command.payload.timezone ?? existing.timezone,
+					compactIdleMs: normalizeCompactIdleMs(
+						command.payload.compactIdleMs ?? existing.compactIdleMs,
+					),
+					compactMaxContextTokens: normalizeCompactMaxContextTokens(
+						command.payload.compactMaxContextTokens ??
+							existing.compactMaxContextTokens,
+					),
 				};
 				if (metadata !== undefined) updated.metadata = metadata;
 				else delete updated.metadata;
@@ -2626,6 +2653,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 				);
 				for (const chat of chatsToDelete) {
 					scheduleIds.add(harvestScheduleId(chat.key));
+					scheduleIds.add(compactScheduleId(chat.key));
 				}
 
 				const { harness, context } = await this.ensureHarness();
@@ -2750,8 +2778,12 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 				this.familyStore.chats.upsertChat(updated);
 				if (updated.harvest === false) {
 					const harvestId = harvestScheduleId(chat.key);
+					const compactId = compactScheduleId(chat.key);
 					this.familyStore.schedules.deleteSchedule(harvestId);
-					await this.abortScheduleTasksInternal(new Set([harvestId]));
+					this.familyStore.schedules.deleteSchedule(compactId);
+					await this.abortScheduleTasksInternal(
+						new Set([harvestId, compactId]),
+					);
 					await this.syncAlarmInternal();
 				}
 				return { chat: this.decorateChat(updated) };
@@ -3876,6 +3908,8 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		firstRun?: boolean;
 		toolsEnv?: ToolsEnvSetting | null;
 		timezone?: string;
+		compactIdleMs?: number;
+		compactMaxContextTokens?: number;
 		metadata?: BotRecord["metadata"];
 		skills?: {
 			slug: string;
@@ -3925,12 +3959,20 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		const thinkingStr: ThinkingLevel = input.thinking ?? "off";
 
 		const createdAt = Date.now();
+		const compactIdleMs = normalizeCompactIdleMs(
+			input.compactIdleMs ?? this.getDefaultCompactIdleMs(),
+		);
+		const compactMaxContextTokens = normalizeCompactMaxContextTokens(
+			input.compactMaxContextTokens ?? this.getDefaultCompactMaxContextTokens(),
+		);
 		const preview: BotRecord = {
 			id: slug,
 			name: input.name,
 			model: modelStr,
 			thinking: thinkingStr,
 			timezone: "UTC",
+			compactIdleMs,
+			compactMaxContextTokens,
 			...(input.tools !== undefined ? { tools: input.tools } : {}),
 			...(toolsEnv ? { toolsEnv } : {}),
 			rootConversationId: 0,
@@ -3982,6 +4024,8 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			model: modelStr,
 			thinking: thinkingStr,
 			timezone: botTimezone,
+			compactIdleMs,
+			compactMaxContextTokens,
 			...(input.tools !== undefined ? { tools: input.tools } : {}),
 			...(toolsEnv ? { toolsEnv } : {}),
 			...(input.metadata !== undefined && Object.keys(input.metadata).length > 0
@@ -4893,10 +4937,10 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		}
 		const log = this.log().child(chatFields(chat, { requestId }));
 
-		const harvestId = harvestScheduleId(chat.key);
-		const existingHarvest = this.familyStore.schedules.getSchedule(harvestId);
-		if (existingHarvest) {
-			this.familyStore.schedules.deleteSchedule(harvestId);
+		// Drop any legacy idle-harvest schedule; compaction owns harvest now.
+		const legacyHarvestId = harvestScheduleId(chat.key);
+		if (this.familyStore.schedules.getSchedule(legacyHarvestId)) {
+			this.familyStore.schedules.deleteSchedule(legacyHarvestId);
 		}
 
 		let whenBusyMode: "followUp" | "steer" | "reject" =
@@ -5007,47 +5051,15 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			loopAtStart,
 		);
 
-		const delayMs = this.getFamilyMeta().harvestDelayMs;
 		const currentChat = this.familyStore.chats.getChat(chat.key);
 		const currentBot = this.familyStore.bots.getBot(chat.botId);
 		if (
-			delayMs > 0 &&
-			currentChat?.harvest !== false &&
+			!harvestTurn &&
 			latestEntryId !== undefined &&
 			currentChat?.conversationId === chat.conversationId &&
 			currentBot
 		) {
-			const nextRun = Date.now() + delayMs;
-			const harvestTarget: ScheduleTarget = {
-				mode: "fork",
-				chatKey: chat.key,
-				at: latestEntryId,
-				harvest: true,
-			};
-			const harvestSched: ScheduleRecord = {
-				id: harvestId,
-				botId: chat.botId,
-				name: `Idle harvest for ${chat.key}`,
-				kind: "relative",
-				input: `${delayMs}ms`,
-				nextRun,
-				inSeconds: computeInSeconds(nextRun, Date.now()),
-				recurring: false,
-				text: DEFAULT_HARVEST_PROMPT,
-				target: harvestTarget,
-				enabled: true,
-				internal: true,
-			};
-			this.familyStore.schedules.upsertSchedule(harvestSched);
-			await this.ensureScheduleTaskInternal(harvestId);
-			await this.syncAlarmInternal();
-			if (!existingHarvest) {
-				log.debug("harvest armed", {
-					schedule: harvestId,
-					at: latestEntryId,
-					nextRun,
-				});
-			}
+			await this.armCompactScheduleInternal(chat.key);
 		}
 
 		return {
@@ -5359,6 +5371,99 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			this.familyStore.tasks.setLoop(chatKey, {
 				...after,
 				continueAdmittedRound: round,
+			});
+		}
+	}
+
+	private getDefaultCompactIdleMs(): number {
+		return resolveCompactIdleMs(
+			this.env.CADMUS_COMPACT_IDLE_MS,
+			this.env.CADMUS_DEPLOY_ENV,
+		);
+	}
+
+	private getDefaultCompactMaxContextTokens(): number {
+		return resolveCompactMaxContextTokens(
+			this.env.CADMUS_COMPACT_MAX_CONTEXT_TOKENS,
+			this.env.CADMUS_DEPLOY_ENV,
+		);
+	}
+
+	private async armCompactScheduleInternal(chatKey: string): Promise<void> {
+		const chat = this.familyStore.chats.getChat(chatKey);
+		const bot = chat ? this.familyStore.bots.getBot(chat.botId) : undefined;
+		if (!chat || !bot || chat.harvest === false) {
+			const legacy = harvestScheduleId(chatKey);
+			const compactId = compactScheduleId(chatKey);
+			this.familyStore.schedules.deleteSchedule(legacy);
+			this.familyStore.schedules.deleteSchedule(compactId);
+			return;
+		}
+
+		const { harness, context } = await this.ensureHarness();
+		const conv = await harness.conversation(
+			chat.conversationId as ConversationId,
+			context,
+		);
+		if (!conv) return;
+		const view = await conv.context(context);
+		const contextTokens = estimateViewContextTokens(view);
+		const sizeThreshold = normalizeCompactMaxContextTokens(
+			bot.compactMaxContextTokens,
+		);
+		const sizeExceeded = contextSizeExceeded(contextTokens, sizeThreshold);
+		const idleMs = normalizeCompactIdleMs(bot.compactIdleMs);
+
+		let reason: "size" | "idle";
+		let delayMs: number;
+		if (sizeExceeded) {
+			// Turn has already finished; arm for immediate wake (no settle timer).
+			reason = "size";
+			delayMs = 0;
+		} else if (idleMs > 0) {
+			reason = "idle";
+			delayMs = idleMs;
+		} else {
+			const compactId = compactScheduleId(chatKey);
+			this.familyStore.schedules.deleteSchedule(compactId);
+			this.familyStore.schedules.deleteSchedule(harvestScheduleId(chatKey));
+			return;
+		}
+
+		const now = Date.now();
+		const nextRun = now + delayMs;
+		const compactId = compactScheduleId(chatKey);
+		const existing = this.familyStore.schedules.getSchedule(compactId);
+		const target: ScheduleTarget = {
+			mode: "fork",
+			chatKey,
+			compact: true,
+		};
+		const sched: ScheduleRecord = {
+			id: compactId,
+			botId: chat.botId,
+			name: `Host compact for ${chatKey}`,
+			kind: "relative",
+			input: `${delayMs}ms`,
+			nextRun,
+			inSeconds: computeInSeconds(nextRun, now),
+			recurring: false,
+			text: `reason=${reason} lastActivity=${now}`,
+			target,
+			enabled: true,
+			internal: true,
+		};
+		this.familyStore.schedules.deleteSchedule(harvestScheduleId(chatKey));
+		this.familyStore.schedules.upsertSchedule(sched);
+		await this.ensureScheduleTaskInternal(compactId);
+		await this.syncAlarmInternal();
+		if (!existing) {
+			this.log().child(chatFields(chat)).debug("compact armed", {
+				schedule: compactId,
+				reason,
+				nextRun,
+				contextTokens,
+				sizeThreshold,
 			});
 		}
 	}

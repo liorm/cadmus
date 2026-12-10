@@ -3,14 +3,11 @@ import { describe, expect, it } from "vitest";
 import type { HarvestNote, ScheduleRecord } from "../src/protocol.js";
 import { sendRpc, uniqueAccountId } from "./helpers.js";
 
-describe("Unified ScheduleTask (Cron, When & Idle Harvest Forks) & DO Alarm Driver", () => {
+describe("Unified ScheduleTask (Cron, When & Host Compact) & DO Alarm Driver", () => {
 	it("schedules a one-time 'when' schedule and fires it when the DO alarm triggers", async () => {
 		const accountId = uniqueAccountId("sched");
 		const familyId = "default";
 		const scope = { accountId, familyId };
-
-		await sendRpc("family.update", { harvestDelayMs: 0 }, scope);
-
 		await sendRpc(
 			"bot.create",
 			{ slug: "timer-bot", name: "Timer Bot", model: "faux/echo" },
@@ -61,13 +58,10 @@ describe("Unified ScheduleTask (Cron, When & Idle Harvest Forks) & DO Alarm Driv
 		expect(afterSched).toBeUndefined();
 	});
 
-	it("arms idle harvest via unified ScheduleTask (`harvest:<chatKey>`), forks the conversation on alarm, extracts knowledge/memory diffs, and advances watermark", async () => {
+	it("arms host compact via ScheduleTask (`compact:<chatKey>`), harvests then compacts on alarm, extracts knowledge/memory diffs, and advances watermark", async () => {
 		const accountId = uniqueAccountId("harvest");
 		const familyId = "default";
 		const scope = { accountId, familyId };
-
-		await sendRpc("family.update", { harvestDelayMs: 5000 }, scope);
-
 		await sendRpc(
 			"bot.create",
 			{ slug: "harvester", name: "Harvester Bot", model: "faux/echo" },
@@ -89,21 +83,26 @@ describe("Unified ScheduleTask (Cron, When & Idle Harvest Forks) & DO Alarm Driv
 			{ botId: "harvester", includeInternal: true },
 			scope,
 		);
-		const harvestSched = internalSchedules.frame.result?.schedules.find(
-			(s) => s.id === "harvest:bot:harvester",
+		const compactSched = internalSchedules.frame.result?.schedules.find(
+			(s) => s.id === "compact:bot:harvester",
 		);
-		expect(harvestSched).toBeDefined();
-		expect(harvestSched?.internal).toBe(true);
-		expect(harvestSched?.target).toMatchObject({
+		expect(compactSched).toBeDefined();
+		expect(compactSched?.internal).toBe(true);
+		expect(compactSched?.target).toMatchObject({
 			mode: "fork",
 			chatKey: "bot:harvester",
-			harvest: true,
+			compact: true,
 		});
+		expect(
+			internalSchedules.frame.result?.schedules.some((s) =>
+				s.id.startsWith("harvest:"),
+			),
+		).toBe(false);
 
 		await sendRpc(
 			"schedule.update",
 			{
-				id: "harvest:bot:harvester",
+				id: "compact:bot:harvester",
 				kind: "absolute",
 				input: Date.now() - 10,
 			},
@@ -130,7 +129,6 @@ describe("Unified ScheduleTask (Cron, When & Idle Harvest Forks) & DO Alarm Driv
 			notes: HarvestNote[];
 		}>("chat.get", { chatKey: "bot:harvester" }, scope);
 
-		expect(chatAfter.frame.result?.messages).toHaveLength(2);
 		expect(chatAfter.frame.result?.notes).toHaveLength(1);
 		expect(chatAfter.frame.result?.notes[0]?.files[0]?.path).toBe(
 			"/.cadmus/MEMORY.md",
@@ -149,9 +147,6 @@ describe("Unified ScheduleTask (Cron, When & Idle Harvest Forks) & DO Alarm Driv
 		const accountId = uniqueAccountId("bot-delete-cascade");
 		const familyId = "default";
 		const scope = { accountId, familyId };
-
-		await sendRpc("family.update", { harvestDelayMs: 5000 }, scope);
-
 		await sendRpc(
 			"bot.create",
 			{ slug: " doomed-bot ", name: "Doomed Bot", model: "faux/echo" },
@@ -174,7 +169,7 @@ describe("Unified ScheduleTask (Cron, When & Idle Harvest Forks) & DO Alarm Driv
 		await sendRpc(
 			"schedule.update",
 			{
-				id: "harvest:bot:doomed-bot",
+				id: "compact:bot:doomed-bot",
 				kind: "absolute",
 				input: Date.now() - 10,
 			},
@@ -190,7 +185,7 @@ describe("Unified ScheduleTask (Cron, When & Idle Harvest Forks) & DO Alarm Driv
 			"turn.submit",
 			{
 				chatKey: "bot:doomed-bot",
-				text: "Second message to arm a fresh harvest schedule",
+				text: "Second message to arm a fresh compact schedule",
 			},
 			scope,
 		);
@@ -253,8 +248,6 @@ describe("Unified ScheduleTask (Cron, When & Idle Harvest Forks) & DO Alarm Driv
 		const accountId = uniqueAccountId("harvest-no-family");
 		const familyId = "default";
 		const scope = { accountId, familyId };
-
-		await sendRpc("family.update", { harvestDelayMs: 5000 }, scope);
 		await sendRpc(
 			"bot.create",
 			{ slug: "harvester", name: "Harvester Bot", model: "faux/echo" },
@@ -274,7 +267,7 @@ describe("Unified ScheduleTask (Cron, When & Idle Harvest Forks) & DO Alarm Driv
 		await sendRpc(
 			"schedule.update",
 			{
-				id: "harvest:bot:harvester",
+				id: "compact:bot:harvester",
 				kind: "absolute",
 				input: Date.now() - 10,
 			},

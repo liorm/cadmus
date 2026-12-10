@@ -357,7 +357,7 @@ describe("Inter-Bot Co-Location Tools (create_bot, search_bot, message_bot)", ()
 		);
 		expect(
 			armed.frame.result?.schedules.some(
-				(schedule) => schedule.id === "harvest:bot:a",
+				(schedule) => schedule.id === "compact:bot:a",
 			),
 		).toBe(true);
 		await sendRpc("chat.update", { chatKey: "bot:a", harvest: false }, scope);
@@ -368,7 +368,7 @@ describe("Inter-Bot Co-Location Tools (create_bot, search_bot, message_bot)", ()
 		);
 		expect(
 			disarmed.frame.result?.schedules.some(
-				(schedule) => schedule.id === "harvest:bot:a",
+				(schedule) => schedule.id === "compact:bot:a",
 			),
 		).toBe(false);
 	});

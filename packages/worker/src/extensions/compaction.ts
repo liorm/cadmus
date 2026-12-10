@@ -8,12 +8,20 @@ import {
 	defineExtension,
 	hook,
 } from "@earendil-works/pi-durable";
+import {
+	buildCadmusCompactionSummary,
+	CADMUS_COMPACT_INSTRUCTIONS,
+} from "../compaction-lifecycle.js";
 import { requireCadmusServices } from "../context.js";
 import type { CompactionPolicy } from "../protocol.js";
 import type { CadmusExtensionDescriptor } from "./cadmus-tools.js";
 
+/**
+ * Host-managed compaction: automatic threshold/overflow compaction is off.
+ * Manual Conversation.compact() still runs; keepRecentTokens still guides cuts.
+ */
 export const DEFAULT_CADMUS_COMPACTION_POLICY: CompactionPolicy = {
-	enabled: true,
+	enabled: false,
 	reserveTokens: 16_384,
 	keepRecentTokens: 20_000,
 	backgroundTokens: 32_768,
@@ -85,7 +93,7 @@ export function compactionExtension() {
 		name: "cadmus.compaction",
 		hooks: [
 			hook(CompactionTask, {
-				async beforeCompact(_compaction, api, context) {
+				async beforeCompact(compaction, api, context) {
 					const services = requireCadmusServices(context);
 					const route = services.familyStore.chats.getConversationRoute(
 						api.conversationId as unknown as number,
@@ -93,7 +101,12 @@ export function compactionExtension() {
 					if (route?.kind === "harvest" || route?.kind === "search") {
 						return { decline: true };
 					}
-					return undefined;
+					const summary = buildCadmusCompactionSummary({
+						messages: compaction.messages,
+						instructions:
+							compaction.instructions?.trim() || CADMUS_COMPACT_INSTRUCTIONS,
+					});
+					return { summary };
 				},
 			}),
 		],

@@ -168,16 +168,19 @@ describe("compaction durability, alarm scheduling & harvest guards", () => {
 		expect(programmedAlarm).toBe(wake);
 	});
 
-	it("declines compaction on harvest and search routes while allowing direct routes", async () => {
+	it("declines compaction on harvest/search routes and supplies a structured summary on direct routes", async () => {
 		const ext = compactionExtension();
 		const hookReg = ext.hooks?.[0];
 		const handlers = hookReg?.handlers as
 			| {
 					beforeCompact?: (
-						compaction: unknown,
+						compaction: {
+							messages: unknown[];
+							instructions?: string;
+						},
 						api: { conversationId: number },
 						context: unknown,
-					) => Promise<{ decline?: boolean } | undefined>;
+					) => Promise<{ decline?: boolean; summary?: string } | undefined>;
 			  }
 			| undefined;
 		const beforeCompact = handlers?.beforeCompact;
@@ -196,29 +199,93 @@ describe("compaction durability, alarm scheduling & harvest guards", () => {
 			},
 		} as unknown as CadmusServices);
 
+		const direct = await beforeCompact(
+			{
+				messages: [
+					{
+						role: "user",
+						content: [
+							{
+								type: "text",
+								text: "From now on your task is to stay calibrated.",
+							},
+						],
+					},
+				],
+				instructions: "Retain calibration",
+			},
+			{ conversationId: 10 },
+			context,
+		);
+		expect(direct?.decline).toBeUndefined();
+		expect(direct?.summary).toContain("## Active Task / Calibration");
+		expect(direct?.summary).toContain("stay calibrated");
+
 		expect(
-			await beforeCompact({}, { conversationId: 10 }, context),
-		).toBeUndefined();
-		expect(await beforeCompact({}, { conversationId: 11 }, context)).toEqual({
+			await beforeCompact({ messages: [] }, { conversationId: 11 }, context),
+		).toEqual({
 			decline: true,
 		});
-		expect(await beforeCompact({}, { conversationId: 12 }, context)).toEqual({
+		expect(
+			await beforeCompact({ messages: [] }, { conversationId: 12 }, context),
+		).toEqual({
 			decline: true,
 		});
 	});
 
-	it("does not re-trigger idle harvest when only compaction entries follow the watermark", async () => {
-		const accountId = uniqueAccountId("compact-harvest");
+	it("does not auto-compact when policy is disabled without a host compact schedule fire", async () => {
+		const accountId = uniqueAccountId("no-auto-compact");
 		const scope = { accountId, familyId: "default" };
-		await sendRpc("family.update", { harvestDelayMs: 5000 }, scope);
 		await sendRpc(
 			"bot.create",
 			{ slug: "scribe", name: "Scribe", model: "faux/echo" },
 			scope,
 		);
+		await sendRpc(
+			"bot.update",
+			{ botId: "scribe", compactMaxContextTokens: 10_000_000 },
+			scope,
+		);
 
-		// Drive turns large enough to cross faux/echo background compaction threshold (78,848 tokens).
-		const filler = "alpha beta gamma delta ".repeat(2_000); // ~46k chars
+		const filler = "alpha beta gamma delta ".repeat(2_000);
+		for (let i = 1; i <= 5; i++) {
+			const res = await sendRpc(
+				"turn.submit",
+				{ chatKey: "bot:scribe", text: `Turn ${i} ${filler}` },
+				scope,
+			);
+			expect(res.frame.ok).toBe(true);
+		}
+
+		const deadline = Date.now() + 3_000;
+		while (Date.now() < deadline) {
+			await new Promise((r) => setTimeout(r, 50));
+		}
+		const st = await sendRpc<{ status: ChatStatusRecord }>(
+			"chat.status",
+			{ chatKey: "bot:scribe" },
+			scope,
+		);
+		expect(st.frame.result?.status.compaction.policy.enabled).toBe(false);
+		expect(st.frame.result?.status.compaction.headEntryId).toBeUndefined();
+		expect(st.frame.result?.status.compaction.active).toBe(false);
+	}, 45_000);
+
+	it("harvests then compacts on host schedule fire, keeps a single harvest note across re-fire after compaction", async () => {
+		const accountId = uniqueAccountId("compact-harvest");
+		const scope = { accountId, familyId: "default" };
+		await sendRpc(
+			"bot.create",
+			{ slug: "scribe", name: "Scribe", model: "faux/echo" },
+			scope,
+		);
+		await sendRpc(
+			"bot.update",
+			{ botId: "scribe", compactMaxContextTokens: 10_000_000 },
+			scope,
+		);
+
+		const filler = "alpha beta gamma delta ".repeat(2_000);
 		for (let i = 1; i <= 5; i++) {
 			const res = await sendRpc(
 				"turn.submit",
@@ -226,7 +293,7 @@ describe("compaction durability, alarm scheduling & harvest guards", () => {
 					chatKey: "bot:scribe",
 					text:
 						i === 1
-							? `[remember: User prefers black coffee] ${filler}`
+							? `[remember: User prefers black coffee] From now on your task is calibration-check. ${filler}`
 							: `Turn ${i} ${filler}`,
 				},
 				scope,
@@ -234,7 +301,20 @@ describe("compaction durability, alarm scheduling & harvest guards", () => {
 			expect(res.frame.ok).toBe(true);
 		}
 
-		// Wait for background compaction to complete.
+		const stub = env.CADMUS_BOT_FAMILY.get(
+			env.CADMUS_BOT_FAMILY.idFromName(`cadmus:${accountId}:default`),
+		);
+		await sendRpc(
+			"schedule.update",
+			{
+				id: "compact:bot:scribe",
+				kind: "absolute",
+				input: Date.now() - 10,
+			},
+			scope,
+		);
+		await runDurableObjectAlarm(stub);
+
 		const deadline = Date.now() + 20_000;
 		let status: ChatStatusRecord | undefined;
 		while (Date.now() < deadline) {
@@ -252,53 +332,26 @@ describe("compaction durability, alarm scheduling & harvest guards", () => {
 			}
 			await new Promise((r) => setTimeout(r, 50));
 		}
+		expect(status?.compaction.policy.enabled).toBe(false);
 		expect(status?.compaction.headEntryId).toBeDefined();
 		expect(status?.compaction.active).toBe(false);
 
-		const stub = env.CADMUS_BOT_FAMILY.get(
-			env.CADMUS_BOT_FAMILY.idFromName(`cadmus:${accountId}:default`),
-		);
-		// Trigger the armed idle harvest now -> captures the real user fact once.
-		await sendRpc(
-			"schedule.update",
-			{
-				id: "harvest:bot:scribe",
-				kind: "absolute",
-				input: Date.now() - 10,
-			},
-			scope,
-		);
-		await runDurableObjectAlarm(stub);
-
-		const firstGet = await sendRpc<{ notes: HarvestNote[] }>(
-			"chat.get",
-			{ chatKey: "bot:scribe" },
-			scope,
-		);
-		expect(firstGet.frame.result?.notes).toHaveLength(1);
-		const compactedEntryId = status?.compaction.headEntryId ?? 0;
-		expect(compactedEntryId).toBeGreaterThan(0);
-
-		// Point a harvest schedule at an entry watermarked only by non-user compaction entry;
-		// hasUserAfter must see no new UserEntry and skip writing another HarvestNote.
-		await runInDurableObject(stub, async (instance) => {
-			const holder = instance as unknown as {
-				familyStore: {
-					harvest: { setWatermark(chatKey: string, at: number): void };
-					schedules: {
-						upsertSchedule(s: unknown): void;
-					};
-				};
-			};
-			// Rewind watermark just before the compaction entry (which is after the last user entry)
-			// Only valid if compactedEntryId - 1 >= lastUserEntry, check entries directly via chat.get first.
-			void holder;
-		});
-
-		const rawGet = await sendRpc<{
+		const firstGet = await sendRpc<{
+			notes: HarvestNote[];
+			messages: Array<{ role: string; text: string }>;
 			entries?: Array<{ id: number; kind: string }>;
 		}>("chat.get", { chatKey: "bot:scribe", raw: true }, scope);
-		const entries = rawGet.frame.result?.entries ?? [];
+		expect(firstGet.frame.result?.notes).toHaveLength(1);
+		const compactionMsg = firstGet.frame.result?.messages.find(
+			(m) => m.role === "compaction",
+		);
+		expect(compactionMsg?.text ?? "").toContain("## Active Task / Calibration");
+		expect(compactionMsg?.text ?? "").toMatch(/calibration/i);
+		expect(
+			firstGet.frame.result?.entries?.some((e) => e.kind === "pi.compaction"),
+		).toBe(true);
+
+		const entries = firstGet.frame.result?.entries ?? [];
 		const compactionEntry = entries.find((e) => e.kind === "pi.compaction");
 		const lastUserEntry = [...entries]
 			.reverse()
@@ -315,12 +368,9 @@ describe("compaction durability, alarm scheduling & harvest guards", () => {
 					familyStore: {
 						harvest: { setWatermark(chatKey: string, at: number): void };
 					};
-					scheduleTask: (s: unknown) => Promise<void>;
 				};
 				family.familyStore.harvest.setWatermark("bot:scribe", lastUserEntry.id);
-				void family.scheduleTask;
 			});
-			// Schedule an internal harvest pointing at compactionEntry.id via store + alarm
 			await sendRpc(
 				"schedule.create",
 				{
@@ -346,5 +396,5 @@ describe("compaction durability, alarm scheduling & harvest guards", () => {
 			);
 			expect(afterGet.frame.result?.notes).toHaveLength(1);
 		}
-	}, 45_000);
+	}, 60_000);
 });

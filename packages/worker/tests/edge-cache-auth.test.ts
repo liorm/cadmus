@@ -325,7 +325,6 @@ describe("Edge Caching for Tokens and Family DO Routing (Issue #19)", () => {
 			name: "Default Family",
 			doName: `cadmus:${accountId}:default`,
 			timezone: "UTC",
-			harvestDelayMs: 60_000,
 		});
 		await edgeCache.setFamily(accountId, "default-family", {
 			accountId,
@@ -333,7 +332,6 @@ describe("Edge Caching for Tokens and Family DO Routing (Issue #19)", () => {
 			name: "Default Family",
 			doName: `cadmus:${accountId}:default-family`,
 			timezone: "UTC",
-			harvestDelayMs: 60_000,
 		});
 
 		expect(await edgeCache.getFamily(accountId, "default")).toBeDefined();

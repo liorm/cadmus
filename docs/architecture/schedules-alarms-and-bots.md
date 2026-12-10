@@ -4,19 +4,25 @@
 
 ## Unified Schedule Mechanism (`ScheduleTask` in `packages/worker/src/schedules.ts`)
 
-All timed work inside a Bot Family—recurring cron jobs, one-shot wakeups, and idle conversation harvests—runs through a **single unified mechanism**:
+All timed work inside a Bot Family—recurring cron jobs, one-shot wakeups, and host-managed compaction—runs through a **single unified mechanism**:
 - **Persistence**: `cadmus_schedules` and `cadmus_schedule_fires` in `SqliteFamilyStore`.
 - **Durable Execution**: `ScheduleTask` (`name: "cadmus.schedule"`), a background `pi-durable` task attached to the root conversation.
 - **Hardware Wakeup**: `syncDurableObjectAlarm` (`packages/worker/src/alarms.ts`) inspects all active `cadmus.schedule` tasks and enabled rows in `cadmus_schedules`, programming `ctx.storage.setAlarm(earliest)` to the earliest `nextRun` timestamp.
 
+### Host-managed compaction (`compact:<chatKey>`)
+pi-durable automatic compaction is **disabled** (`CompactionSettings.enabled: false`). After each user turn Cadmus arms an internal schedule `compact:<chatKey>`:
+- **Size trigger**: estimated context tokens ≥ the bot's `compactMaxContextTokens` (default **150_000**) → arm for immediate wake at turn end (no settle timer; the turn has already finished).
+- **Idle trigger**: otherwise wake after the bot's `compactIdleMs` (default **1 day**).
+On fire, if size or idle still qualifies, Cadmus runs harvest over entries since the last `pi.compaction` (outside `CompactionTask`), then `Conversation.compact()` with a `beforeCompact` summary that retains Active Task / Calibration instructions. There is no standalone idle harvest schedule.
+
 ### Schedule Kinds & Targets
 - **Kinds**:
   - `cron`: 5-field cron expression (`minute hour day-of-month month day-of-week`) evaluated in the Bot Family's IANA timezone (`packages/worker/src/cron.ts`).
-  - `when`: One-shot epoch millisecond timestamp. User-created `when` schedules transition to `enabled: false` after firing; `internal: true` schedules (such as `harvest:<chatKey>`) are automatically deleted after firing.
+  - `when`: One-shot epoch millisecond timestamp. User-created `when` schedules transition to `enabled: false` after firing; `internal: true` schedules (such as `compact:<chatKey>`) are automatically deleted after firing.
 - **Targets (`ScheduleTarget`)**:
   - `{ mode: "chat", chatKey }`: Submits `schedule.text` into an existing chat.
   - `{ mode: "new-chat" }`: Creates a fresh chat for the bot and submits `schedule.text`.
-  - `{ mode: "fork", chatKey, at?, harvest? }`: Forks `chatKey` at `at` (or the latest entry) and runs `schedule.text` in the forked conversation (with harvest diff tracking when `harvest: true`).
+  - `{ mode: "fork", chatKey, at?, harvest?, compact? }`: Forks `chatKey` at `at` (or the latest entry) and runs `schedule.text` in the forked conversation (harvest diff tracking when `harvest: true`); `compact: true` runs the host-managed harvest-then-compact lifecycle instead of a plain fork.
 - **Idempotency**: `cadmus_schedule_fires (schedule_id, fire_time)` guarantees at-most-once execution per `(scheduleId, fireTime)` across Durable Object restarts.
 
 ---

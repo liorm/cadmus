@@ -354,7 +354,6 @@ describe("Authentication, Accounts, Encrypted BYOK Credentials & Multi-Family Ca
 				familyId: "alpha",
 				name: "Alpha Team",
 				timezone: "America/New_York",
-				harvestDelayMs: 30_000,
 			},
 			{ accountId, token },
 		);
@@ -369,7 +368,6 @@ describe("Authentication, Accounts, Encrypted BYOK Credentials & Multi-Family Ca
 				familyId: "beta",
 				name: "Beta Team",
 				timezone: "Europe/London",
-				harvestDelayMs: 45_000,
 			},
 			{ accountId, token },
 		);

@@ -17,7 +17,16 @@ export interface Env {
 	CADMUS_PUBLIC_URL?: string;
 	CADMUS_ENCRYPTION_KEY?: string;
 	CADMUS_DEFAULT_TIMEZONE?: string;
-	CADMUS_HARVEST_DELAY_MS?: string;
+	/**
+	 * Platform default for new bots' compactIdleMs (default 86400000 = 1 day).
+	 * Test suites may lower this; production should leave unset.
+	 */
+	CADMUS_COMPACT_IDLE_MS?: string;
+	/**
+	 * Platform default for new bots' compactMaxContextTokens (default 150000).
+	 * Test suites may lower this.
+	 */
+	CADMUS_COMPACT_MAX_CONTEXT_TOKENS?: string;
 	/**
 	 * Create-time first-run greeting. Unset/true enables it; "0"/"false" disables.
 	 * Tests set "0" so existing suites are not blocked by a parked ask_question.

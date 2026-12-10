@@ -12,13 +12,7 @@ describe("Family Usage Reporting (family.usage)", () => {
 
 	it("returns zeroed totals on an empty family and aggregates runs, tokens, series, and models across turns and filters", async () => {
 		const scope = await adminScope("default");
-		// Tests use a 200ms harvest delay; idle harvests would inflate run counts.
-		const harvestOff = await sendRpc(
-			"family.update",
-			{ harvestDelayMs: 0 },
-			scope,
-		);
-		expect(harvestOff.status).toBe(200);
+		// Default bot max-context (150k) keeps size-triggered compact off for short chats.
 
 		const emptyRes = await callApi<FamilyUsageResult>(
 			"family.usage",

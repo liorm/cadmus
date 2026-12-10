@@ -187,7 +187,6 @@ describe("EdgeCache Pure Unit Helpers & L1 LRU Cache", () => {
 				name: "Default Family",
 				doName: `cadmus:${accountId}:default`,
 				timezone: "UTC",
-				harvestDelayMs: 60_000,
 			});
 
 			const family = await cache.getFamily(accountId, "default");
@@ -289,7 +288,6 @@ describe("EdgeCache Pure Unit Helpers & L1 LRU Cache", () => {
 				name: "Family 2",
 				doName: `cadmus:${accountB}:fam-2`,
 				timezone: "UTC",
-				harvestDelayMs: 60_000,
 			});
 			cache1.clearMemory();
 			expect(await cache1.getToken(tokenHash)).toBeUndefined();

@@ -84,13 +84,13 @@ describe("Token Usage and Status Attribution", () => {
 		await callRpc(
 			"schedule.update",
 			{
-				id: "harvest:bot:scribe",
+				id: "compact:bot:scribe",
 				kind: "absolute",
 				input: Date.now() - 10,
 			},
 			scope,
 		);
-		// Run alarm to fire idle harvest
+		// Run alarm to fire harvest-before-compact
 		await runDurableObjectAlarm(stub);
 
 		const afterHarvest = await callRpc<{ status: ChatStatusRecord }>(

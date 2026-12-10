@@ -42,7 +42,7 @@ Because the Cloudflare account may host multiple Workers and Durable Object clas
 | `cadmus_login_methods`, `cadmus_passkeys`, `cadmus_passkey_challenges` | Login methods (`UNIQUE (provider, subject)`, revocable), typed passkey data and short-lived ceremony challenges. |
 | `cadmus_invites`, `cadmus_bootstrap` | Email invites (expiring, acceptable once, revocable) and the one-row bootstrap super-admin claim (`CHECK (id = 1)`). |
 | `cadmus_audit` | Audit rows (`account_id`, `actor_user_id`, `actor_kind`, `action`, `target_account_id`, `target`, `data`, `at`). |
-| `cadmus_families` | Registry mapping `(account_id, family_id)` to `do_name` (`cadmus:<accountId>:<familyId>`), `timezone`, and `harvest_delay_ms`. |
+| `cadmus_families` | Registry mapping `(account_id, family_id)` to `do_name` (`cadmus:<accountId>:<familyId>`), `timezone`, and dormant `harvest_delay_ms` (legacy column; compaction knobs live on bots). |
 | `cadmus_account_credentials` | AES-GCM encrypted provider credentials (`account_id`, `provider_id`, `cred_type`, `iv_hex`, `cipher_hex`, `updated_at`). |
 | `cadmus_tools_envs` | Execution environments (`account_id`, `env_id`, `kind`, `label`, `workspace_path`, `persist`, `confine_to_workspace`, `shared_workspace`, `daemon_token_hash`, `updated_at`). A paired local daemon stores only the SHA-256 of its session bearer. |
 
@@ -130,7 +130,7 @@ Family routing is cached so a request does not look up the Durable Object name o
 
 ### Invalidation Paths & Cross-Isolate Staleness Bounds
 - **Membership changes** (`account.members.update`, `account.members.remove`): Revoke that member's sessions on the account. New members join only by accepting an email invite.
-- **Family Settings Updates (`family.update` / `updateAccount`)**: Invalidates cached family DO routing info (`doName`, `timezone`, `harvestDelayMs`).
+- **Family Settings Updates (`family.update` / `updateAccount`)**: Invalidates cached family DO routing info (`doName`, `timezone`).
 - **Family Deletions (`family.delete`)**: Deletes cached family routing info.
 
 #### Isolate Boundaries & Consistency Model

@@ -16,7 +16,7 @@ Cadmus is a cloud-native multi-bot agent runtime built on **Cloudflare Workers**
   - Each bot owns `SOUL.md`, `MEMORY.md`, and `knowledge/<slug>.md` stored in DO SQLite with Compare-And-Swap (`expectedVersion`) optimistic concurrency.
   - When a chat goes idle, a background fork extracts durable facts and knowledge, records unified diffs as a `HarvestNote`, and advances the harvest watermark.
 - **Unified Schedules & Alarms (`ScheduleTask`)**:
-  - Timezone-aware 5-field cron jobs, one-shot `when` timers, and idle harvest timers (`harvest:<chatKey>`) all run through a single durable `cadmus.schedule` task backed by the Durable Object alarm (`ctx.storage.setAlarm`).
+  - Timezone-aware 5-field cron jobs, one-shot `when` timers, and host-managed compaction timers (`compact:<chatKey>`) all run through a single durable `cadmus.schedule` task backed by the Durable Object alarm (`ctx.storage.setAlarm`).
 - **Inter-Bot Collaboration**:
   - Bots in the same family can search, inspect, spawn, and hold durable group chats with sibling bots.
 - **Out-of-Band Runtime Status (`chat.status`)**:
@@ -306,7 +306,8 @@ curl http://localhost:8787/health
 | `CADMUS_ENCRYPTION_KEY` | `dev-cadmus-encryption-key-32bytes!` | Master key for AES-GCM 256-bit BYOK credential encryption |
 | `CADMUS_PUBLIC_URL` | *(env-specific)* | Public base URL of the deployment |
 | `CADMUS_DEFAULT_TIMEZONE` | `UTC` | Default timezone for cron schedules |
-| `CADMUS_HARVEST_DELAY_MS` | `60000` | Idle delay (ms) before background conversation harvest runs |
+| `CADMUS_COMPACT_IDLE_MS` | *(unset → 1 day)* | Platform default idle before compact for new bots |
+| `CADMUS_COMPACT_MAX_CONTEXT_TOKENS` | *(unset → 150000)* | Platform default max-context tokens for new bots |
 | `CADMUS_HEARTBEAT_MS` | `30000` | Daemon heartbeat interval (ms) during active tool calls (clamped to 50–120000) |
 | `CADMUS_LOG_LEVEL` | `debug` | Structured log level (`debug`, `info`, `warn`, `error`) |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY` | *(optional)* | Server-level LLM provider API keys |

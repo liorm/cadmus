@@ -11,9 +11,6 @@ describe("Unified ScheduleTask (Cron, Relative, Absolute & Idle Harvest Schedule
 
 	it("validates relative, absolute, and cron schedule creation, update, list, and delete over the contract", async () => {
 		const scope = await adminScope("default");
-
-		await sendRpc("family.update", { harvestDelayMs: 0 }, scope);
-
 		await sendRpc(
 			"bot.create",
 			{ slug: "timer-bot", name: "Timer Bot", model: "faux/echo" },
@@ -132,11 +129,8 @@ describe("Unified ScheduleTask (Cron, Relative, Absolute & Idle Harvest Schedule
 		expect(cronSched.frame.result?.schedule.inSeconds).toBeGreaterThan(0);
 	});
 
-	it("arms internal idle harvest schedule (`harvest:<chatKey>`) on user turn", async () => {
+	it("arms internal host compact schedule (`compact:<chatKey>`) on user turn", async () => {
 		const scope = await adminScope("default");
-
-		await sendRpc("family.update", { harvestDelayMs: 5000 }, scope);
-
 		await sendRpc(
 			"bot.create",
 			{ slug: "harvester", name: "Harvester Bot", model: "faux/echo" },
@@ -158,16 +152,77 @@ describe("Unified ScheduleTask (Cron, Relative, Absolute & Idle Harvest Schedule
 			{ botId: "harvester", includeInternal: true },
 			scope,
 		);
-		const harvestSched = internalSchedules.frame.result?.schedules.find(
-			(s) => s.id === "harvest:bot:harvester",
+		const compactSched = internalSchedules.frame.result?.schedules.find(
+			(s) => s.id === "compact:bot:harvester",
 		);
-		expect(harvestSched).toBeDefined();
-		expect(harvestSched?.internal).toBe(true);
-		expect(harvestSched?.target).toMatchObject({
+		expect(compactSched).toBeDefined();
+		expect(compactSched?.internal).toBe(true);
+		expect(compactSched?.target).toMatchObject({
 			mode: "fork",
 			chatKey: "bot:harvester",
-			harvest: true,
+			compact: true,
 		});
+		expect(
+			internalSchedules.frame.result?.schedules.some((s) =>
+				s.id.startsWith("harvest:"),
+			),
+		).toBe(false);
+		// Idle arm uses the bot's compactIdleMs (default 1 day), not a settle timer.
+		expect(compactSched?.text).toMatch(/reason=idle/);
+	});
+
+	it("stores per-bot compaction knobs with defaults and overrides on create/update", async () => {
+		const scope = await adminScope("default");
+		const created = await sendRpc<{
+			bot: {
+				compactIdleMs: number;
+				compactMaxContextTokens: number;
+			};
+		}>(
+			"bot.create",
+			{ slug: "knobs", name: "Knobs Bot", model: "faux/echo" },
+			scope,
+		);
+		expect(created.status).toBe(200);
+		expect(created.frame.result?.bot.compactIdleMs).toBe(86_400_000);
+		expect(created.frame.result?.bot.compactMaxContextTokens).toBe(150_000);
+
+		const updated = await sendRpc<{
+			bot: {
+				compactIdleMs: number;
+				compactMaxContextTokens: number;
+			};
+		}>(
+			"bot.update",
+			{
+				botId: "knobs",
+				compactIdleMs: 3_600_000,
+				compactMaxContextTokens: 50_000,
+			},
+			scope,
+		);
+		expect(updated.status).toBe(200);
+		expect(updated.frame.result?.bot.compactIdleMs).toBe(3_600_000);
+		expect(updated.frame.result?.bot.compactMaxContextTokens).toBe(50_000);
+
+		const got = await sendRpc<{
+			bot: {
+				compactIdleMs: number;
+				compactMaxContextTokens: number;
+			};
+		}>("bot.get", { botId: "knobs" }, scope);
+		expect(got.frame.result?.bot.compactIdleMs).toBe(3_600_000);
+		expect(got.frame.result?.bot.compactMaxContextTokens).toBe(50_000);
+
+		const rejected = await sendRpc(
+			"bot.update",
+			{
+				botId: "knobs",
+				compactIdleMs: 0,
+			},
+			scope,
+		);
+		expect(rejected.frame.ok).toBe(false);
 	});
 
 	it("cascade-deletes chats, harvest state, and schedules on bot.delete while keeping sibling bots intact over the contract", async () => {
