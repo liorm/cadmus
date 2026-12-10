@@ -20,13 +20,15 @@ export interface CadmusServices {
 	readonly familyStore: FamilyStore;
 	harness: Harness;
 	getTimezone(): string;
-	getHarvestDelayMs(): number;
+	/**
+	 * Short pause after a turn before a size-triggered compact runs
+	 * (`compactSettleDelayMs`; `0` disables size arming).
+	 */
+	getCompactSettleDelayMs(): number;
 	/** Host-managed compact idle threshold in ms (default 1 day). */
 	getCompactIdleMs(): number;
-	/** Fraction of model contextWindow that arms size-based compaction. */
-	getCompactContextFraction(): number;
-	/** Model context window for a bot (falls back to 128_000). */
-	getBotContextWindow(botId: string): number;
+	/** Absolute context-token threshold that arms size-based compaction. */
+	getCompactSizeTokens(): number;
 	/**
 	 * Arms or refreshes the host-managed `compact:<chatKey>` schedule after a
 	 * turn or a compact lifecycle that left the chat idle.

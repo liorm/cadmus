@@ -306,7 +306,7 @@ curl http://localhost:8787/health
 | `CADMUS_ENCRYPTION_KEY` | `dev-cadmus-encryption-key-32bytes!` | Master key for AES-GCM 256-bit BYOK credential encryption |
 | `CADMUS_PUBLIC_URL` | *(env-specific)* | Public base URL of the deployment |
 | `CADMUS_DEFAULT_TIMEZONE` | `UTC` | Default timezone for cron schedules |
-| `CADMUS_HARVEST_DELAY_MS` | `60000` | Idle delay (ms) before background conversation harvest runs |
+| `CADMUS_COMPACT_SETTLE_DELAY_MS` | `60000` | Short settle delay (ms) after a turn before size-triggered compact; `0` disables size arming |
 | `CADMUS_HEARTBEAT_MS` | `30000` | Daemon heartbeat interval (ms) during active tool calls (clamped to 50–120000) |
 | `CADMUS_LOG_LEVEL` | `debug` | Structured log level (`debug`, `info`, `warn`, `error`) |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY` | *(optional)* | Server-level LLM provider API keys |

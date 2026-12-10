@@ -149,7 +149,7 @@
 	"vars": {
 		"CADMUS_PUBLIC_URL": "https://cadmus.purelogicstudios.com",
 		"CADMUS_DEFAULT_TIMEZONE": "UTC",
-		"CADMUS_HARVEST_DELAY_MS": "60000",
+		"CADMUS_COMPACT_SETTLE_DELAY_MS": "60000",
 		"CADMUS_LOG_LEVEL": "debug",
 		"CADMUS_DEPLOY_ENV": "production"
 	},
@@ -203,7 +203,7 @@
 		"vars": {
 			"CADMUS_PUBLIC_URL": "",
 			"CADMUS_DEFAULT_TIMEZONE": "UTC",
-			"CADMUS_HARVEST_DELAY_MS": "60000",
+			"CADMUS_COMPACT_SETTLE_DELAY_MS": "60000",
 			"CADMUS_LOG_LEVEL": "debug",
 			"IS_PREVIEW": "true"
 		}

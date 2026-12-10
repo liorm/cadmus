@@ -9,11 +9,21 @@
 import type { Message } from "@earendil-works/pi-ai";
 import { parseClampedInt, resolveClampedTestInt } from "./env-overrides.js";
 
-/** Idle before host-managed compaction when context is still small (1 day). */
+/** Idle before host-managed compaction when context is still under the size bar (1 day). */
 export const DEFAULT_COMPACT_IDLE_MS = 86_400_000;
 
-/** Fraction of the model context window that triggers size-based compaction. */
-export const DEFAULT_COMPACT_CONTEXT_FRACTION = 0.6;
+/**
+ * Absolute estimated-context token count that triggers size-based compaction
+ * (aggressive default: compact once the live context is this large).
+ */
+export const DEFAULT_COMPACT_SIZE_TOKENS = 150_000;
+
+/**
+ * Short pause after a turn before a size-triggered compact actually runs, so we
+ * never start harvest/compact mid-turn. Family setting `compactSettleDelayMs`
+ * (env default 60s). `0` disables size-triggered arming.
+ */
+export const DEFAULT_COMPACT_SETTLE_DELAY_MS = 60_000;
 
 /**
  * Instructions passed to Conversation.compact() so any model summarizer path
@@ -54,27 +64,22 @@ export function resolveCompactIdleMs(
 	return parsed ?? DEFAULT_COMPACT_IDLE_MS;
 }
 
-export function resolveCompactContextFraction(
+export function resolveCompactSizeTokens(
 	raw: string | undefined,
-	_deployEnv?: unknown,
+	deployEnv: unknown,
 ): number {
-	if (typeof raw !== "string" || raw.trim() === "") {
-		return DEFAULT_COMPACT_CONTEXT_FRACTION;
-	}
-	const value = Number(raw.trim());
-	if (!Number.isFinite(value)) return DEFAULT_COMPACT_CONTEXT_FRACTION;
-	if (value <= 0) return 0;
-	if (value >= 1) return 0.99;
-	return value;
+	const overridden = resolveClampedTestInt(raw, deployEnv, 0, 10_000_000);
+	if (overridden !== null) return overridden;
+	const parsed = parseClampedInt(raw, 0, 10_000_000);
+	return parsed ?? DEFAULT_COMPACT_SIZE_TOKENS;
 }
 
 export function contextSizeExceeded(
 	contextTokens: number,
-	contextWindow: number,
-	fraction: number,
+	sizeThresholdTokens: number,
 ): boolean {
-	if (fraction <= 0 || contextWindow <= 0) return false;
-	return contextTokens >= contextWindow * fraction;
+	if (sizeThresholdTokens <= 0) return false;
+	return contextTokens >= sizeThresholdTokens;
 }
 
 function messagePlainText(message: Message): string {

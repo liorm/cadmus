@@ -15,7 +15,7 @@ describe("tools env deregister", () => {
 
 	it("removes a just-bash env from the account and forbids members", async () => {
 		const options = await adminScope("default");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await sendRpc<{
 			env: { envId: string; kind: string };
 		}>(
@@ -98,7 +98,7 @@ describe("tools env deregister", () => {
 
 	it("removes a paired connected daemon and closes its socket", async () => {
 		const options = await adminScope("default");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await sendRpc<{
 			env: { envId: string };
 			pairingToken?: string;
@@ -162,7 +162,7 @@ describe("tools env deregister", () => {
 
 	it("removes a never-connected daemon as user member without elevation and forbids super-admin", async () => {
 		const options = await adminScope("default");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await sendRpc<{
 			env: { envId: string; connection?: { status?: string } };
 		}>(

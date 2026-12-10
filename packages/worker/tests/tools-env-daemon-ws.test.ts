@@ -198,7 +198,7 @@ const HEARTBEAT_TEST_BUDGET_MS =
 describe("daemon websocket DO internals (generation, alarms, fork routes, heartbeats)", () => {
 	it("bumps generation on reconnect and ignores a stale close", async () => {
 		const options = scope("gen");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const secret = await registerDaemon(options);
 		const envId = secret.envId;
 		await sendRpc(
@@ -255,7 +255,7 @@ describe("daemon websocket DO internals (generation, alarms, fork routes, heartb
 
 	it("runs chat, memory, knowledge, and a schedule fork while the daemon is offline", async () => {
 		const options = scope("fork");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const secret = await registerDaemon(options);
 		const envId = secret.envId;
 		await sendRpc(
@@ -347,7 +347,7 @@ describe("daemon websocket DO internals (generation, alarms, fork routes, heartb
 		"heartbeats only while a daemon call is in flight",
 		async () => {
 			const options = scope("beat");
-			await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+			await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 			const secret = await registerDaemon(options);
 			const envId = secret.envId;
 			await sendRpc(

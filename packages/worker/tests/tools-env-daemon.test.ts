@@ -11,7 +11,7 @@ describe("local-daemon tools env D1 storage & pairing token internals", () => {
 	it("stores only a token hash in D1 and clears it on deregister", async () => {
 		const accountId = uniqueAccountId("daemon-d1-hash");
 		const options = { accountId, familyId: "default" };
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 
 		const created = await sendRpc<{
 			env: { envId: string };

@@ -68,7 +68,7 @@ describe("wrangler preview config", () => {
 				IS_PREVIEW: "true",
 				CADMUS_PUBLIC_URL: "",
 				CADMUS_DEFAULT_TIMEZONE: "UTC",
-				CADMUS_HARVEST_DELAY_MS: "60000",
+				CADMUS_COMPACT_SETTLE_DELAY_MS: "60000",
 				CADMUS_LOG_LEVEL: "debug",
 			}),
 		);

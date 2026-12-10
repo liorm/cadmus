@@ -57,7 +57,7 @@ describe("schedule tools over a bot turn", () => {
 
 	it("creates, lists, updates, and deletes schedules from the bot", async () => {
 		const account = await scope("sched-tools");
-		await sendRpc("family.update", { harvestDelayMs: 60_000 }, account);
+		await sendRpc("family.update", { compactSettleDelayMs: 60_000 }, account);
 		await sendRpc(
 			"bot.create",
 			{ slug: "timer", name: "Timer", model: "faux/echo" },
@@ -227,7 +227,7 @@ describe("schedule tools over a bot turn", () => {
 
 	it("rejects bad timing, foreign chats, and internal schedules", async () => {
 		const account = await scope("sched-tools-err");
-		await sendRpc("family.update", { harvestDelayMs: 60_000 }, account);
+		await sendRpc("family.update", { compactSettleDelayMs: 60_000 }, account);
 		await sendRpc(
 			"bot.create",
 			{ slug: "timer", name: "Timer", model: "faux/echo" },

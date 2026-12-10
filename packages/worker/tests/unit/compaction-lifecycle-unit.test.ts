@@ -2,32 +2,33 @@ import { describe, expect, it } from "vitest";
 import {
 	buildCadmusCompactionSummary,
 	contextSizeExceeded,
-	DEFAULT_COMPACT_CONTEXT_FRACTION,
 	DEFAULT_COMPACT_IDLE_MS,
-	resolveCompactContextFraction,
+	DEFAULT_COMPACT_SIZE_TOKENS,
 	resolveCompactIdleMs,
+	resolveCompactSizeTokens,
 } from "../../src/compaction-lifecycle.js";
 
 describe("compaction lifecycle defaults & summary", () => {
-	it("keeps the documented idle and size defaults", () => {
+	it("keeps the documented idle and absolute size defaults", () => {
 		expect(DEFAULT_COMPACT_IDLE_MS).toBe(86_400_000);
-		expect(DEFAULT_COMPACT_CONTEXT_FRACTION).toBe(0.6);
+		expect(DEFAULT_COMPACT_SIZE_TOKENS).toBe(150_000);
 		expect(resolveCompactIdleMs(undefined, "test")).toBe(
 			DEFAULT_COMPACT_IDLE_MS,
 		);
-		expect(resolveCompactContextFraction(undefined)).toBe(
-			DEFAULT_COMPACT_CONTEXT_FRACTION,
+		expect(resolveCompactSizeTokens(undefined, "test")).toBe(
+			DEFAULT_COMPACT_SIZE_TOKENS,
 		);
-		expect(contextSizeExceeded(76_800, 128_000, 0.6)).toBe(true);
-		expect(contextSizeExceeded(76_799, 128_000, 0.6)).toBe(false);
+		expect(contextSizeExceeded(150_000, 150_000)).toBe(true);
+		expect(contextSizeExceeded(149_999, 150_000)).toBe(false);
+		expect(contextSizeExceeded(200_000, 0)).toBe(false);
 	});
 
-	it("clamps test idle overrides and ignores non-numeric fraction strings", () => {
+	it("clamps test size/idle overrides and ignores non-numeric strings", () => {
 		expect(resolveCompactIdleMs("5000", "test")).toBe(5000);
 		expect(resolveCompactIdleMs("nope", "test")).toBe(DEFAULT_COMPACT_IDLE_MS);
-		expect(resolveCompactContextFraction("0.75")).toBe(0.75);
-		expect(resolveCompactContextFraction("abc")).toBe(
-			DEFAULT_COMPACT_CONTEXT_FRACTION,
+		expect(resolveCompactSizeTokens("70000", "test")).toBe(70_000);
+		expect(resolveCompactSizeTokens("abc", "test")).toBe(
+			DEFAULT_COMPACT_SIZE_TOKENS,
 		);
 	});
 

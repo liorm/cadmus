@@ -66,8 +66,8 @@ import {
 import {
 	compactScheduleId,
 	contextSizeExceeded,
-	resolveCompactContextFraction,
 	resolveCompactIdleMs,
+	resolveCompactSizeTokens,
 } from "./compaction-lifecycle.js";
 import { type CadmusServices, createCadmusContext } from "./context.js";
 import {
@@ -216,7 +216,7 @@ export interface FamilyMeta {
 	familyId: string;
 	name: string;
 	timezone: string;
-	harvestDelayMs: number;
+	compactSettleDelayMs: number;
 	/** Null when this family has no Team Leader. */
 	teamLeaderBotId: string | null;
 }
@@ -279,8 +279,8 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			db: env.CADMUS_ADMIN_DB,
 			encryptionKey: env.CADMUS_ENCRYPTION_KEY,
 			defaultTimezone: env.CADMUS_DEFAULT_TIMEZONE,
-			defaultHarvestDelayMs: env.CADMUS_HARVEST_DELAY_MS
-				? Number(env.CADMUS_HARVEST_DELAY_MS)
+			defaultCompactSettleDelayMs: env.CADMUS_COMPACT_SETTLE_DELAY_MS
+				? Number(env.CADMUS_COMPACT_SETTLE_DELAY_MS)
 				: 60_000,
 			edgeCache,
 			bootstrapEmail: env.CADMUS_BOOTSTRAP_SUPER_ADMIN_EMAIL,
@@ -393,7 +393,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 								name: "Default Family",
 								doName: toDoName(accountId, "default"),
 								timezone: this.env.CADMUS_DEFAULT_TIMEZONE ?? "UTC",
-								harvestDelayMs: 60_000,
+								compactSettleDelayMs: 60_000,
 								createdAt: Date.now(),
 							},
 						];
@@ -543,7 +543,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 				familyId: rows[0].family_id,
 				name: rows[0].name,
 				timezone: rows[0].timezone,
-				harvestDelayMs: Number(rows[0].harvest_delay_ms),
+				compactSettleDelayMs: Number(rows[0].harvest_delay_ms),
 				teamLeaderBotId: rows[0].team_leader_bot_id ?? null,
 			};
 		}
@@ -552,7 +552,9 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			familyId: "default",
 			name: "Default Family",
 			timezone: this.env.CADMUS_DEFAULT_TIMEZONE ?? "UTC",
-			harvestDelayMs: Number(this.env.CADMUS_HARVEST_DELAY_MS ?? 60_000),
+			compactSettleDelayMs: Number(
+				this.env.CADMUS_COMPACT_SETTLE_DELAY_MS ?? 60_000,
+			),
 			teamLeaderBotId: null,
 		};
 	}
@@ -564,7 +566,8 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			familyId: meta.familyId ?? current.familyId,
 			name: meta.name ?? current.name,
 			timezone: meta.timezone ?? current.timezone,
-			harvestDelayMs: meta.harvestDelayMs ?? current.harvestDelayMs,
+			compactSettleDelayMs:
+				meta.compactSettleDelayMs ?? current.compactSettleDelayMs,
 			teamLeaderBotId:
 				meta.teamLeaderBotId !== undefined
 					? meta.teamLeaderBotId
@@ -584,7 +587,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			updated.familyId,
 			updated.name,
 			updated.timezone,
-			updated.harvestDelayMs,
+			updated.compactSettleDelayMs,
 			updated.teamLeaderBotId,
 		);
 		return updated;
@@ -620,10 +623,9 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			familyStore: this.familyStore,
 			harness: undefined as unknown as Harness,
 			getTimezone: () => this.getFamilyMeta().timezone,
-			getHarvestDelayMs: () => this.getFamilyMeta().harvestDelayMs,
+			getCompactSettleDelayMs: () => this.getFamilyMeta().compactSettleDelayMs,
 			getCompactIdleMs: () => this.getCompactIdleMs(),
-			getCompactContextFraction: () => this.getCompactContextFraction(),
-			getBotContextWindow: (botId) => this.getBotContextWindow(botId),
+			getCompactSizeTokens: () => this.getCompactSizeTokens(),
 			armCompactSchedule: (chatKey) => this.armCompactScheduleInternal(chatKey),
 			createBot: (input) => this.createBotInternal(input),
 			createChat: (input) => this.createChatInternal(input),
@@ -752,14 +754,16 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		const headerAccount = request.headers.get("X-Cadmus-Account-Id");
 		const headerFamily = request.headers.get("X-Cadmus-Family-Id");
 		const headerTz = request.headers.get("X-Cadmus-Timezone");
-		const headerHarvestDelay = request.headers.get("X-Cadmus-Harvest-Delay-Ms");
-		if (headerAccount || headerFamily || headerTz || headerHarvestDelay) {
+		const headerCompactSettleDelay = request.headers.get(
+			"X-Cadmus-Compact-Settle-Delay-Ms",
+		);
+		if (headerAccount || headerFamily || headerTz || headerCompactSettleDelay) {
 			this.setFamilyMeta({
 				...(headerAccount ? { accountId: headerAccount } : {}),
 				...(headerFamily ? { familyId: headerFamily } : {}),
 				...(headerTz ? { timezone: headerTz } : {}),
-				...(headerHarvestDelay
-					? { harvestDelayMs: Number(headerHarvestDelay) }
+				...(headerCompactSettleDelay
+					? { compactSettleDelayMs: Number(headerCompactSettleDelay) }
 					: {}),
 			});
 		}
@@ -770,7 +774,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 			await this.ensureHarness();
 			this.log().debug("family DO configured", {
 				timezone: updated.timezone,
-				harvestDelayMs: updated.harvestDelayMs,
+				compactSettleDelayMs: updated.compactSettleDelayMs,
 			});
 			return Response.json({ ok: true, family: updated });
 		}
@@ -2342,7 +2346,8 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					familyId: command.payload.familyId,
 					name: command.payload.name,
 					timezone: command.payload.timezone ?? meta.timezone,
-					harvestDelayMs: command.payload.harvestDelayMs ?? meta.harvestDelayMs,
+					compactSettleDelayMs:
+						command.payload.compactSettleDelayMs ?? meta.compactSettleDelayMs,
 				});
 				return { family };
 			},
@@ -2403,8 +2408,8 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					...(command.payload.timezone !== undefined
 						? { timezone: command.payload.timezone }
 						: {}),
-					...(command.payload.harvestDelayMs !== undefined
-						? { harvestDelayMs: command.payload.harvestDelayMs }
+					...(command.payload.compactSettleDelayMs !== undefined
+						? { compactSettleDelayMs: command.payload.compactSettleDelayMs }
 						: {}),
 					...(command.payload.teamLeaderBotId !== undefined
 						? { teamLeaderBotId: command.payload.teamLeaderBotId }
@@ -2416,7 +2421,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 					{
 						name: updated.name,
 						timezone: updated.timezone,
-						harvestDelayMs: updated.harvestDelayMs,
+						compactSettleDelayMs: updated.compactSettleDelayMs,
 						teamLeaderBotId: updated.teamLeaderBotId,
 					},
 				);
@@ -5349,22 +5354,11 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		);
 	}
 
-	private getCompactContextFraction(): number {
-		return resolveCompactContextFraction(
-			this.env.CADMUS_COMPACT_CONTEXT_FRACTION,
+	private getCompactSizeTokens(): number {
+		return resolveCompactSizeTokens(
+			this.env.CADMUS_COMPACT_SIZE_TOKENS,
 			this.env.CADMUS_DEPLOY_ENV,
 		);
-	}
-
-	private getBotContextWindow(botId: string): number {
-		const bot = this.familyStore.bots.getBot(botId);
-		if (!bot) return 128_000;
-		const modelRef = parseModelRef(bot.model);
-		const modelInfo =
-			modelRef && this.modelsInstance
-				? this.modelsInstance.getModel(modelRef.provider, modelRef.modelId)
-				: undefined;
-		return modelInfo?.contextWindow ?? 128_000;
 	}
 
 	private async armCompactScheduleInternal(chatKey: string): Promise<void> {
@@ -5386,21 +5380,16 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 		if (!conv) return;
 		const view = await conv.context(context);
 		const contextTokens = estimateViewContextTokens(view);
-		const contextWindow = this.getBotContextWindow(chat.botId);
-		const fraction = this.getCompactContextFraction();
-		const sizeExceeded = contextSizeExceeded(
-			contextTokens,
-			contextWindow,
-			fraction,
-		);
-		const sizeDelayMs = this.getFamilyMeta().harvestDelayMs;
+		const sizeThreshold = this.getCompactSizeTokens();
+		const sizeExceeded = contextSizeExceeded(contextTokens, sizeThreshold);
+		const settleDelayMs = this.getFamilyMeta().compactSettleDelayMs;
 		const idleMs = this.getCompactIdleMs();
 
 		let reason: "size" | "idle";
 		let delayMs: number;
-		if (sizeExceeded && sizeDelayMs > 0) {
+		if (sizeExceeded && settleDelayMs > 0) {
 			reason = "size";
-			delayMs = sizeDelayMs;
+			delayMs = settleDelayMs;
 		} else if (idleMs > 0) {
 			reason = "idle";
 			delayMs = idleMs;
@@ -5444,7 +5433,7 @@ export class CadmusBotFamilyDO extends DurableObject<Env> {
 				reason,
 				nextRun,
 				contextTokens,
-				contextWindow,
+				sizeThreshold,
 			});
 		}
 	}

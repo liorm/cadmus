@@ -79,7 +79,7 @@ describe("local-daemon tools env through the bot", () => {
 
 	it("creates daemon envs, redeems pairing token, and deregisters one env", async () => {
 		const options = await scope("pair-row");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 
 		const supplied = await sendRpc(
 			"account.toolsEnvs.create",
@@ -221,8 +221,8 @@ describe("local-daemon tools env through the bot", () => {
 				)
 			).frame.ok,
 		).toBe(true);
-		await sendRpc("family.update", { harvestDelayMs: 0 }, alpha);
-		await sendRpc("family.update", { harvestDelayMs: 0 }, beta);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, alpha);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, beta);
 		await sendRpc(
 			"bot.create",
 			{
@@ -324,7 +324,7 @@ describe("local-daemon tools env through the bot", () => {
 
 	it("does not offer coding tools when the bot is off and uses the account env when the bot is on without a binding", async () => {
 		const options = await scope("inherit");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await createDaemon(options, {
 			confineToWorkspace: true,
 		});
@@ -381,7 +381,7 @@ describe("local-daemon tools env through the bot", () => {
 
 	it("reports chat.get sources for chat, bot, account, and unbound", async () => {
 		const options = await scope("sources");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await createDaemon(options, {
 			label: "Laptop",
 			persist: true,
@@ -522,7 +522,7 @@ describe("local-daemon tools env through the bot", () => {
 
 	it("drops a daemon chat pin without a namespace RPC and inherits just-bash", async () => {
 		const options = await scope("unpin");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await createDaemon(options, {
 			confineToWorkspace: true,
 		});
@@ -575,7 +575,7 @@ describe("local-daemon tools env through the bot", () => {
 
 	it("rejects binding fields other than envId", async () => {
 		const options = await scope("bind");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"bot.create",
 			{
@@ -631,7 +631,7 @@ describe("local-daemon tools env through the bot", () => {
 
 	it("pins a daemon env from create_bot and rejects an inline token", async () => {
 		const options = await scope("create-bot");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await createDaemon(options, {
 			confineToWorkspace: true,
 		});

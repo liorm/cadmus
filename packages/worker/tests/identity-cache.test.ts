@@ -56,7 +56,7 @@ describe("identity prompt cache", () => {
 		try {
 			const family = await sendRpc(
 				"family.update",
-				{ harvestDelayMs: 0, timezone: "UTC" },
+				{ compactSettleDelayMs: 0, timezone: "UTC" },
 				scope,
 			);
 			expect(family.frame.ok).toBe(true);

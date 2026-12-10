@@ -14,7 +14,7 @@ export interface CachedFamilyRouting {
 	name: string;
 	doName: string;
 	timezone: string;
-	harvestDelayMs: number;
+	compactSettleDelayMs: number;
 }
 
 export interface EdgeCacheMetrics {

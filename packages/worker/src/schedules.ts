@@ -13,8 +13,8 @@ import {
 	type CompactTriggerReason,
 	compactScheduleId,
 	contextSizeExceeded,
-	resolveCompactContextFraction,
 	resolveCompactIdleMs,
+	resolveCompactSizeTokens,
 } from "./compaction-lifecycle.js";
 import { type CadmusServices, requireCadmusServices } from "./context.js";
 import { nextCron } from "./cron.js";
@@ -447,13 +447,8 @@ async function executeCompactLifecycle(
 
 	const view = await parent.context(context);
 	const contextTokens = estimateViewContextTokens(view);
-	const contextWindow = services.getBotContextWindow(chat.botId);
-	const fraction = services.getCompactContextFraction();
-	const sizeExceeded = contextSizeExceeded(
-		contextTokens,
-		contextWindow,
-		fraction,
-	);
+	const sizeThreshold = services.getCompactSizeTokens();
+	const sizeExceeded = contextSizeExceeded(contextTokens, sizeThreshold);
 
 	const reasonText = typeof schedule.text === "string" ? schedule.text : "";
 	const reasonMatch = /reason=(size|idle)/.exec(reasonText);
@@ -478,8 +473,7 @@ async function executeCompactLifecycle(
 	if (!shouldCompact) {
 		log.debug("compact skipped: thresholds not met", {
 			contextTokens,
-			contextWindow,
-			fraction,
+			sizeThreshold,
 			sizeExceeded,
 			idleExceeded,
 			armedReason,
@@ -492,7 +486,7 @@ async function executeCompactLifecycle(
 	log.debug("compact lifecycle starting", {
 		trigger,
 		contextTokens,
-		contextWindow,
+		sizeThreshold,
 		fireTime,
 	});
 

@@ -35,7 +35,7 @@ Before each model turn, `identityExtension` renders three positional system prom
 
 Standalone idle harvest is gone. Harvest runs only as part of the host-managed compact lifecycle (`compact:<chatKey>`):
 
-1. **Arm compact schedule**: After a user turn, `CadmusBotFamilyDO` upserts `compact:<chatKey>` (`internal: true`, `target: { mode: "fork", chatKey, compact: true }`). Wake is either `now + harvestDelayMs` when context size ≥ 60% of the model window, or `now + COMPACT_IDLE_MS` (default 1 day).
+1. **Arm compact schedule**: After a user turn, `CadmusBotFamilyDO` upserts `compact:<chatKey>` (`internal: true`, `target: { mode: "fork", chatKey, compact: true }`). Wake is either `now + compactSettleDelayMs` when context size ≥ `COMPACT_SIZE_TOKENS` (default 150k), or `now + COMPACT_IDLE_MS` (default 1 day).
 2. **On fire**: Re-check size/idle. If either qualifies, run harvest over entries since the last `pi.compaction` (or harvest watermark), outside `CompactionTask`:
    - Snapshot the bot's `MEMORY.md` / skills files, fork at the tip, restrict tools to `HARVEST_TOOLS`, submit `DEFAULT_HARVEST_PROMPT`.
    - Persist a `HarvestNote` when files change (`harvest.note` event) and advance the watermark.

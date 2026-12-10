@@ -236,7 +236,7 @@ describe("compaction durability, alarm scheduling & harvest guards", () => {
 	it("does not auto-compact when policy is disabled without a host compact schedule fire", async () => {
 		const accountId = uniqueAccountId("no-auto-compact");
 		const scope = { accountId, familyId: "default" };
-		await sendRpc("family.update", { harvestDelayMs: 0 }, scope);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, scope);
 		await sendRpc(
 			"bot.create",
 			{ slug: "scribe", name: "Scribe", model: "faux/echo" },
@@ -270,7 +270,7 @@ describe("compaction durability, alarm scheduling & harvest guards", () => {
 	it("harvests then compacts on host schedule fire, keeps a single harvest note across re-fire after compaction", async () => {
 		const accountId = uniqueAccountId("compact-harvest");
 		const scope = { accountId, familyId: "default" };
-		await sendRpc("family.update", { harvestDelayMs: 200 }, scope);
+		await sendRpc("family.update", { compactSettleDelayMs: 200 }, scope);
 		await sendRpc(
 			"bot.create",
 			{ slug: "scribe", name: "Scribe", model: "faux/echo" },

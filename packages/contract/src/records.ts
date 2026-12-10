@@ -424,9 +424,9 @@ export const FamilyRecordSchema = Type.Object(
 			description:
 				"Default IANA timezone identifier for this family (e.g. 'America/Los_Angeles').",
 		}),
-		harvestDelayMs: Type.Number({
+		compactSettleDelayMs: Type.Number({
 			description:
-				"Idle delay in milliseconds after conversation activity before running background memory/knowledge harvesting.",
+				"Short settle delay in milliseconds after a turn before a size-triggered compact may run. Prevents mid-turn compaction. 0 disables size-triggered compact arming (idle compact still applies).",
 		}),
 		teamLeaderBotId: Type.Optional(
 			Type.String({

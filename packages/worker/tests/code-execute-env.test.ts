@@ -42,7 +42,7 @@ describe("code.execute while the bash tools env is on", () => {
 	it("omits code.execute from the provider request and blocks a call", async () => {
 		const options = scope("on");
 		const botId = "coder";
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await sendRpc<{ bot: { tools?: string[] } }>(
 			"bot.create",
 			{
@@ -115,7 +115,7 @@ describe("code.execute while the bash tools env is on", () => {
 	it("offers code.execute again when the chat env is disabled", async () => {
 		const options = scope("chat-off");
 		const botId = "coder";
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"bot.create",
 			{
@@ -165,7 +165,7 @@ describe("code.execute while the bash tools env is on", () => {
 	it("keeps code.execute when an account default env is on but bash is not listed", async () => {
 		const options = scope("no-coding");
 		const botId = "reader";
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"account.update",
 			{ defaultToolsEnv: { envId: "jb_default" } },

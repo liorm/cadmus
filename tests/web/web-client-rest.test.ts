@@ -32,14 +32,14 @@ describe("Web UI client over /api", () => {
 		const created = await client.callRpc("family.create", {
 			familyId: "alpha",
 			name: "Alpha",
-			harvestDelayMs: 1500,
+			compactSettleDelayMs: 1500,
 		});
 		expect(created.ok).toBe(true);
 		expect(created.command).toBe("family.create");
 		expect(created.result?.family).toMatchObject({
 			familyId: "alpha",
 			name: "Alpha",
-			harvestDelayMs: 1500,
+			compactSettleDelayMs: 1500,
 		});
 
 		const familyClient = webClient(accountId, "alpha", token);

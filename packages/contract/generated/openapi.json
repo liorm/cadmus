@@ -2836,9 +2836,9 @@
 										"type": "string",
 										"description": "Optional default IANA timezone identifier for this family (defaults to account timezone)."
 									},
-									"harvestDelayMs": {
+									"compactSettleDelayMs": {
 										"type": "number",
-										"description": "Optional idle delay in milliseconds before running background memory harvesting (defaults to 60000ms)."
+										"description": "Optional settle delay in milliseconds after a turn before size-triggered compaction may run (defaults to 60000ms). 0 disables size-triggered arming."
 									}
 								},
 								"description": "Configuration parameters for creating a new bot family."
@@ -2927,7 +2927,7 @@
 			"post": {
 				"operationId": "family.update",
 				"x-cadmus-grant": "family.manage",
-				"summary": "Update bot family settings including display name, timezone, idle harvest delay, or Team Leader bot.",
+				"summary": "Update bot family settings including display name, timezone, compact settle delay, or Team Leader bot.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -2947,9 +2947,9 @@
 										"type": "string",
 										"description": "Optional updated default IANA timezone identifier for this family."
 									},
-									"harvestDelayMs": {
+									"compactSettleDelayMs": {
 										"type": "number",
-										"description": "Optional updated idle harvest delay in milliseconds."
+										"description": "Optional updated compact settle delay in milliseconds. 0 disables size-triggered compact arming."
 									},
 									"teamLeaderBotId": {
 										"anyOf": [
@@ -6981,7 +6981,7 @@
 					"name",
 					"doName",
 					"timezone",
-					"harvestDelayMs",
+					"compactSettleDelayMs",
 					"createdAt"
 				],
 				"properties": {
@@ -7005,9 +7005,9 @@
 						"type": "string",
 						"description": "Default IANA timezone identifier for this family (e.g. 'America/Los_Angeles')."
 					},
-					"harvestDelayMs": {
+					"compactSettleDelayMs": {
 						"type": "number",
-						"description": "Idle delay in milliseconds after conversation activity before running background memory/knowledge harvesting."
+						"description": "Short settle delay in milliseconds after a turn before a size-triggered compact may run. Prevents mid-turn compaction. 0 disables size-triggered compact arming (idle compact still applies)."
 					},
 					"teamLeaderBotId": {
 						"type": "string",

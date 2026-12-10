@@ -3129,9 +3129,9 @@
 								"type": "string",
 								"description": "Optional default IANA timezone identifier for this family (defaults to account timezone)."
 							},
-							"harvestDelayMs": {
+							"compactSettleDelayMs": {
 								"type": "number",
-								"description": "Optional idle delay in milliseconds before running background memory harvesting (defaults to 60000ms)."
+								"description": "Optional settle delay in milliseconds after a turn before size-triggered compaction may run (defaults to 60000ms). 0 disables size-triggered arming."
 							}
 						},
 						"description": "Configuration parameters for creating a new bot family."
@@ -3252,9 +3252,9 @@
 								"type": "string",
 								"description": "Optional updated default IANA timezone identifier for this family."
 							},
-							"harvestDelayMs": {
+							"compactSettleDelayMs": {
 								"type": "number",
-								"description": "Optional updated idle harvest delay in milliseconds."
+								"description": "Optional updated compact settle delay in milliseconds. 0 disables size-triggered compact arming."
 							},
 							"teamLeaderBotId": {
 								"anyOf": [
@@ -3273,7 +3273,7 @@
 					}
 				},
 				"grant": "family.manage",
-				"description": "Update bot family settings including display name, timezone, idle harvest delay, or Team Leader bot."
+				"description": "Update bot family settings including display name, timezone, compact settle delay, or Team Leader bot."
 			},
 			"FamilyUsageCommand": {
 				"type": "object",

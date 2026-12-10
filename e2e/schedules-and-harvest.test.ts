@@ -12,7 +12,7 @@ describe("Unified ScheduleTask (Cron, Relative, Absolute & Idle Harvest Schedule
 	it("validates relative, absolute, and cron schedule creation, update, list, and delete over the contract", async () => {
 		const scope = await adminScope("default");
 
-		await sendRpc("family.update", { harvestDelayMs: 0 }, scope);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, scope);
 
 		await sendRpc(
 			"bot.create",
@@ -135,7 +135,7 @@ describe("Unified ScheduleTask (Cron, Relative, Absolute & Idle Harvest Schedule
 	it("arms internal host compact schedule (`compact:<chatKey>`) on user turn", async () => {
 		const scope = await adminScope("default");
 
-		await sendRpc("family.update", { harvestDelayMs: 5000 }, scope);
+		await sendRpc("family.update", { compactSettleDelayMs: 5000 }, scope);
 
 		await sendRpc(
 			"bot.create",

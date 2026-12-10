@@ -850,7 +850,7 @@ test("harvest note appears and the chat toggle updates harvest", async ({
 }) => {
 	const origin = baseURL ?? WORKER_BASE;
 	await sendAccountRpc(origin, accountId, "family.update", {
-		harvestDelayMs: 200,
+		compactSettleDelayMs: 200,
 	});
 	await seedBot(origin, accountId, "Echo Bot", "echo-bot");
 	const created = await sendAccountRpc<{ chat: { key: string } }>(

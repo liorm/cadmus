@@ -53,7 +53,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("runs bash end to end on the shared bot namespace", async () => {
 		const options = await scope("bash");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const ws = await connectTestWs(options);
 		try {
 			expect(
@@ -111,7 +111,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("runs write end to end when the body contains a closing brace", async () => {
 		const options = await scope("write");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const ws = await connectTestWs(options);
 		try {
 			await ws.send("bot.create", {
@@ -139,7 +139,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("runs read end to end against a file written earlier on the bot", async () => {
 		const options = await scope("read");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const ws = await connectTestWs(options);
 		try {
 			await ws.send("bot.create", {
@@ -172,7 +172,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("runs edit end to end and the next read sees the replacement", async () => {
 		const options = await scope("edit");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const ws = await connectTestWs(options);
 		try {
 			await ws.send("bot.create", {
@@ -210,7 +210,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("executes multi-tool round with mutating tools sequentially so write followed by bash succeeds in one turn", async () => {
 		const options = await scope("seq-tools");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const ws = await connectTestWs(options);
 		try {
 			await ws.send("bot.create", {
@@ -246,7 +246,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("shares the bot namespace across inheriting and explicitly bound chats on the same env, and isolates across envs", async () => {
 		const options = await scope("pin");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const created = await sendRpc<{
 			env: {
 				envId: string;
@@ -328,7 +328,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("stays connected after a non-zero command and does not arm a recovery alarm", async () => {
 		const options = await scope("nonzero");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"bot.create",
 			{
@@ -368,7 +368,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("gates bash when the default is cleared, tools omit coding tools, or the bot is off", async () => {
 		const options = await scope("gate");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		const cleared = await sendRpc(
 			"account.update",
 			{ defaultToolsEnv: null },
@@ -490,7 +490,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("offers coding tools on a chat pin when the bot is off, and not on a sibling that is off", async () => {
 		const options = await scope("tri");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"bot.create",
 			{
@@ -573,7 +573,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("retains a file across off and on, and the next turn drops coding tools", async () => {
 		const options = await scope("toggle");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"bot.create",
 			{
@@ -747,7 +747,7 @@ describe("just-bash tools env through the bot", () => {
 	it("isolates families until sharedWorkspace is set", async () => {
 		const alpha = await adminScope("default");
 		const { accountId, token } = alpha;
-		await sendRpc("family.update", { harvestDelayMs: 0 }, alpha);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, alpha);
 		const createdFamily = await sendRpc(
 			"family.create",
 			{ familyId: "beta", name: "Beta" },
@@ -755,7 +755,7 @@ describe("just-bash tools env through the bot", () => {
 		);
 		expect(createdFamily.frame.ok).toBe(true);
 		const beta = { accountId, token, familyId: "beta" };
-		await sendRpc("family.update", { harvestDelayMs: 0 }, beta);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, beta);
 
 		for (const options of [alpha, beta]) {
 			await sendRpc(
@@ -853,7 +853,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("pins tools env from create_bot and clears a chat pin back to the bot namespace", async () => {
 		const options = await scope("create-bot");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"bot.create",
 			{
@@ -941,7 +941,7 @@ describe("just-bash tools env through the bot", () => {
 	it("clears bot.tools on null, leaves them unchanged when omitted, and replaces them with a list or []", async () => {
 		const options = await scope("tools-update");
 		const allowlist = ["read", "write", ...CODING_TOOLS];
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"bot.create",
 			{
@@ -1112,7 +1112,7 @@ describe("just-bash tools env through the bot", () => {
 
 	it("routes /.cadmus/* to BotFileStore while forwarding workspace files (even memory.md) to tools-env", async () => {
 		const options = await scope("virtual-routing");
-		await sendRpc("family.update", { harvestDelayMs: 0 }, options);
+		await sendRpc("family.update", { compactSettleDelayMs: 0 }, options);
 		await sendRpc(
 			"account.toolsEnvs.update",
 			{ envId: "jb_default", enabled: true },

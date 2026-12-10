@@ -883,10 +883,10 @@ export const FamilyCreateCommandSchema = Type.Object(
 							"Optional default IANA timezone identifier for this family (defaults to account timezone).",
 					}),
 				),
-				harvestDelayMs: Type.Optional(
+				compactSettleDelayMs: Type.Optional(
 					Type.Number({
 						description:
-							"Optional idle delay in milliseconds before running background memory harvesting (defaults to 60000ms).",
+							"Optional settle delay in milliseconds after a turn before size-triggered compaction may run (defaults to 60000ms). 0 disables size-triggered arming.",
 					}),
 				),
 			},
@@ -971,9 +971,10 @@ export const FamilyUpdateCommandSchema = Type.Object(
 							"Optional updated default IANA timezone identifier for this family.",
 					}),
 				),
-				harvestDelayMs: Type.Optional(
+				compactSettleDelayMs: Type.Optional(
 					Type.Number({
-						description: "Optional updated idle harvest delay in milliseconds.",
+						description:
+							"Optional updated compact settle delay in milliseconds. 0 disables size-triggered compact arming.",
 					}),
 				),
 				teamLeaderBotId: Type.Optional(
@@ -992,7 +993,7 @@ export const FamilyUpdateCommandSchema = Type.Object(
 	{
 		grant: "family.manage",
 		description:
-			"Update bot family settings including display name, timezone, idle harvest delay, or Team Leader bot.",
+			"Update bot family settings including display name, timezone, compact settle delay, or Team Leader bot.",
 	},
 );
 export type FamilyUpdateCommand = Static<typeof FamilyUpdateCommandSchema>;
