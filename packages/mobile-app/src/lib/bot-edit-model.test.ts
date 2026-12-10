@@ -7,18 +7,12 @@ import {
 } from "./bot-edit-model";
 
 describe("bot-edit-model", () => {
-	it("exposes identity, appearance, model, and compaction sections for the edit sheet", () => {
-		expect(botEditSectionIds()).toEqual([
-			"identity",
-			"appearance",
-			"model",
-			"compaction",
-		]);
+	it("exposes identity, appearance, and model sections for the edit sheet", () => {
+		expect(botEditSectionIds()).toEqual(["identity", "appearance", "model"]);
 		expect(BOT_EDIT_SECTIONS.map((s) => s.label)).toEqual([
 			"Identity",
 			"Appearance",
 			"Model",
-			"Compaction",
 		]);
 	});
 
